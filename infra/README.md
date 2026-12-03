@@ -15,13 +15,15 @@ infra/
     bootstrap-vm.sh    preparação da VM (uma vez)
     docker-compose.yml serviços; caddy/Caddyfile; .env.example (TODAS as variáveis)
     postgres/          imagem PostgreSQL + WAL-G, initdb dos papéis, archive e preparação da restauração
-    scripts/           dc.sh, deploy.sh, rollback.sh, db-roles.sh
+    scripts/           dc.sh, deploy.sh, rollback.sh, db-roles.sh, app-web-publish.sh (app web no Caddy)
     backup/            walg-backup.sh, check-archive.sh, restore.sh, cron, logrotate
     restore.md         restauração passo a passo (ensaio, produção, plano B)
   pages/_headers       cabeçalhos do app web no Cloudflare Pages
 ```
 
 Convenções deste runbook: `{dominio}` é o domínio escolhido (Q-07 do EP-002; os exemplos usam `almoseis.app`).
+Antes das contas (domínio, Cloudflare, SMTP, GitHub Environments) existirem, a homologação roda no modo provisório
+da §13.
 **Nada aqui cria recurso pago**: tudo cabe nos planos gratuitos, exceto o domínio.
 
 ---
@@ -246,3 +248,102 @@ precisa subir **na mesma release** que leva essas APIs a produção (`docs/09-de
 Reavaliar a infra (ADR-0060 item 10) com 50 estabelecimentos, com necessidade de alta disponibilidade, com receita
 que pague a infra gerenciada, com recurso no limite por 2 semanas, com risco do provedor ou com exigência de
 conformidade. O alvo futuro está em `docs/09-devops.md` §9.10.
+
+## 13. Homologação provisória (sem contas)
+
+Primeiro deploy de homologação feito em 2026-12-03, **antes** de existirem domínio, Cloudflare (R2, Pages, Turnstile),
+SMTP e GitHub Environments, só para testes manuais. Tudo o que está aqui é **temporário**: nada disso vale para
+produção, e o piloto não começa nesse modo.
+
+**VM:** Oracle Cloud São Paulo, A1 2 OCPU / 12 GB, Ubuntu 24.04 aarch64, IP `137.131.158.90` (bootstrap da §3 já
+feito). Acesso de administração com a chave do usuário `ubuntu`; operação com o usuário `deploy`.
+
+| Endereço | Serviço |
+|---|---|
+| `https://api.137-131-158-90.sslip.io` | API (+ `/hubs/realtime`) |
+| `https://137-131-158-90.sslip.io` | página pública |
+| `https://app.137-131-158-90.sslip.io` | app do restaurante no navegador (Caddy, alternativa ao Pages, `docs/09-devops.md` §9.4) |
+
+### O que ficou temporário
+
+| Item | Provisório | Definitivo |
+|---|---|---|
+| Domínios | `*.137-131-158-90.sslip.io` (DNS público que devolve o IP do próprio nome), certificado real do Let's Encrypt | `api-homolog.{dominio}`, `homolog.{dominio}` (§4) |
+| App web | Caddy da VM (`APP_DOMAIN`, `scripts/app-web-publish.sh`), export feito na máquina do desenvolvedor | Cloudflare Pages pelo `app-web-pages.yml` (§5) |
+| Imagens | construídas **na VM** (ARM nativo) a partir de `git archive` enviado por SSH; tags locais sem registro (`almoseis-api:<sha>`, `almoseis-migrator:<sha>`, `almoseis-web:<sha>-homolog`, `almoseis-postgres:16-walg-<hash>`); `deploy.sh --skip-pull`. Nenhuma credencial do GitHub na VM | ghcr.io pelo `deploy.yml` (§6, §8) |
+| Backup | **nenhum**: `WALG_ENABLED=false` (o WAL é descartado; sem PITR). Os dados de homologação podem ser perdidos | WAL-G no R2 (§5, §8) e ensaio de restauração |
+| Turnstile | desligado (`Turnstile__Enabled=false`, página sem *site key*) | widget de homologação (§5) |
+| E-mail | `Email__Provider=None`: "esqueci a senha" só registra no log (o link **não** é enviado nem logado) | SMTP Brevo/SES (§1 item 10) |
+| Fotos de produto | sem R2: envio de imagem desligado (`Storage__R2__*` vazio) | bucket `almoseis-images-homolog` |
+| Mapas e push | `Maps__Provider=Fake` (taxa por distância inventada), `Push__Provider=Fake` (só log) | `Osm`/`Google` e `Expo` |
+| Assinatura | Asaas vazio (sandbox, sem chave): nenhuma cobrança é criada | conta sandbox do Asaas |
+| ACME | `ACME_EMAIL` vazio (conta sem e-mail de contato) | e-mail do responsável técnico |
+| Monitoramento | nenhum | §9 |
+| Segredos | gerados na VM (`openssl rand -hex 32`, RSA 2048 do JWT) direto no `/opt/almoseis/.env` (600); **ainda sem cópia no cofre de senhas** | cópia no cofre (§7) |
+
+### Como foi feito (para repetir um deploy provisório)
+
+Na sua máquina, na raiz do repositório (Git Bash), com `VM=deploy@137.131.158.90` e a chave do `deploy`:
+
+```bash
+# 1. infra da VM (como o deploy.yml faz)
+tar -czf - infra/vm infra/db | ssh $VM 'tar -xzf - -C /opt/almoseis'
+
+# 2. código do commit (só o que está commitado) e build das imagens na VM
+SHA=$(git rev-parse HEAD)
+git archive --format=tar.gz HEAD backend web | ssh $VM "rm -rf ~/almoseis-src && mkdir -p ~/almoseis-src/$SHA && tar -xzf - -C ~/almoseis-src/$SHA"
+ssh $VM "cd ~/almoseis-src/$SHA && PGHASH=\$(sha256sum /opt/almoseis/infra/vm/postgres/Dockerfile | cut -c1-12) && \
+  docker buildx build /opt/almoseis/infra/vm/postgres --label app=almoseis -t almoseis-postgres:16-walg-\$PGHASH --load && \
+  docker buildx build backend --target api --label app=almoseis -t almoseis-api:$SHA --load && \
+  docker buildx build backend --target migrator --label app=almoseis -t almoseis-migrator:$SHA --load && \
+  docker buildx build web --label app=almoseis -t almoseis-web:$SHA-homolog --load \
+    --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.137-131-158-90.sslip.io \
+    --build-arg NEXT_PUBLIC_SITE_URL=https://137-131-158-90.sslip.io --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY="
+
+# 3. deploy (migrations com almoseis_migrator, up, smoke) sem pull
+ssh $VM "bash /opt/almoseis/infra/vm/scripts/deploy.sh --skip-pull \
+  --api almoseis-api:$SHA --migrator almoseis-migrator:$SHA --web almoseis-web:$SHA-homolog \
+  --postgres almoseis-postgres:16-walg-<hash>"
+
+# 4. app web (depois da API)
+cd mobile
+EXPO_PUBLIC_WEB_API_BASE_URL=https://api.137-131-158-90.sslip.io EXPO_PUBLIC_API_BASE_URL=https://api.137-131-158-90.sslip.io \
+EXPO_PUBLIC_PUBLIC_PAGE_BASE_URL=https://137-131-158-90.sslip.io npx expo export --platform web --output-dir dist
+tar -czf - -C dist . | ssh $VM bash /opt/almoseis/infra/vm/scripts/app-web-publish.sh
+```
+
+O `prune` do `deploy.sh` só apaga imagens do AlmoSeis sem uso há mais de 7 dias, então as anteriores servem ao
+`rollback.sh` nesse meio-tempo. O código enviado fica em `~/almoseis-src` (substituído a cada envio).
+
+O primeiro certificado foi emitido com o ACME *staging* (`CADDY_GLOBAL_OPTIONS=acme_ca https://acme-staging-v02.api.letsencrypt.org/directory`)
+e, depois de confirmado, com o de produção (variável esvaziada; o `deploy.sh` recriou o Caddy).
+
+### Conta de teste
+
+Não há dados de teste. Crie o estabelecimento pelo próprio app de homologação (`https://app.137-131-158-90.sslip.io`,
+"Criar conta do estabelecimento"), digitando você mesmo o documento pedido. Como o e-mail está desligado, guarde a senha: o "esqueci a senha"
+não chega.
+
+Os links de convite (`Invitations__LinkBaseUrl` = `https://137-131-158-90.sslip.io/convite/…`) e de redefinição de
+senha apontam para a página, que **não** tem essas rotas (404): elas são *deep links* do app nativo
+(`mobile/app/+native-intent.tsx`). No navegador, use "Tenho um código de convite" no login do app web, ou abra `https://app.137-131-158-90.sslip.io/invitation/<código>`.
+
+### Migrar para o fluxo definitivo (quando as contas existirem)
+
+1. **Domínio + DNS** (§4): `api-homolog` e `homolog` apontando para `137.131.158.90` (DNS only).
+2. **R2** (§5): bucket de backup e de imagens de homologação, com tokens. No `.env`: `WALG_ENABLED=true`,
+   `WALG_S3_PREFIX`, `WALG_AWS_*`, `WALG_LIBSODIUM_KEY` (`openssl rand -hex 32`) e `Storage__R2__*`; `APP_IMG_ORIGIN`
+   = `Storage__R2__PublicBaseUrl` se o app ainda estiver no Caddy. Recriar o banco com archive: `bash scripts/dc.sh up -d postgres`,
+   e então a primeira base (`backup/walg-backup.sh`) e o ensaio (`backup/restore.sh test`, registro em `RESTORE-LOG.md`).
+3. **Pages** (§5): projeto `almoseis-app-homolog` + `app-homolog.{dominio}`; no `.env`, `APP_DOMAIN=` (vazio).
+4. **Turnstile** (§5): `Turnstile__Enabled=true` + `Turnstile__SecretKey`; *site key* na variável do GitHub.
+5. **SMTP** (§1 item 10): `Email__Provider=Smtp`, `Email__From`, `Email__Smtp__*`.
+6. **Asaas sandbox**: `Billing__Asaas__ApiKey` e `__WebhookToken`.
+7. **`.env` de domínio:** `API_DOMAIN`, `WEB_DOMAIN`, `ACME_EMAIL`, `Cors__*`, `PasswordReset__LinkBaseUrl`,
+   `Invitations__LinkBaseUrl` com o domínio novo. Os segredos gerados (banco, JWT, `PublicPage__*`,
+   `Maps__AddressHashSecret`) podem ser mantidos. **Copiar o `.env` inteiro para o cofre de senhas.**
+8. **GitHub** (§6): Environment `homolog` com `DEPLOY_HOST=137.131.158.90`, `DEPLOY_SSH_KEY` (a chave do `deploy`
+   desta VM) e `DEPLOY_SSH_KNOWN_HOSTS`; variáveis do repositório. O próximo push na `main` publica no ghcr.io e
+   faz o deploy normal; as imagens locais deixam de ser usadas e o *prune* as remove depois de 7 dias.
+9. Apagar o `~/almoseis-src` da VM e o `/opt/almoseis/app-web` (depois que o Pages estiver no ar).
+10. Monitoramento (§9).

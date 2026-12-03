@@ -5,13 +5,17 @@
 # Teste local sem TLS: API_DOMAIN=http://api.localhost e WEB_DOMAIN=http://web.localhost (o esquema http:// desliga o
 # certificado). CADDY_GLOBAL_OPTIONS aceita uma opção global extra, ex.: `local_certs` (CA interna) ou
 # `acme_ca https://acme-staging-v02.api.letsencrypt.org/directory` (staging do Let's Encrypt no primeiro teste).
+# ACME_EMAIL vazio = conta ACME sem e-mail de contato (aceito pelo Let's Encrypt).
 #
-# O app do restaurante no navegador (app.{dominio}) NÃO passa por aqui: é estático no Cloudflare Pages.
+# O app do restaurante no navegador (app.{dominio}) fica, no desenho definitivo, no Cloudflare Pages. O site
+# {$APP_DOMAIN} abaixo é a ALTERNATIVA ao Pages (homologação provisória, infra/README.md): serve o export estático do
+# Expo de APP_WEB_DIR (padrão /opt/almoseis/app-web, link `current`), com os cabeçalhos de infra/pages/_headers.
+# Sem APP_DOMAIN no .env, o site fica num nome que não resolve (http://app-web.invalid): nada é servido nem emitido.
 #
 # Sem log de acesso, de propósito: a URL do acompanhamento leva o token do pedido (ADR-0047) e o ADR-0024 proíbe
 # token em log. Erros do próprio Caddy continuam no log do contêiner.
 {
-	email {$ACME_EMAIL}
+	email "{$ACME_EMAIL}"
 	{$CADDY_GLOBAL_OPTIONS}
 }
 
@@ -34,4 +38,29 @@
 {$WEB_DOMAIN} {
 	import common
 	reverse_proxy web:3000
+}
+
+# App do restaurante no navegador (ADR-0053 §2), alternativa ao Cloudflare Pages. Mesmos cabeçalhos de
+# infra/pages/_headers: CSP com a API (HTTPS e WSS) e a origem das fotos (APP_IMG_ORIGIN, vazio sem R2), noindex,
+# no-cache no HTML, cache de 1 ano só nos arquivos com hash. Rota desconhecida → index.html (SPA, export `single`).
+{$APP_DOMAIN:http://app-web.invalid} {
+	import common
+	root * /srv/app-web/current
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$APP_IMG_ORIGIN}; font-src 'self' data:; connect-src 'self' https://{$API_DOMAIN} wss://{$API_DOMAIN} {$APP_IMG_ORIGIN}; media-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Referrer-Policy "same-origin"
+		X-Frame-Options "DENY"
+		X-Robots-Tag "noindex, nofollow"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Cache-Control "no-cache"
+	}
+	@immutable path /_expo/static/* /assets/*
+	handle @immutable {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
 }

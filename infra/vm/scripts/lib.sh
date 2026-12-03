@@ -6,6 +6,7 @@
 #   ALMOSEIS_ENV_FILE      $ALMOSEIS_HOME/.env            segredos e configuração (chmod 600)
 #   ALMOSEIS_IMAGES_FILE   $ALMOSEIS_HOME/images.env      tags das imagens, escrito pelo deploy
 #   ALMOSEIS_PROJECT       almoseis                       nome do projeto do compose
+#   APP_WEB_DIR            $ALMOSEIS_HOME/app-web         export do app web servido pelo Caddy (alternativa ao Pages)
 
 ALMOSEIS_HOME="${ALMOSEIS_HOME:-/opt/almoseis}"
 ALMOSEIS_ENV_FILE="${ALMOSEIS_ENV_FILE:-$ALMOSEIS_HOME/.env}"
@@ -18,6 +19,9 @@ log() { echo "[$(date '+%Y-%m-%d %H:%M:%S%z')] $*"; }
 die() { log "ERRO: $*" >&2; exit 1; }
 
 dc() {
+  # O diretório do app web é montado no Caddy: criado aqui (e não pelo Docker, que o criaria como root), legível pelo
+  # Caddy (sem CAP_DAC_OVERRIDE) mesmo sob a umask 077 do deploy.sh.
+  [ -d "$APP_WEB_DIR" ] || install -d -m 755 "$APP_WEB_DIR" 2>/dev/null || true
   local files=(--env-file "$ALMOSEIS_ENV_FILE")
   if [ -f "$ALMOSEIS_IMAGES_FILE" ]; then files+=(--env-file "$ALMOSEIS_IMAGES_FILE"); fi
   docker compose -p "$ALMOSEIS_PROJECT" "${files[@]}" -f "$ALMOSEIS_COMPOSE_FILE" "$@"
@@ -57,6 +61,10 @@ curl_local() {
   local path="/${url#*://*/}"; [ "$path" = "/$url" ] && path="/"
   curl -fsS --max-time 10 --resolve "${host}:${port}:127.0.0.1" "${scheme}://${host}:${port}${path}"
 }
+
+# Diretório do app web (APP_WEB_DIR do .env, ou o padrão). Exportado: o compose usa o mesmo valor.
+APP_WEB_DIR="${APP_WEB_DIR:-$(envval APP_WEB_DIR)}"
+export APP_WEB_DIR="${APP_WEB_DIR:-$ALMOSEIS_HOME/app-web}"
 
 require_files() {
   [ -f "$ALMOSEIS_ENV_FILE" ] || die "não achei $ALMOSEIS_ENV_FILE (copie de .env.example)"

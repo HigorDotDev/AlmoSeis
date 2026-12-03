@@ -21,7 +21,7 @@ As duas VMs somam 4 OCPU / 24 GB, o limite do Always Free, numa conta *pay-as-yo
 |---|---|---|---|
 | API (+ SignalR `/hubs/realtime`) | `api.{dominio}` | `api-homolog.{dominio}` | Caddy → `api` na VM |
 | Página pública (ADR-0044) | `{dominio}` | `homolog.{dominio}` | Caddy → `web` na VM |
-| App do restaurante no navegador (ADR-0053) | `app.{dominio}` | `app-homolog.{dominio}` | Cloudflare Pages |
+| App do restaurante no navegador (ADR-0053) | `app.{dominio}` | `app-homolog.{dominio}` | Cloudflare Pages (alternativa: Caddy da VM, §9.4) |
 | Fotos de produto | `img.{dominio}` | `img-homolog.{dominio}` | Cloudflare R2 (domínio público do bucket) |
 
 Os ambientes não compartilham nada: VM, banco, buckets (`almoseis-pg-backup-{homolog,prod}` para o backup, `almoseis-images-{homolog,prod}` para as fotos), chave JWT, segredos do `.env`, projeto do Pages e conta Asaas (sandbox em homologação). O DNS fica na Cloudflare em modo **DNS only** (nuvem cinza) para a API e a página: o Caddy emite o certificado e vê o IP real do cliente (ADR-0041).
@@ -249,6 +249,16 @@ Quando o domínio da Q-07 for decidido, ele muda aqui, no `ALMOSEIS_DOMAIN` do G
 
 O Pages já devolve o `index.html` para rotas desconhecidas (SPA, sem `404.html`).
 
+**Alternativa sem o Pages: o Caddy da VM serve o app web.** Enquanto não houver conta na Cloudflare (homologação provisória, `infra/README.md` §13), o Caddyfile tem um site opcional `{$APP_DOMAIN}`, ativo só com `APP_DOMAIN` no `.env` (vazio = o site fica em `http://app-web.invalid`, que não resolve: nada é servido nem emitido):
+
+- serve `APP_WEB_DIR` (padrão `/opt/almoseis/app-web`, montado só leitura em `/srv/app-web`) pelo link `current` → `releases/<data>`. `infra/vm/scripts/app-web-publish.sh` recebe o export (`tar.gz` pela entrada padrão), grava uma versão nova, troca o link de uma vez e guarda as 3 últimas (`--rollback` volta à anterior), sem recriar o Caddy;
+- os mesmos cabeçalhos de `infra/pages/_headers`: CSP com `https://` e `wss://` de `API_DOMAIN` e a origem das fotos `APP_IMG_ORIGIN` (vazia sem R2), `noindex`, `nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, HSTS, `no-cache` no HTML e `immutable` em `/_expo/static/*` e `/assets/*`;
+- rota desconhecida → `index.html` (`try_files`), menos em `/_expo/static/*` e `/assets/*` (arquivo ausente = 404, para não guardar o HTML com cache longo);
+- o certificado sai do mesmo Let's Encrypt da API e da página, e `Cors__RestaurantAppOrigins__0` = `https://{APP_DOMAIN}`. O app e a API precisam ser do mesmo *site* (cookie `SameSite=Strict`, ADR-0053 §2): `app.X` e `api.X` são;
+- o export é feito na máquina do desenvolvedor com `EXPO_PUBLIC_WEB_API_BASE_URL`, `EXPO_PUBLIC_API_BASE_URL` e `EXPO_PUBLIC_PUBLIC_PAGE_BASE_URL` do ambiente (as variáveis do shell têm precedência sobre o `mobile/.env` local), **depois** do deploy da API (ADR-0053 §6.4). O `deploy.sh` só avisa se o app não responde; não volta a API por isso.
+
+Quando o Pages existir, basta esvaziar `APP_DOMAIN` e apontar o DNS de `app[-homolog]` para o Pages: o desenho definitivo continua o do ADR-0060 item 3.
+
 ## 9.5 Infraestrutura: o que é código e o que é manual
 
 Não há IaC de nuvem no piloto (o Bicep do ADR-0037 é do alvo futuro). O que é código:
@@ -259,7 +269,7 @@ Não há IaC de nuvem no piloto (o Bicep do ADR-0037 é do alvo futuro). O que �
 | `infra/vm/docker-compose.yml`, `caddy/Caddyfile` | serviços da VM |
 | `infra/vm/.env.example` | **todas** as variáveis, com comentário e sem valor real |
 | `infra/vm/postgres/` | imagem PostgreSQL + WAL-G, `initdb` dos papéis, `archive_command`, preparação da restauração |
-| `infra/vm/scripts/` | `dc.sh`, `deploy.sh`, `rollback.sh`, `db-roles.sh`, `lib.sh` |
+| `infra/vm/scripts/` | `dc.sh`, `deploy.sh`, `rollback.sh`, `db-roles.sh`, `lib.sh`, `app-web-publish.sh` (app web no Caddy, alternativa ao Pages) |
 | `infra/vm/backup/` | `walg-backup.sh` (base diária), `check-archive.sh`, `restore.sh`, cron, logrotate |
 | `infra/db/create-logins.sql` | papéis e logins de homolog/prod (idempotente, senhas por variável do `psql`) |
 | `infra/pages/_headers` | cabeçalhos do app web no Pages |
@@ -340,7 +350,8 @@ S = segredo. Obrig. = a API não sobe fora de Development sem o valor (validaç�
 | Variável | S | Uso |
 |---|---|---|
 | `DEPLOY_ENVIRONMENT` | | `homolog` \| `production` (telemetria) |
-| `API_DOMAIN`, `WEB_DOMAIN`, `ACME_EMAIL`, `CADDY_GLOBAL_OPTIONS`, `HTTP_PORT`, `HTTPS_PORT` | | Caddy |
+| `API_DOMAIN`, `WEB_DOMAIN`, `ACME_EMAIL`, `CADDY_GLOBAL_OPTIONS`, `HTTP_PORT`, `HTTPS_PORT` | | Caddy (`ACME_EMAIL` vazio = conta ACME sem e-mail de contato) |
+| `APP_DOMAIN`, `APP_IMG_ORIGIN`, `APP_WEB_DIR` | | app web servido pelo Caddy, alternativa ao Pages (§9.4). Vazio = desligado |
 | `DOCKER_SUBNET`, `VOLUME_PREFIX`, `PGDATA_VOLUME` | | rede e volumes (o `PGDATA_VOLUME` muda só na restauração) |
 | `CADDY_MEM_LIMIT`, `API_MEM_LIMIT`, `WEB_MEM_LIMIT`, `PG_MEM_LIMIT` | | limites de memória |
 | `POSTGRES_SUPERUSER_PASSWORD` | S | superusuário `postgres` (só administração; a API nunca usa) |

@@ -25,6 +25,9 @@ while [ $# -gt 0 ]; do
 done
 
 require_files
+# Os contêineres (Caddy sem CAP_DAC_OVERRIDE, PostgreSQL com o uid 999) leem os diretórios montados de infra/: uma
+# cópia com diretórios 700 (scp do Windows, umask restritiva) os deixaria sem o Caddyfile e sem o initdb dos papéis.
+chmod -R go+rX "$ALMOSEIS_VM_DIR" "$ALMOSEIS_VM_DIR/../db" 2>/dev/null || true
 if command -v flock >/dev/null; then
   exec 9>"$ALMOSEIS_HOME/deploy.lock"
   flock -n 9 || die "outro deploy em andamento"
@@ -93,6 +96,17 @@ if [ "$ok" != true ]; then
   dc logs --tail 80 api caddy || true
   restore_previous
   die "smoke falhou"
+fi
+
+# App web servido pelo Caddy (APP_DOMAIN, alternativa ao Pages): só aviso. Ele é publicado à parte
+# (scripts/app-web-publish.sh), depois da API (ADR-0053 §6.4), e não volta a API se ainda não existir.
+APP_DOMAIN_VALUE="$(envval APP_DOMAIN)"
+if [ -n "$APP_DOMAIN_VALUE" ]; then
+  if curl_local "$(site_url "$APP_DOMAIN_VALUE")/" >/dev/null 2>&1; then
+    log "app web: $(site_url "$APP_DOMAIN_VALUE")/ responde"
+  else
+    log "AVISO: app web $(site_url "$APP_DOMAIN_VALUE")/ não responde (publicado? scripts/app-web-publish.sh)"
+  fi
 fi
 
 # Só imagens do AlmoSeis (label app=almoseis, posto pelo deploy.yml), sem uso e com mais de 7 dias. Nunca um prune

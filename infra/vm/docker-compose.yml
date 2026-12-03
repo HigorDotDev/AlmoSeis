@@ -35,12 +35,18 @@ services:
     environment:
       API_DOMAIN: ${API_DOMAIN:?defina API_DOMAIN no .env}
       WEB_DOMAIN: ${WEB_DOMAIN:?defina WEB_DOMAIN no .env}
-      ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL no .env}
+      # Vazio = conta ACME sem e-mail de contato.
+      ACME_EMAIL: ${ACME_EMAIL:-}
       CADDY_GLOBAL_OPTIONS: ${CADDY_GLOBAL_OPTIONS:-}
+      # App do restaurante no navegador servido pelo Caddy, alternativa ao Cloudflare Pages (vazio = desligado).
+      APP_DOMAIN: ${APP_DOMAIN:-http://app-web.invalid}
+      APP_IMG_ORIGIN: ${APP_IMG_ORIGIN:-}
     volumes:
       # Diretório (não o arquivo): o deploy troca o Caddyfile no lugar e o contêiner enxerga a versão nova
       # (um bind mount de arquivo ficaria preso ao inode antigo). Depois: caddy reload.
       - ./caddy:/etc/caddy:ro
+      # Export estático do app web (scripts/app-web-publish.sh): releases/<id> + link `current`, trocado sem recriar.
+      - ${APP_WEB_DIR:-/opt/almoseis/app-web}:/srv/app-web:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
