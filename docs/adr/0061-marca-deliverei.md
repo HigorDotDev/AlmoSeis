@@ -31,7 +31,7 @@ A arte em vetor fica em `docs/brand/`. Os PNGs do app (`mobile/assets`, `mobile/
 **O que mantém o nome antigo**
 
 10. O repositório no GitHub e a pasta local (`AlmoSeis`), até o usuário decidir renomeá-los.
-11. A VM de homologação, até o próximo deploy (`infra/README.md` §13), e o bucket `almoseis-images-homolog`, já criado no R2 (o R2 não renomeia bucket).
+11. A VM de homologação, até o próximo deploy (`infra/README.md` §13). O bucket de fotos `almoseis-images-homolog` foi substituído por um novo, `deliverei-images-homolog` (o R2 não renomeia bucket).
 
 ## Alternativas consideradas
 

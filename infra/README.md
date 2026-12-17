@@ -342,8 +342,8 @@ A VM foi montada antes da troca de nome e **ainda usa os nomes antigos**: `/opt/
    `VOLUME_PREFIX=deliverei`, `PGDATA_VOLUME=deliverei_pgdata` e o prefixo do backup. Os segredos **não** mudam.
 4. Banco: se houver dados a manter, copiar o volume `almoseis_pgdata` para `deliverei_pgdata` e rodar
    `infra/db/rename-from-almoseis.sql`. Se não houver, deixar o volume novo nascer vazio.
-5. Fotos: o bucket que existe no R2 é `almoseis-images-homolog`. Usar esse nome em `Storage__R2__Bucket` ou criar
-   `deliverei-images-homolog`.
+5. Fotos: `Storage__R2__Bucket=deliverei-images-homolog` (bucket criado em 2026-12-17 no lugar de
+   `almoseis-images-homolog`, que pode ser apagado).
 
 ### Migrar para o fluxo definitivo (quando as contas existirem)
 
