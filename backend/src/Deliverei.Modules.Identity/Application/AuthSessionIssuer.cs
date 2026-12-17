@@ -1,5 +1,6 @@
 using Deliverei.Infrastructure.Persistence;
 using Deliverei.Infrastructure.Security;
+using Deliverei.Infrastructure.Storage;
 using Deliverei.Infrastructure.Tenancy;
 using Deliverei.Modules.Billing.Contracts;
 using Deliverei.Modules.Identity.Contracts;
@@ -19,6 +20,7 @@ internal sealed class AuthSessionIssuer(
     IIdGenerator ids,
     IBillingPort billing,
     ITenantContext tenant,
+    IObjectStorage storage,
     IOptions<JwtOptions> jwtOptions,
     TimeProvider time)
 {
@@ -66,7 +68,8 @@ internal sealed class AuthSessionIssuer(
 
         return new MeDto(
             new MeUserDto(user.Id, user.FullName, user.Email, user.PhoneNumber),
-            new MeTenantDto(tenantRow.Id, tenantRow.Name, tenantRow.TimeZone, tenantRow.EffectiveBehaviors, tenantRow.EffectiveLabels, tenantRow.Modules),
+            new MeTenantDto(tenantRow.Id, tenantRow.Name, tenantRow.TimeZone, tenantRow.EffectiveBehaviors, tenantRow.EffectiveLabels, tenantRow.Modules,
+                storage.PublicUrl(tenantRow.ProfileImageKey), storage.PublicUrl(tenantRow.LogoImageKey)),
             new MeEmployeeDto(employee.Id, employee.DisplayName, roles, employee.PinHash is not null),
             Permissions.All.Where(permissions.Contains).ToList(),
             memberships,

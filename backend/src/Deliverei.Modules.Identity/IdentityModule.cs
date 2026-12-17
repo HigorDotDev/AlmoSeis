@@ -25,6 +25,8 @@ public static class IdentityModule
         services.AddScoped<IPlatformAdminCheck, PlatformAdminCheck>();
         services.AddScoped<ITenantSettingsReader, TenantSettingsReader>();
         services.AddScoped<ITenantModules, TenantModules>();
+        services.AddScoped<ITenantBrandingReader, TenantBrandingReader>();
+        services.AddSingleton<Deliverei.Infrastructure.Realtime.IOutboxConsumer, TenantImageCleanup>();
         services.AddOptions<InvitationOptions>().BindConfiguration(InvitationOptions.Section);
         services.AddScoped<InvitationLookup>();
         services.AddScoped<InvitationWriter>();

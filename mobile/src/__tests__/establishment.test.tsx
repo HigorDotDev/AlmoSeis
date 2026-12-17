@@ -386,6 +386,9 @@ describe('"Dados do estabelecimento": tipo só leitura e troca de rótulos (06 �
     timeZone: 'America/Sao_Paulo',
     behaviors: ['SNACK_BAR'],
     labels: ['BURGER_JOINT', 'ACAI_SHOP'],
+    bannerUrl: null,
+    profileImageUrl: null,
+    logoUrl: null,
     createdAt: '2026-10-27T09:30:00Z',
   };
 

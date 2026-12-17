@@ -1,6 +1,7 @@
 using Deliverei.Infrastructure.Audit;
 using Deliverei.Infrastructure.Concurrency;
 using Deliverei.Infrastructure.Persistence;
+using Deliverei.Infrastructure.Storage;
 using Deliverei.Infrastructure.Tenancy;
 using Deliverei.Modules.Identity.Contracts;
 using Deliverei.Modules.Identity.Domain;
@@ -24,15 +25,16 @@ public sealed class InvitationOptions
 
 // ---------- Estabelecimento ----------
 
-internal sealed class GetTenantQueryHandler(AppDbContext db, ITenantContext tenant) : IQueryHandler<GetTenantQuery, TenantDto>
+internal sealed class GetTenantQueryHandler(AppDbContext db, ITenantContext tenant, IObjectStorage storage) : IQueryHandler<GetTenantQuery, TenantDto>
 {
     public async Task<TenantDto> HandleAsync(GetTenantQuery query, CancellationToken cancellationToken) =>
         ManagementDtos.Tenant(await db.Set<Tenant>().AsNoTracking().Include(t => t.Behaviors).Include(t => t.Labels)
-            .SingleAsync(t => t.Id == tenant.TenantId, cancellationToken));
+            .SingleAsync(t => t.Id == tenant.TenantId, cancellationToken), storage);
 }
 
 /// PATCH /tenant [M]: dados cadastrais e rótulos (ADR-0054 item 11). O comportamento não muda pelo app (item 4).
-internal sealed class UpdateTenantHandler(AppDbContext db, ITenantContext tenant, IConcurrencyContext concurrency, IAuditWriter audit, TimeProvider time)
+internal sealed class UpdateTenantHandler(
+    AppDbContext db, ITenantContext tenant, IConcurrencyContext concurrency, IAuditWriter audit, IObjectStorage storage, TimeProvider time)
     : ICommandHandler<UpdateTenantCommand, TenantDto>
 {
     public async Task<TenantDto> HandleAsync(UpdateTenantCommand command, CancellationToken cancellationToken)
@@ -59,8 +61,21 @@ internal sealed class UpdateTenantHandler(AppDbContext db, ITenantContext tenant
             audit.Add("TenantLabelsChanged", "TENANT", t.Id, before: new { labels = labelsBefore }, after: new { labels = Labels(t) });
         }
 
-        return ManagementDtos.Tenant(t);
+        await TenantBranding.EnsureKeyAsync(storage, t.Id, TenantImageKind.Banner, "bannerImageKey", c.BannerImageKey, t.BannerImageKey, cancellationToken);
+        await TenantBranding.EnsureKeyAsync(storage, t.Id, TenantImageKind.Profile, "profileImageKey", c.ProfileImageKey, t.ProfileImageKey, cancellationToken);
+        await TenantBranding.EnsureKeyAsync(storage, t.Id, TenantImageKind.Logo, "logoImageKey", c.LogoImageKey, t.LogoImageKey, cancellationToken);
+        var imagesBefore = Images(t);
+        if (t.UpdateImages(
+                c.BannerImageKey.GetValueOr(t.BannerImageKey), c.ProfileImageKey.GetValueOr(t.ProfileImageKey),
+                c.LogoImageKey.GetValueOr(t.LogoImageKey), time.GetUtcNow()))
+        {
+            audit.Add("TenantBrandingChanged", "TENANT", t.Id, before: imagesBefore, after: Images(t));
+        }
+
+        return ManagementDtos.Tenant(t, storage);
     }
+
+    private static object Images(Tenant t) => new { banner = t.BannerImageKey, profile = t.ProfileImageKey, logo = t.LogoImageKey };
 
     private static List<string> Labels(Tenant t) => t.EffectiveLabels.Select(EstablishmentLabels.ToApiName).ToList();
 }
@@ -601,8 +616,9 @@ internal sealed class InvitationWriter(AppDbContext db, ITenantContext tenant, I
 /// DTOs de 06 §6.4.
 internal sealed class ManagementDtos(AppDbContext db, IEmployeeDirectory employees, IOptions<InvitationOptions> options, TimeProvider time)
 {
-    public static TenantDto Tenant(Tenant t) =>
-        new(t.Id, t.Version, t.Name, t.DocumentType, t.DocumentNumber, t.City, t.State, t.TimeZone, t.EffectiveBehaviors, t.EffectiveLabels, t.CreatedAt);
+    public static TenantDto Tenant(Tenant t, IObjectStorage storage) =>
+        new(t.Id, t.Version, t.Name, t.DocumentType, t.DocumentNumber, t.City, t.State, t.TimeZone, t.EffectiveBehaviors, t.EffectiveLabels,
+            storage.PublicUrl(t.BannerImageKey), storage.PublicUrl(t.ProfileImageKey), storage.PublicUrl(t.LogoImageKey), t.CreatedAt);
 
     public static TenantSettingsDto Settings(TenantSettings s) =>
         new(s.Version, s.KiloPricePerKg, s.DefaultDeliveryFee, s.EnabledPaymentMethods, s.SharedDeviceIdleSeconds);

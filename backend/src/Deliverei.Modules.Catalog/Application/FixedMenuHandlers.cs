@@ -399,10 +399,10 @@ internal sealed class RequestFixedMenuImageUploadHandler(AppDbContext db, ITenan
         }
 
         var request = command.Request;
-        ProductImages.EnsureAllowed(request.ContentType, request.SizeBytes, "contentType", "sizeBytes");
+        ImageRules.EnsureAllowed(request.ContentType, request.SizeBytes, "contentType", "sizeBytes");
         var suffix = Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(3));
         var key = FixedMenuRules.ImagePrefix(tenant.TenantId!.Value, command.EntityType, command.EntityId)
-            + $"{time.GetUtcNow():yyyyMMddHHmmss}-{suffix}.{ProductImages.Extensions[request.ContentType]}";
+            + $"{time.GetUtcNow():yyyyMMddHHmmss}-{suffix}.{ImageRules.Extensions[request.ContentType]}";
         var upload = storage.CreateUploadUrl(key, request.ContentType);
         return new ImageUploadDto(upload.Url, upload.Method, upload.Headers, key, upload.ExpiresAt);
     }

@@ -111,6 +111,9 @@ export interface Me {
     behaviors: EstablishmentBehavior[];
     labels: TenantLabel[];
     modules: TenantModule[];
+    /** ADR-0063. Ausentes num `me` guardado por versão anterior do app. */
+    profileImageUrl?: string | null;
+    logoUrl?: string | null;
   };
   employee: { id: Uuid; displayName: string; roles: Role[]; hasPin: boolean };
   permissions: Permission[];
@@ -250,11 +253,24 @@ export interface Tenant {
   timeZone: string;
   behaviors: EstablishmentBehavior[];
   labels: TenantLabel[];
+  bannerUrl: string | null;
+  profileImageUrl: string | null;
+  logoUrl: string | null;
   createdAt: Instant;
 }
 
+/** Imagens do estabelecimento (ADR-0063). */
+export type TenantImageKind = 'BANNER' | 'PROFILE' | 'LOGO';
+
 /** Corpo do `PATCH /tenant` (06 §6.4): campos ausentes não mudam. */
-export type TenantPatch = Partial<Pick<Tenant, 'name' | 'city' | 'state' | 'timeZone' | 'labels'>>;
+export type TenantPatch = Partial<
+  Pick<Tenant, 'name' | 'city' | 'state' | 'timeZone' | 'labels'> & {
+    /** Chave de `POST /tenant/images/upload`; `null` remove. */
+    bannerImageKey: string | null;
+    profileImageKey: string | null;
+    logoImageKey: string | null;
+  }
+>;
 
 export type PaymentMethod = 'CASH' | 'PIX' | 'CARD';
 

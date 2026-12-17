@@ -97,6 +97,11 @@ internal sealed class Tenant : AggregateRoot, ITenantOwned, ISyncTracked
     public string City { get; private set; } = null!;
     public string State { get; private set; } = null!;
     public string TimeZone { get; private set; } = null!;
+
+    /// Personalização (ADR-0063): chaves no R2; a URL pública é montada na leitura.
+    public string? BannerImageKey { get; private set; }
+    public string? ProfileImageKey { get; private set; }
+    public string? LogoImageKey { get; private set; }
     public string TermsVersion { get; private set; } = null!;
     public DateTimeOffset TermsAcceptedAt { get; private set; }
     public Guid TermsAcceptedByUserId { get; private set; }
@@ -157,6 +162,25 @@ internal sealed class Tenant : AggregateRoot, ITenantOwned, ISyncTracked
 
         (Name, City, State, TimeZone) = next;
         Touch();
+        return true;
+    }
+
+    /// PATCH /tenant, imagens (ADR-0063). O arquivo anterior é descartado depois do commit.
+    public bool UpdateImages(string? banner, string? profile, string? logo, DateTimeOffset now)
+    {
+        var discarded = new[] { (BannerImageKey, banner), (ProfileImageKey, profile), (LogoImageKey, logo) };
+        if (discarded.All(x => x.Item1 == x.Item2))
+        {
+            return false;
+        }
+
+        (BannerImageKey, ProfileImageKey, LogoImageKey) = (banner, profile, logo);
+        Touch();
+        foreach (var (old, _) in discarded.Where(x => x.Item1 is not null && x.Item1 != x.Item2))
+        {
+            Touch(new TenantImageDiscarded(Id, old!, now));
+        }
+
         return true;
     }
 

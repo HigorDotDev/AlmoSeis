@@ -260,6 +260,7 @@ function StorefrontView({ storefront: s, toggle, save }: { storefront: Storefron
       </Section>
 
       <Section title="Perfil público">
+        {canManage ? <Button title="Banner e foto de perfil" icon="image-outline" variant="secondary" onPress={() => router.push('/menu/branding')} /> : null}
         <TextField label="Nome na página" value={form.publicName} onChangeText={(t) => set('publicName', t)} editable={canEdit} maxLength={PUBLIC_NAME_MAX} error={fieldError('publicName')} />
         <TextField
           label="Telefone de contato (opcional)"

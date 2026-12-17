@@ -362,6 +362,7 @@ A aba inicial é a última usada no aparelho (o que permite a cozinha abrir dire
 |---|---|---|
 | Perfil do usuário | `menu/profile` (nome, PIN, trocar senha com `PUT /auth/me/password`, trocar de estabelecimento) | — |
 | Dados do estabelecimento | `menu/tenant` (tipo só leitura, rótulos) | ver: `orders.view`; editar: `settings.manage` |
+| Personalização | `menu/branding` (banner, foto de perfil, logo) | `settings.manage` |
 | Funcionários | `menu/employees` | `employees.manage` |
 | Perfis e permissões | `menu/roles` (somente leitura, ADR-0028) | — |
 | Cardápio (fixo, lanchonete) | `menu/fixed-menu` (§8.10) | ver: `orders.view`; pausar: `catalog.availability`; cadastrar: `catalog.manage`. Módulo `FIXED_MENU` |
@@ -610,6 +611,7 @@ Segue o fluxo do PF (ADR-0058 item 5), com itens **só do cardápio fixo** e pre
 | `menu/roles` | O que cada perfil pode fazer, em linguagem simples | `GET /roles` |
 | `menu/pricing`, `menu/payment-methods` | Preço do quilo, taxa padrão, formas habilitadas | `PATCH /tenant/settings` [M] |
 | `menu/tenant` | Dados do estabelecimento: nome, documento, cidade/UF, fuso; **Tipo de estabelecimento** (`behaviors`, só leitura: "O tipo é escolhido no cadastro…", sem botão de troca nem de contratação, ADR-0054 itens 4 e 5 e ADR-0017); **Rótulos** (chips dos comportamentos habilitados, pelo menos um; sem `settings.manage`, a lista em texto). Um "Salvar" para tudo; `labels` só vai no corpo quando mudou (troca o conjunto inteiro). A mutação fica fora do formulário; `409` → "Outra pessoa alterou os dados do estabelecimento…", o formulário volta com o servidor e nada é reenviado | `GET/PATCH /tenant` (If-Match) |
+| `menu/branding` | **Personalização** (ADR-0063): banner (só com página de pedidos), foto de perfil e logo do cabeçalho, cada uma com prévia, "Enviar"/"Alterar" e "Remover". O app corta no centro (3:1 e 1:1), reduz e grava na hora | `POST /tenant/images/upload` → `PUT` no R2 → `PATCH /tenant` (If-Match) |
 | `menu/audit` | Filtros (tipo, funcionário, período); linhas "Ana estornou R$ 35,00 do pedido #12 — 28/10 10:05" | `GET /audit-logs` |
 | `menu/subscription` | Situação, dias restantes e texto de orientação. **Sem preço, plano ou link** (ADR-0017) | `GET /subscription` |
 | `menu/drafts` | Rascunhos (continuar / descartar) e pendências (verificar / reenviar / descartar com confirmação) | SQLite + `GET /operations/{key}` |

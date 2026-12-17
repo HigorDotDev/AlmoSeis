@@ -105,6 +105,9 @@ internal sealed class UpdateTenantRequestValidator : AbstractValidator<UpdateTen
         RuleFor(x => x.City.Value).NotEmpty().MaximumLength(80).When(x => x.City.HasValue).OverridePropertyName("city");
         RuleFor(x => x.State.Value).Matches("^[A-Za-z]{2}$").WithMessage("Use a sigla do estado, ex.: MG.").When(x => x.State.HasValue).OverridePropertyName("state");
         RuleFor(x => x.TimeZone.Value).NotEmpty().MaximumLength(64).When(x => x.TimeZone.HasValue).OverridePropertyName("timeZone");
+        RuleFor(x => x.BannerImageKey.Value).MaximumLength(200).When(x => x.BannerImageKey.HasValue).OverridePropertyName("bannerImageKey");
+        RuleFor(x => x.ProfileImageKey.Value).MaximumLength(200).When(x => x.ProfileImageKey.HasValue).OverridePropertyName("profileImageKey");
+        RuleFor(x => x.LogoImageKey.Value).MaximumLength(200).When(x => x.LogoImageKey.HasValue).OverridePropertyName("logoImageKey");
     }
 }
 

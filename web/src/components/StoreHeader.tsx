@@ -10,7 +10,11 @@ export function StoreHeader({ store }: { store: PublicStore }) {
   const deliveryRule = describeDeliveryRule(store.deliveryRule);
   return (
     <header className="store-header">
-      <h1>{store.name}</h1>
+      {store.bannerUrl && <img className="store-banner" src={store.bannerUrl} alt="" width={1800} height={600} fetchPriority="high" />}
+      <div className={store.bannerUrl && store.profileImageUrl ? 'store-identity store-identity-over' : 'store-identity'}>
+        {store.profileImageUrl && <img className="store-avatar" src={store.profileImageUrl} alt="" width={88} height={88} />}
+        <h1>{store.name}</h1>
+      </div>
       {address && <p className="muted small">{address}</p>}
       {store.hoursText && <p className="muted small">Horário: {store.hoursText}</p>}
       {phone && store.contactPhone && (

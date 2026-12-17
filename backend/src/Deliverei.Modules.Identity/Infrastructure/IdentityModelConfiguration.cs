@@ -47,6 +47,9 @@ internal sealed class IdentityModelConfiguration : IModuleModelConfiguration
             b.Property(x => x.State).HasMaxLength(2).IsFixedLength();
             b.Property(x => x.TimeZone).HasMaxLength(64);
             b.Property(x => x.TermsVersion).HasMaxLength(20);
+            b.Property(x => x.BannerImageKey).HasMaxLength(200);
+            b.Property(x => x.ProfileImageKey).HasMaxLength(200);
+            b.Property(x => x.LogoImageKey).HasMaxLength(200);
             b.HasOne<User>().WithMany().HasForeignKey(x => x.TermsAcceptedByUserId); // ordena o INSERT: usuário antes
             b.Ignore(x => x.TenantId);
             b.Ignore(x => x.EffectiveBehaviors);

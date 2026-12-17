@@ -183,52 +183,18 @@ internal sealed class RequestImageUploadHandler(AppDbContext db, ITenantContext 
         }
 
         var request = command.Request;
-        ProductImages.EnsureAllowed(request.ContentType, request.SizeBytes, "contentType", "sizeBytes");
+        ImageRules.EnsureAllowed(request.ContentType, request.SizeBytes, "contentType", "sizeBytes");
 
         // Chave nova a cada pedido: a imagem antiga continua válida até o PATCH trocar.
-        var suffix = Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(3));
-        var key = $"t/{tenant.TenantId}/p/{command.ProductId}-{time.GetUtcNow():yyyyMMddHHmmss}-{suffix}.{ProductImages.Extensions[request.ContentType]}";
+        var key = ImageRules.NewKey($"t/{tenant.TenantId}/p/{command.ProductId}", request.ContentType, time.GetUtcNow());
         var upload = storage.CreateUploadUrl(key, request.ContentType);
         return new ImageUploadDto(upload.Url, upload.Method, upload.Headers, key, upload.ExpiresAt);
     }
 }
 
-/// Regras da imagem de produto (06 §6.5): JPEG, PNG ou WebP, até 2 MB.
+/// Imagem de produto, prato e combo: as regras de `ImageRules`.
 internal static class ProductImages
 {
-    public const long MaxBytes = 2 * 1024 * 1024;
-
-    public static readonly IReadOnlyDictionary<string, string> Extensions = new Dictionary<string, string>
-    {
-        ["image/jpeg"] = "jpg",
-        ["image/png"] = "png",
-        ["image/webp"] = "webp",
-    };
-
-    public static void EnsureAllowed(string? contentType, long sizeBytes, string typeField, string sizeField)
-    {
-        if (contentType is null || !Extensions.ContainsKey(contentType))
-        {
-            throw BusinessException.Validation(typeField, "Use uma imagem JPEG, PNG ou WebP.");
-        }
-
-        if (sizeBytes is <= 0 or > MaxBytes)
-        {
-            throw BusinessException.Validation(sizeField, "A imagem deve ter até 2 MB.");
-        }
-    }
-
-    /// A URL pré-assinada não limita o tamanho: o objeto é conferido no bucket antes de a chave ser aceita.
-    /// Sem R2 configurado (desenvolvimento e testes), não há o que conferir.
-    public static async Task EnsureUploadedAsync(IObjectStorage storage, string key, CancellationToken cancellationToken)
-    {
-        if (!storage.IsConfigured)
-        {
-            return;
-        }
-
-        var stored = await storage.GetAsync(key, cancellationToken)
-            ?? throw BusinessException.Validation("imageStorageKey", "Envie a imagem antes de gravá-la no produto.");
-        EnsureAllowed(stored.ContentType, stored.SizeBytes, "imageStorageKey", "imageStorageKey");
-    }
+    public static Task EnsureUploadedAsync(IObjectStorage storage, string key, CancellationToken cancellationToken) =>
+        ImageRules.EnsureUploadedAsync(storage, key, "imageStorageKey", "Envie a imagem antes de gravá-la no produto.", cancellationToken);
 }

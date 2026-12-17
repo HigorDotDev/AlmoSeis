@@ -7,6 +7,7 @@ import { Pressable, View } from 'react-native';
 
 import type { Permission, TenantModule } from '@/api/types';
 import { Banner, BottomSheet, IconButton, Row, Text, TOUCH, radius, space, useColorMode, useColors, type IconName } from '@/components/ui';
+import { StoreAvatar, StoreLogo } from '@/features/branding/components';
 import { useCurrentBusinessDay } from '@/features/businessDay/hooks';
 import { useSettings } from '@/features/session/hooks';
 import { draftsRepo } from '@/db/draftsRepo';
@@ -51,9 +52,19 @@ export function AppHeader() {
       {/* Uma linha só: nome + situação do expediente em selo (docs/10-ux.md D9). */}
       <Row style={{ backgroundColor: c.surface, paddingLeft: space.xs, paddingRight: space.sm, minHeight: 52 }}>
         <IconButton icon="menu" label="Abrir menu" onPress={() => setMenuOpen(true)} />
-        <Text variant="subtitle" numberOfLines={1} style={{ flex: 1 }}>
-          {me.tenant.name}
-        </Text>
+        {/* Logo no lugar do nome (ADR-0063); sem logo, a foto de perfil, se houver, e o nome. */}
+        {me.tenant.logoUrl ? (
+          <View style={{ flex: 1 }}>
+            <StoreLogo name={me.tenant.name} logoUrl={me.tenant.logoUrl} />
+          </View>
+        ) : (
+          <Row style={{ flex: 1 }}>
+            {me.tenant.profileImageUrl ? <StoreAvatar name={me.tenant.name} imageUrl={me.tenant.profileImageUrl} size={32} /> : null}
+            <Text variant="subtitle" numberOfLines={1} style={{ flex: 1 }}>
+              {me.tenant.name}
+            </Text>
+          </Row>
+        )}
         <View
           accessibilityLabel={open ? `Expediente de ${formatBusinessDate(day.data!.businessDate)} aberto` : 'Sem expediente aberto'}
           style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: radius.pill, backgroundColor: open ? c.successBg : c.neutralBg }}
@@ -152,6 +163,7 @@ const GROUPS: { title: string; entries: MenuEntry[] }[] = [
     entries: [
       { label: 'Perfil do usuário', icon: 'person-outline', href: '/menu/profile' },
       { label: 'Dados do estabelecimento', icon: 'storefront-outline', href: '/menu/tenant', permission: 'orders.view' },
+      { label: 'Personalização', icon: 'color-palette-outline', href: '/menu/branding', permission: 'settings.manage' },
       { label: 'Configurações gerais', icon: 'settings-outline', href: '/menu/settings' },
       { label: 'Assinatura e plano', icon: 'ribbon-outline', href: '/menu/subscription', permission: 'subscription.view' },
     ],
@@ -177,6 +189,14 @@ export function MenuSheet({ visible, onClose }: { visible: boolean; onClose: () 
   const groups = menuGroups(me);
   return (
     <BottomSheet visible={visible} title="Menu" onClose={onClose}>
+      {me ? (
+        <Row gap={space.md}>
+          <StoreAvatar name={me.tenant.name} imageUrl={me.tenant.profileImageUrl} size={44} />
+          <Text variant="subtitle" numberOfLines={2} style={{ flex: 1 }}>
+            {me.tenant.name}
+          </Text>
+        </Row>
+      ) : null}
       {pending > 0 ? (
         <Banner tone="warning" text={pending === 1 ? '1 operação pendente neste aparelho.' : `${pending} operações pendentes neste aparelho.`} action={{ label: 'Conferir', onPress: () => go('/menu/drafts') }} />
       ) : null}

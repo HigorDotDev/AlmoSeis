@@ -227,7 +227,9 @@ Com `X-App-Platform: WEB`, `refreshToken` vem `null` e o refresh vai no cookie `
     "timeZone": "America/Sao_Paulo",
     "behaviors": ["RESTAURANT"],
     "labels": ["MARMITARIA"],
-    "modules": ["MARMITA", "PF", "KILO", "DAILY_MENU"]
+    "modules": ["MARMITA", "PF", "KILO", "DAILY_MENU"],
+    "profileImageUrl": "https://img.deliverei.app/t/0192d6a0-0000-7000-8000-000000000001/b/profile-20261217150000-a1b2c3.jpg",
+    "logoUrl": null
   },
   "employee": { "id": "0192d6a0-0000-7000-8000-000000000301", "displayName": "Ana", "roles": ["OWNER"], "hasPin": true },
   "permissions": ["orders.view", "orders.create", "orders.edit", "orders.cancel", "orders.delivery-fee.edit", "orders.accept", "orders.fulfillment.update", "production.view", "production.update", "payments.register", "payments.reverse", "cash.open", "cash.movement", "closing.view", "closing.finalize", "closing.adjust", "menu.manage", "catalog.manage", "catalog.availability", "customers.manage", "employees.manage", "devices.manage", "settings.manage", "audit.view", "subscription.view"],
@@ -811,6 +813,9 @@ A página pública do EP-002 (`/public/*`) tem **outra** política, sem credenci
   "timeZone": "America/Sao_Paulo",
   "behaviors": ["RESTAURANT"],
   "labels": ["MARMITARIA"],
+  "bannerUrl": null,
+  "profileImageUrl": "https://img.deliverei.app/t/0192d6a0-0000-7000-8000-000000000001/b/profile-20261217150000-a1b2c3.jpg",
+  "logoUrl": null,
   "createdAt": "2026-10-27T09:30:00Z"
 }
 ```
@@ -828,6 +833,17 @@ A página pública do EP-002 (`/public/*`) tem **outra** política, sem credenci
 - `labels` ("Dados do estabelecimento", ADR-0054 item 11) **troca o conjunto inteiro**: pelo menos um, todos de comportamentos habilitados (`behaviors`). Vazio, `null` ou rótulo de comportamento não habilitado → `422` em `errors.labels`; código fora da lista → `400 MalformedRequest`. O mesmo conjunto não muda a versão.
 - O comportamento **não** é alterável pelo app (não existe `behaviors` no corpo; o campo é ignorado).
 - Os rótulos são parte do estabelecimento: o `If-Match` é a `version` do tenant, e a troca sobe essa versão, grava a auditoria `TenantLabelsChanged` e a entrada `TENANT` no feed (§6.12). Rótulo não muda módulo nem aba.
+- `bannerImageKey`, `profileImageKey`, `logoImageKey` (ADR-0063): a `storageKey` de `POST /tenant/images/upload`, depois do envio; `null` remove. Chave de outro estabelecimento ou de outro uso, arquivo não enviado, maior que 2 MB ou de outro tipo → `422` no campo. Trocar ou remover apaga o arquivo anterior depois do commit. Auditoria `TenantBrandingChanged`.
+
+### `POST /tenant/images/upload` — `settings.manage`
+
+URL pré-assinada para enviar banner, foto de perfil ou logo direto ao R2 (ADR-0063). Nada é gravado: a imagem só vale depois do `PATCH /tenant`.
+
+```json
+{ "kind": "BANNER", "contentType": "image/jpeg", "sizeBytes": 184320 }
+```
+
+`kind`: `BANNER`, `PROFILE` ou `LOGO`. → `201` com o mesmo corpo de `POST /products/{id}/image-upload` (§6.5); `storageKey` = `t/{tenantId}/b/{banner|profile|logo}-…`. Erros: `422` em `kind`, `contentType` (JPEG, PNG ou WebP) ou `sizeBytes` (até 2 MB).
 
 ### `GET /tenant/settings` — `orders.view`
 
@@ -3379,7 +3395,7 @@ Perfil, estado e cardápio do dia. Estado calculado a cada requisição (ADR-004
 
 | `status` | Condição | Cardápio |
 |---|---|---|
-| `UNAVAILABLE` | página inativa, ou assinatura `SUSPENDED`/`CANCELED` (o motivo não aparece) | não; só `slug`, `status`, `name` e `limits` |
+| `UNAVAILABLE` | página inativa, ou assinatura `SUSPENDED`/`CANCELED` (o motivo não aparece) | não; só `slug`, `status`, `name` e `limits` (sem imagens) |
 | `CLOSED` | sem expediente aberto | não |
 | `PAUSED` | `isAcceptingOrders = false` | sim (para consulta; o envio é recusado) |
 | `OPEN` | os demais casos | sim |
@@ -3389,6 +3405,8 @@ Perfil, estado e cardápio do dia. Estado calculado a cada requisição (ADR-004
   "slug": "marmitaria-da-ana",
   "status": "OPEN",
   "name": "Marmitaria da Ana",
+  "bannerUrl": "https://img.deliverei.app/t/0192d6a0-0000-7000-8000-000000000001/b/banner-20261217150000-d4e5f6.jpg",
+  "profileImageUrl": null,
   "sections": ["MARMITA"],
   "address": { "street": "Rua das Flores", "number": "123", "complement": null, "neighborhood": "Centro", "city": "Uberlândia", "state": "MG" },
   "contactPhone": "+5534999990000",

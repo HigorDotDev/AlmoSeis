@@ -186,6 +186,8 @@ public sealed record PublicStoreDto(
     string Slug,
     StoreStatus Status,
     string Name,
+    string? BannerUrl,
+    string? ProfileImageUrl,
     IReadOnlyList<StoreSection> Sections,
     PublicStoreAddressDto? Address,
     string? ContactPhone,

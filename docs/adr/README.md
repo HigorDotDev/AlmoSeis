@@ -139,6 +139,12 @@ Afetados (seção "Suspenso/Alterado/Complementado por ADR-0060" no próprio ADR
 |---|---|---|
 | [0062](0062-confirmacao-contatos-cadastro.md) | Autocadastro com e-mail obrigatório confirmado por código, celular com DDD real, contatos repetidos acusados no primeiro passo e código por WhatsApp pronto, desligado | Proposto |
 
+### Personalização
+
+| ADR | Decisão | Status |
+|---|---|---|
+| [0063](0063-personalizacao-estabelecimento.md) | Banner e foto de perfil na página de pedidos, foto de perfil no app e logo no lugar do nome no cabeçalho do app, editados na tela Personalização | Proposto |
+
 ## Impacto no modelo do épico (§6)
 
 O modelo consolidado, com todos os campos, invariantes e o mapeamento épico → modelo, está em [`docs/04-modelo-dados.md`](../04-modelo-dados.md).

@@ -130,6 +130,8 @@ describe('bebida de preço zero na página (§6.5, §6.18)', () => {
     slug: 'ana',
     status: 'OPEN',
     name: 'Marmitaria da Ana',
+    bannerUrl: null,
+    profileImageUrl: null,
     sections: ['MARMITA'],
     address: null,
     contactPhone: null,

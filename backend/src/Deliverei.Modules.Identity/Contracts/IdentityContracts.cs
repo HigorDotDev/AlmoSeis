@@ -60,7 +60,9 @@ public sealed record MeTenantDto(
     string TimeZone,
     IReadOnlyList<EstablishmentBehavior> Behaviors,
     IReadOnlyList<EstablishmentLabel> Labels,
-    IReadOnlyList<TenantModule> Modules);
+    IReadOnlyList<TenantModule> Modules,
+    string? ProfileImageUrl,
+    string? LogoUrl);
 
 public sealed record MeEmployeeDto(Guid Id, string DisplayName, IReadOnlyList<string> Roles, bool HasPin);
 

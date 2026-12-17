@@ -195,6 +195,7 @@ internal sealed class GetPublicStoreQueryHandler(
     IMapsAvailability maps,
     ITenantSettingsReader tenantSettings,
     ITenantModules modules,
+    ITenantBrandingReader branding,
     IOptions<TurnstileOptions> turnstile) : IQueryHandler<GetPublicStoreQuery, PublicStoreDto>, IPublicHandler
 {
     public const string OperatorName = "Deliverei";
@@ -209,7 +210,7 @@ internal sealed class GetPublicStoreQueryHandler(
         if (storeStatus == StoreStatus.Unavailable)
         {
             // "Página indisponível", sem dizer o motivo (ADR-0044 item 6, ADR-0045 item 16).
-            return new PublicStoreDto(slug, storeStatus, settings.PublicName, [], null, null, null, false, false, null, null, null, null, null, PublicOrderLimits.Dto);
+            return new PublicStoreDto(slug, storeStatus, settings.PublicName, null, null, [], null, null, null, false, false, null, null, null, null, null, PublicOrderLimits.Dto);
         }
 
         // Seções pelos módulos (EP-003 Q-317): marmita, cardápio fixo ou as duas. Cardápio só com o expediente aberto.
@@ -217,8 +218,9 @@ internal sealed class GetPublicStoreQueryHandler(
         var menu = date is { } businessDate && sections.Contains(StoreSection.Marmita) ? await menus.BuildAsync(businessDate, cancellationToken) : null;
         var fixedMenu = date is not null && sections.Contains(StoreSection.ALaCarte) ? await fixedMenus.BuildAsync(cancellationToken) : null;
         var delivery = settings.IsDeliveryAvailableOnPage(maps.IsConfigured);
+        var images = await branding.GetAsync(cancellationToken);
         return new PublicStoreDto(
-            slug, storeStatus, settings.PublicName, sections, settings.PublicAddress, settings.ContactPhone, settings.HoursText,
+            slug, storeStatus, settings.PublicName, images.BannerUrl, images.ProfileImageUrl, sections, settings.PublicAddress, settings.ContactPhone, settings.HoursText,
             settings.OffersPickup, delivery, delivery ? await DeliveryRuleAsync(settings, cancellationToken) : null,
             new PublicPrivacyDto(settings.PublicName, settings.ContactPhone, OperatorName, ThirdParties(settings, delivery)),
             date, menu, fixedMenu, PublicOrderLimits.Dto);

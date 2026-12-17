@@ -21,7 +21,7 @@ O repositório já tem `backend/` (.NET), `mobile/` (Expo, TypeScript) e `infra/
 1. **Next.js (App Router) + TypeScript**, na pasta **`web/`** do monorepo. *(2026-11-20: Next.js 16 com React 19.)*
    - `/{slug}`: renderizada **no servidor**, com `og:title` (nome do restaurante), `og:description` ("Peça sua marmita: entrega e retirada"), `og:image` (capa ou logo do R2, 1200 × 630) e `canonical`. Revalidação de **30 s** para o perfil. O estado aberto/fechado e o cardápio são buscados de novo no navegador ao abrir.
      - *(Alterado em 2026-11-20:)* **sem revalidação de 30 s no servidor**. A página é renderizada a cada requisição, sem cache, com o perfil da API (`Cache-Control: no-cache`). No navegador, os dados são buscados de novo a cada 30 s enquanto a aba está visível. Pausa e "Acabou" aparecem em até 30 s, como pede o RF-202.
-     - **`og:image` usa a foto do primeiro prato disponível do dia.** O perfil público ainda não tem logo nem capa (ADR-0044 "Implementação", Q-33).
+     - **`og:image` usa a foto do primeiro prato disponível do dia.** O perfil público ainda não tem logo nem capa (ADR-0044 "Implementação", Q-33). *(2026-12-17, ADR-0063: banner → foto de um prato → foto de perfil.)*
    - `/{slug}/pedido/{token}`: renderizada no servidor sem cache e sem indexação (ADR-0047). *(2026-11-20: o servidor renderiza só a casca; os dados vêm do navegador, ADR-0047 item 8.)*
    - Slug antigo: o servidor da página redireciona para o atual (ADR-0044) com **`308`** (`permanentRedirect` do Next.js; era `301`).
 2. **Chamadas à API:**

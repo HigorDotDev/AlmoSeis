@@ -2,6 +2,7 @@ import { apiRequest } from '../client';
 import type {
   Employee,
   ExistingAccount,
+  ImageUpload,
   Invitation,
   InvitationPreview,
   Items,
@@ -16,6 +17,7 @@ import type {
   SharedDeviceSummary,
   Subscription,
   Tenant,
+  TenantImageKind,
   TenantPatch,
   TenantSettings,
   Uuid,
@@ -27,6 +29,8 @@ export const tenantApi = {
   /** `labels` troca o conjunto inteiro (06 §6.4); o comportamento não é alterável pelo app. */
   update: (body: TenantPatch, version: number) =>
     apiRequest<Tenant>('PATCH', '/tenant', { body, ifMatch: version }),
+  imageUpload: (kind: TenantImageKind, contentType: string, sizeBytes: number) =>
+    apiRequest<ImageUpload>('POST', '/tenant/images/upload', { body: { kind, contentType, sizeBytes } }),
   settings: () => apiRequest<TenantSettings>('GET', '/tenant/settings'),
   updateSettings: (body: Partial<Omit<TenantSettings, 'version'>>, version: number) =>
     apiRequest<TenantSettings>('PATCH', '/tenant/settings', { body, ifMatch: version }),

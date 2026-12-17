@@ -39,14 +39,16 @@ export function describeMenu(store: PublicStore): string {
   return text.length > 300 ? `${text.slice(0, 297)}...` : text;
 }
 
-/** O perfil público ainda não traz logo nem capa (§6.19): usa a foto de um prato do dia ou do cardápio, se houver. */
+/** Prévia do link: o banner; sem ele, a foto de um prato do dia ou do cardápio; por último, a foto de perfil. */
 export function ogImage(store: PublicStore): string | null {
+  if (store.bannerUrl) return store.bannerUrl;
   const daily = store.menu?.mainDishes.find((d) => d.isAvailable && d.imageUrl)?.imageUrl;
   if (daily) return daily;
   const fixed = store.fixedMenu;
   return (
     fixed?.categories.flatMap((c) => c.dishes).find((d) => d.imageUrl)?.imageUrl ??
     fixed?.combos.find((c) => c.imageUrl)?.imageUrl ??
+    store.profileImageUrl ??
     null
   );
 }

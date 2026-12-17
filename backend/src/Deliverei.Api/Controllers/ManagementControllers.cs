@@ -25,6 +25,14 @@ public sealed class TenantController : ControllerBase
         [FromServices] ICommandHandler<UpdateTenantCommand, TenantDto> handler, CancellationToken cancellationToken) =>
         Ok(await handler.HandleAsync(new UpdateTenantCommand(request), cancellationToken));
 
+    /// URL para enviar banner, foto de perfil ou logo direto ao R2 (ADR-0063); a chave vai depois no PATCH.
+    [HttpPost("images/upload")]
+    [HasPermission(Permissions.SettingsManage)]
+    public async Task<ActionResult<TenantImageUploadDto>> RequestImageUpload(
+        [FromBody] TenantImageUploadRequest request,
+        [FromServices] ICommandHandler<RequestTenantImageUploadCommand, TenantImageUploadDto> handler, CancellationToken cancellationToken) =>
+        StatusCode(StatusCodes.Status201Created, await handler.HandleAsync(new RequestTenantImageUploadCommand(request), cancellationToken));
+
     [HttpGet("settings")]
     [HasPermission(Permissions.Orders.View)]
     public async Task<ActionResult<TenantSettingsDto>> GetSettings(

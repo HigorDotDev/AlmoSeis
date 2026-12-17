@@ -169,6 +169,9 @@ export interface PublicStore {
   slug: string;
   status: StoreStatus;
   name: string;
+  /** Personalização do estabelecimento (ADR-0063). */
+  bannerUrl: string | null;
+  profileImageUrl: string | null;
   /** Ordem `MARMITA`, `A_LA_CARTE`; `[]` em `UNAVAILABLE`. */
   sections: StoreSection[];
   address: PublicAddress | null;

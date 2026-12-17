@@ -17,16 +17,23 @@ public sealed record TenantDto(
     string TimeZone,
     IReadOnlyList<EstablishmentBehavior> Behaviors,
     IReadOnlyList<EstablishmentLabel> Labels,
+    string? BannerUrl,
+    string? ProfileImageUrl,
+    string? LogoUrl,
     DateTimeOffset CreatedAt)
     : IVersionedDto;
 
-/// `labels` troca o conjunto inteiro (ADR-0054 item 11); o comportamento não muda pelo app (item 4).
+/// `labels` troca o conjunto inteiro (ADR-0054 item 11); o comportamento não muda pelo app (item 4). Imagens
+/// (ADR-0063): a chave devolvida por `POST /tenant/images/upload`; `null` remove.
 public sealed record UpdateTenantRequest(
     Optional<string> Name,
     Optional<string> City,
     Optional<string> State,
     Optional<string> TimeZone,
-    Optional<IReadOnlyList<EstablishmentLabel>> Labels);
+    Optional<IReadOnlyList<EstablishmentLabel>> Labels,
+    Optional<string?> BannerImageKey,
+    Optional<string?> ProfileImageKey,
+    Optional<string?> LogoImageKey);
 
 public sealed record UpdateTenantCommand(UpdateTenantRequest Changes);
 
