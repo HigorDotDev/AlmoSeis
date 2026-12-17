@@ -20,6 +20,8 @@ O ADR-0040 deixou a confirmação de e-mail fora do MVP. Na prática, um e-mail 
 7. O código fica cifrado pelo Data Protection, nunca em claro no banco nem no log. A exceção é Development sem provedor, em que ele sai no log. Verificações vencidas há mais de um dia são apagadas (ADR-0024).
 8. Um ambiente que exige o código precisa ter como enviá-lo: em Staging, `SignupVerification:EmailEnabled = true` com `Email:Provider` `None`/`Fake` impede a API de subir. Em Production, o código por e-mail não pode ser desligado.
 
+9. **CPF e CNPJ** conferidos pelos dígitos verificadores, no app e na API; sequências iguais não valem. O CNPJ aceita o formato **alfanumérico**, que a Receita emite desde julho de 2026 (letras nas 12 primeiras posições), gravado em maiúsculas. O documento bem formado não prova que é da pessoa: consultar a Receita fica para depois. *(Decidido pelo usuário em 2026-12-17.)*
+
 ## Alternativas consideradas
 
 - **SMS:** caro para o Brasil (perto de US$ 0,06 por mensagem na Twilio, mais US$ 0,05 por confirmação no serviço pronto). Descartado pelo usuário em favor do WhatsApp.

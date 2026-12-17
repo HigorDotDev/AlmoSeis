@@ -146,7 +146,7 @@ public sealed class AuthFlowTests(PostgresFixture db) : IDisposable
     public async Task Duplicate_email_and_reused_document_are_rejected()
     {
         var email = $"dup.{Guid.NewGuid():N}@example.com";
-        var document = ApiScenarios.RandomDigits(14);
+        var document = ApiScenarios.RandomCnpj();
         await _api.SignUpAsync(ApiScenarios.SignUpBody(email: email, document: document));
 
         var sameEmail = await _api.CreateClient().PostAsJsonAsync("/api/v1/auth/signup", ApiScenarios.SignUpBody(email: email), Ct);
@@ -156,6 +156,18 @@ public sealed class AuthFlowTests(PostgresFixture db) : IDisposable
         var sameDocument = await _api.CreateClient().PostAsJsonAsync("/api/v1/auth/signup", ApiScenarios.SignUpBody(document: document), Ct);
         sameDocument.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await sameDocument.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("errorCode").GetString().ShouldBe("TrialAlreadyClaimed");
+    }
+
+    [Fact]
+    public async Task Alphanumeric_cnpj_is_accepted_and_wrong_check_digits_are_refused()
+    {
+        var wrong = await (await _api.CreateClient().PostAsJsonAsync("/api/v1/auth/signup", ApiScenarios.SignUpBody(document: "11222333000182"), Ct))
+            .ExpectAsync(HttpStatusCode.UnprocessableEntity, _api);
+        wrong.GetProperty("errors").GetProperty("tenant.documentNumber")[0].GetString().ShouldBe("CNPJ inválido. Confira os caracteres.");
+
+        var signup = await _api.SignUpAsync(ApiScenarios.SignUpBody(document: "12abc34501de35"));
+        var tenant = await (await _api.Authenticated(signup.AccessToken()).GetAsync("/api/v1/tenant", Ct)).ExpectAsync(HttpStatusCode.OK, _api);
+        tenant.GetProperty("documentNumber").GetString().ShouldBe("12ABC34501DE35");
     }
 
     [Fact]

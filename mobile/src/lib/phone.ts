@@ -40,15 +40,37 @@ export function normalizeLogin(input: string): string {
   return toE164(trimmed) ?? trimmed;
 }
 
-/** Máscara de CPF (11) ou CNPJ (14). */
+/** Só os caracteres do documento: números e, no CNPJ alfanumérico (2026), letras maiúsculas. */
+export function cleanDocument(input: string): string {
+  return input.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 14);
+}
+
+/** Módulo 11; o valor do caractere é o código ASCII menos 48 (a mesma conta do servidor, `BrazilianDocument`). */
+function checkDigit(body: string, weights: number[]): number {
+  const offset = weights.length - body.length;
+  const rest = [...body].reduce((sum, c, i) => sum + (c.charCodeAt(0) - 48) * weights[offset + i]!, 0) % 11;
+  return rest < 2 ? 0 : 11 - rest;
+}
+
+/** CPF ou CNPJ com os dígitos verificadores certos; "tudo igual" não vale. Recebe com ou sem máscara. */
+export function isValidDocument(input: string): boolean {
+  const d = cleanDocument(input);
+  const format = d.length === 11 ? /^\d{11}$/ : /^[0-9A-Z]{12}\d{2}$/;
+  if (!format.test(d) || /^(.)\1+$/.test(d)) return false;
+  const weights = d.length === 11 ? [11, 10, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  const n = d.length - 2;
+  return checkDigit(d.slice(0, n), weights) === Number(d[n]) && checkDigit(d.slice(0, n + 1), weights) === Number(d[n + 1]);
+}
+
+/** Máscara de CPF (11) ou CNPJ (14, com ou sem letras). */
 export function maskDocument(input: string): string {
-  const d = input.replace(/\D/g, '').slice(0, 14);
-  if (d.length <= 11) {
+  const d = cleanDocument(input);
+  if (d.length <= 11 && /^\d*$/.test(d)) {
     return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
   }
   return d
-    .replace(/^(\d{2})(\d)/, '$1.$2')
-    .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
-    .replace(/\.(\d{3})(\d)/, '.$1/$2')
-    .replace(/(\d{4})(\d)/, '$1-$2');
+    .replace(/^(\w{2})(\w)/, '$1.$2')
+    .replace(/^(\w{2})\.(\w{3})(\w)/, '$1.$2.$3')
+    .replace(/\.(\w{3})(\w)/, '.$1/$2')
+    .replace(/\/(\w{4})(\w)/, '/$1-$2');
 }

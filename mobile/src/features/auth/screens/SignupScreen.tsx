@@ -11,7 +11,7 @@ import type { EstablishmentBehavior, SignupVerification, TenantLabel } from '@/a
 import { Banner, Button, Chip, Row, SegmentedControl, Section, Text, TOUCH, radius, space, useColors } from '@/components/ui';
 import { TERMS_VERSION } from '@/config';
 import { BEHAVIORS, behaviorDescriptions, behaviorNames, keepLabelsOf, labelsError, labelsFor, toggleLabel } from '@/features/tenant/establishment';
-import { MOBILE_ERROR, maskBR, maskDocument, normalizeLogin, toMobileE164 } from '@/lib/phone';
+import { MOBILE_ERROR, cleanDocument, isValidDocument, maskBR, maskDocument, normalizeLogin, toMobileE164 } from '@/lib/phone';
 
 import { AuthScreen } from '../AuthScreen';
 import { VerificationStep } from '../VerificationStep';
@@ -29,7 +29,7 @@ const accountExisting = {
 };
 const tenantFields = {
   tenantName: z.string().trim().min(2, 'Informe o nome do estabelecimento.'),
-  document: z.string().refine((v) => [11, 14].includes(v.replace(/\D/g, '').length), 'CPF (11) ou CNPJ (14 dígitos).'),
+  document: z.string().refine(isValidDocument, 'CPF ou CNPJ inválido. Confira o número.'),
   city: z.string().trim().min(2, 'Informe a cidade.'),
   state: z.string().trim().length(2, 'UF com 2 letras.'),
   // ADR-0054 itens 3 e 9: um comportamento, sem padrão; um ou mais rótulos dele (o "só dele" é conferido em `next`).
@@ -152,15 +152,15 @@ export default function SignupScreen() {
 
   const submit = handleSubmit((v) => {
     if (!labelsOk()) return;
-    const digits = v.document.replace(/\D/g, '');
+    const document = cleanDocument(v.document);
     signup.mutate(
       {
         newAccount: mode === 'new' ? { fullName: v.fullName.trim(), email: v.email.trim(), phoneNumber: toMobileE164(v.phone)!, password: v.password } : null,
         existingAccount: mode === 'existing' ? { login: normalizeLogin(v.existingLogin), password: v.existingPassword } : null,
         tenant: {
           name: v.tenantName.trim(),
-          documentType: digits.length === 11 ? 'CPF' : 'CNPJ',
-          documentNumber: digits,
+          documentType: document.length === 11 ? 'CPF' : 'CNPJ',
+          documentNumber: document,
           city: v.city.trim(),
           state: v.state.trim().toUpperCase(),
           timeZone: 'America/Sao_Paulo',
@@ -221,7 +221,7 @@ export default function SignupScreen() {
       {step === 'tenant' ? (
         <>
           <FormTextField control={control} name="tenantName" label="Nome do estabelecimento" autoCapitalize="words" />
-          <FormTextField control={control} name="document" label="CPF ou CNPJ" keyboardType="number-pad" format={maskDocument} serverError={serverFieldError(err, 'tenant.documentNumber')} />
+          <FormTextField control={control} name="document" label="CPF ou CNPJ" autoCapitalize="characters" autoCorrect={false} format={maskDocument} serverError={serverFieldError(err, 'tenant.documentNumber')} />
           <FormTextField control={control} name="city" label="Cidade" autoCapitalize="words" />
           <FormTextField control={control} name="state" label="UF" autoCapitalize="characters" maxLength={2} />
           <Controller

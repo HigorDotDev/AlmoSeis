@@ -50,9 +50,8 @@ internal sealed class SignUpCommandValidator : AbstractValidator<SignUpCommand>
         RuleFor(x => x.Tenant.DocumentType).Must(t => t is "CPF" or "CNPJ")
             .WithMessage("Use CPF ou CNPJ.");
         RuleFor(x => x.Tenant.DocumentNumber)
-            .Must((cmd, doc) => doc is not null && doc.All(char.IsAsciiDigit)
-                && doc.Length == (cmd.Tenant.DocumentType == "CPF" ? 11 : 14))
-            .WithMessage("Documento só com dígitos (11 para CPF, 14 para CNPJ).");
+            .Must((cmd, doc) => doc is not null && BrazilianDocument.IsValid(cmd.Tenant.DocumentType, BrazilianDocument.Normalize(doc)))
+            .WithMessage(cmd => cmd.Tenant.DocumentType == "CPF" ? "CPF inválido. Confira os números." : "CNPJ inválido. Confira os caracteres.");
         RuleFor(x => x.Tenant.City).NotEmpty().MaximumLength(80);
         RuleFor(x => x.Tenant.State).Matches("^[A-Za-z]{2}$").WithMessage("UF com 2 letras.");
         RuleFor(x => x.Tenant.TimeZone)

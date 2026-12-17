@@ -7,6 +7,7 @@ using Deliverei.Modules.Billing.Contracts;
 using Deliverei.Modules.Identity.Contracts;
 using Deliverei.Modules.Identity.Domain;
 using Deliverei.SharedKernel.Application;
+using Deliverei.SharedKernel.Domain;
 using Deliverei.SharedKernel.Errors;
 using Deliverei.SharedKernel.Security;
 using Microsoft.AspNetCore.Identity;
@@ -42,7 +43,7 @@ internal sealed class SignUpHandler(
         await session.ApplyAsync(cancellationToken);
 
         // Comportamento e rótulos (ADR-0054 itens 3 e 9) entram com o tenant: o `Me` da resposta já os lê do banco.
-        var input = command.Tenant;
+        var input = command.Tenant with { DocumentNumber = BrazilianDocument.Normalize(command.Tenant.DocumentNumber) };
         var newTenant = Tenant.Create(
             tenantId, input.Name, input.DocumentType, input.DocumentNumber, input.City, input.State,
             input.TimeZone ?? "America/Sao_Paulo", command.AcceptedTermsVersion, user.Id,

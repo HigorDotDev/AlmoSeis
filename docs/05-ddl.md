@@ -2353,3 +2353,14 @@ CREATE INDEX ix_signup_verifications_expires_at ON signup_verifications (expires
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON signup_verifications TO deliverei_app;
 ```
+
+### 0014_AlphanumericCnpj — 2026-12-17 (ADR-0062 item 9)
+
+O CNPJ emitido desde julho de 2026 pode ter letras nas 12 primeiras posições; os 2 dígitos verificadores continuam números. O banco confere só o formato; a conta dos dígitos é da API. Só afrouxa a regra: a API anterior continua gravando CNPJ numérico.
+
+```sql
+ALTER TABLE tenants DROP CONSTRAINT ck_tenants_document;
+ALTER TABLE tenants ADD CONSTRAINT ck_tenants_document CHECK (
+     (document_type = 'CPF'  AND document_number ~ '^[0-9]{11}$')
+  OR (document_type = 'CNPJ' AND document_number ~ '^[0-9A-Z]{12}[0-9]{2}$'));
+```

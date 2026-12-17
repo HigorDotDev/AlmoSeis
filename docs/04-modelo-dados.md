@@ -98,7 +98,7 @@ Identidade autenticada (ASP.NET Core Identity, ADR-0027).
 |---|---|---|
 | Id | Guid | = `TenantId` |
 | Name | string(120) | nome fantasia |
-| DocumentType | enum `CPF`, `CNPJ` | |
+| DocumentType | enum `CPF`, `CNPJ` | dígitos verificadores conferidos na API; CNPJ alfanumérico aceito (ADR-0062 item 9) |
 | DocumentNumber | string(14) | só dígitos |
 | City, State | string(80), string(2) | |
 | TimeZone | string(64) | IANA, padrão `America/Sao_Paulo` |

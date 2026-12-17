@@ -391,6 +391,7 @@ Exatamente um entre `newAccount` e `existingAccount` (`{ "login": "ana@example.c
 { "tokens": { "...": "Tokens" }, "me": { "...": "Me" } }
 ```
 
+- `tenant.documentNumber`: sem máscara, com dígitos verificadores certos (ADR-0062 item 9). CPF com 11 números; CNPJ com 14 posições, que desde julho de 2026 pode ter letras nas 12 primeiras (`12ABC34501DE35`; gravado em maiúsculas). Errado → `422` em `errors["tenant.documentNumber"]`.
 - `tenant.behavior` (ADR-0054 item 3): **um** comportamento, `RESTAURANT` ou `SNACK_BAR`, obrigatório e sem padrão. A tela de cadastro não pré-marca nenhum.
 - `tenant.labels` (itens 8 e 9): um ou mais rótulos da lista fixa (§6.3 "Comportamentos, rótulos e módulos"), **todos do comportamento escolhido**, inclusive no restaurante (Q-302). Repetidos contam uma vez.
 - O `me` da resposta já traz `behaviors`, `labels` e `modules`.

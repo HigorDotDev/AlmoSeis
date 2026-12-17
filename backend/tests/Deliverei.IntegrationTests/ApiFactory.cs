@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Deliverei.SharedKernel.Domain;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -130,7 +131,7 @@ public static class ApiScenarios
             {
                 name = $"Marmitaria {n}",
                 documentType = "CNPJ",
-                documentNumber = document ?? RandomDigits(14),
+                documentNumber = document ?? RandomCnpj(),
                 city = "Uberlândia",
                 state = "MG",
                 timeZone = "America/Sao_Paulo",
@@ -249,6 +250,13 @@ public static class ApiScenarios
     {
         var digits = RandomDigits(7);
         return $"+55349{digits}{(digits[0] - '0' + 1) % 10}"; // o último difere do primeiro: nunca tudo igual
+    }
+
+    /// CNPJ com dígitos verificadores certos (ADR-0062 item 9).
+    public static string RandomCnpj()
+    {
+        var body = RandomDigits(12);
+        return Enumerable.Range(0, 100).Select(d => $"{body}{d:00}").First(n => BrazilianDocument.IsValid("CNPJ", n));
     }
 
     public static string RandomDigits(int length) =>

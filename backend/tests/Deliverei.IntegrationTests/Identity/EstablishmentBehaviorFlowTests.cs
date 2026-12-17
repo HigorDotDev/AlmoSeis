@@ -411,7 +411,7 @@ public sealed class EstablishmentBehaviorFlowTests(PostgresFixture db) : IDispos
         {
             name = "Lanchonete da Ana",
             documentType = "CNPJ",
-            documentNumber = ApiScenarios.RandomDigits(14),
+            documentNumber = ApiScenarios.RandomCnpj(),
             city = "Uberlândia",
             state = "MG",
             timeZone = "America/Sao_Paulo",

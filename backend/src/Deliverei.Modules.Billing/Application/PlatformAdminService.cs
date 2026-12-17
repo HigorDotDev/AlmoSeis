@@ -42,7 +42,7 @@ internal sealed class PlatformAdminService(
               FROM tenants t
               JOIN subscriptions s ON s.tenant_id = t.id
              WHERE ({status}::text IS NULL OR s.status = {status}::text)
-               AND ({pattern}::text IS NULL OR t.name ILIKE {pattern}::text OR t.document_number LIKE {pattern}::text)
+               AND ({pattern}::text IS NULL OR t.name ILIKE {pattern}::text OR t.document_number ILIKE {pattern}::text)
                AND ({after}::uuid IS NULL OR t.id < {after}::uuid)
              ORDER BY t.id DESC
              LIMIT {limit + 1}
