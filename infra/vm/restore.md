@@ -3,10 +3,10 @@
 Desenho em `docs/09-devops.md` §9.7 e ADR-0060. Tudo roda na VM como o usuário `deploy`:
 
 ```bash
-cd /opt/almoseis/infra/vm
+cd /opt/deliverei/infra/vm
 ```
 
-Pré-requisito em qualquer máquina: `/opt/almoseis/.env` com as variáveis `WALG_*` do ambiente, **inclusive
+Pré-requisito em qualquer máquina: `/opt/deliverei/.env` com as variáveis `WALG_*` do ambiente, **inclusive
 `WALG_LIBSODIUM_KEY`**. Sem essa chave, os backups não abrem. Ela fica no cofre de senhas.
 
 ## 1. Ver o que existe no bucket
@@ -32,7 +32,7 @@ bash backup/restore.sh test --time "2026-11-27 14:05:00-03"
 
 # deixar o banco do ensaio no ar para conferir à mão (psql), e apagar depois
 bash backup/restore.sh test --keep
-bash scripts/dc.sh --profile restore exec pg-restore-test psql -U postgres -d almoseis
+bash scripts/dc.sh --profile restore exec pg-restore-test psql -U postgres -d deliverei
 bash backup/restore.sh test-clean
 ```
 
@@ -86,9 +86,9 @@ Se der errado no meio: o volume antigo está intacto. Para voltar a ele, `PGDATA
 
 1. Criar a VPS no Brasil (Ubuntu 24.04, 4 vCPU / 8 GB ou mais) e liberar 22/80/443 no painel do provedor.
 2. `bootstrap-vm.sh` (ver `infra/README.md` §3), com a mesma chave pública do deploy.
-3. Copiar o `.env` de produção do cofre de senhas para `/opt/almoseis/.env` (`chmod 600`). Conferir `PGDATA_VOLUME`
-   (pode voltar ao padrão `almoseis_pgdata`).
-4. Gravar `/opt/almoseis/images.env` com as tags da última release (o `deploy.yml` mostra no log), fazer
+3. Copiar o `.env` de produção do cofre de senhas para `/opt/deliverei/.env` (`chmod 600`). Conferir `PGDATA_VOLUME`
+   (pode voltar ao padrão `deliverei_pgdata`).
+4. Gravar `/opt/deliverei/images.env` com as tags da última release (o `deploy.yml` mostra no log), fazer
    `docker login ghcr.io` com um token de leitura e restaurar **antes** de subir o resto:
 
    ```bash

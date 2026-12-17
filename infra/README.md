@@ -11,7 +11,7 @@ infra/
   RESTORE-LOG.md       registro dos ensaios de restauração
   db/init/             papéis e logins do ambiente LOCAL (docker-compose.yml da raiz)
   db/create-logins.sql papéis e logins de homolog/prod (idempotente, senhas por variável)
-  vm/                  tudo o que roda na VM (copiado para /opt/almoseis/infra/vm a cada deploy)
+  vm/                  tudo o que roda na VM (copiado para /opt/deliverei/infra/vm a cada deploy)
     bootstrap-vm.sh    preparação da VM (uma vez)
     docker-compose.yml serviços; caddy/Caddyfile; .env.example (TODAS as variáveis)
     postgres/          imagem PostgreSQL + WAL-G, initdb dos papéis, archive e preparação da restauração
@@ -21,7 +21,7 @@ infra/
   pages/_headers       cabeçalhos do app web no Cloudflare Pages
 ```
 
-Convenções deste runbook: `{dominio}` é o domínio escolhido (Q-07 do EP-002; os exemplos usam `almoseis.app`).
+Convenções deste runbook: `{dominio}` é o domínio escolhido (Q-07 do EP-002; os exemplos usam `deliverei.app`).
 Antes das contas (domínio, Cloudflare, SMTP, GitHub Environments) existirem, a homologação roda no modo provisório
 da §13.
 **Nada aqui cria recurso pago**: tudo cabe nos planos gratuitos, exceto o domínio.
@@ -34,8 +34,8 @@ da §13.
 |---|---|---|---|
 | 1 | Registrador (ou Cloudflare Registrar) | domínio `{dominio}` | tudo |
 | 2 | Cloudflare | conta + zona do domínio (DNS) | DNS, R2, Pages, Turnstile |
-| 3 | Cloudflare R2 | 4 buckets: `almoseis-pg-backup-homolog`, `almoseis-pg-backup-prod`, `almoseis-images-homolog`, `almoseis-images-prod` + 4 tokens de API (um por bucket) | backup do banco e fotos |
-| 4 | Cloudflare Pages | 2 projetos: `almoseis-app-homolog`, `almoseis-app` (criação por *Direct Upload*) + domínios `app-homolog.{dominio}` e `app.{dominio}` | app do restaurante no navegador |
+| 3 | Cloudflare R2 | 4 buckets: `deliverei-pg-backup-homolog`, `deliverei-pg-backup-prod`, `deliverei-images-homolog`, `deliverei-images-prod` + 4 tokens de API (um por bucket) | backup do banco e fotos |
+| 4 | Cloudflare Pages | 2 projetos: `deliverei-app-homolog`, `deliverei-app` (criação por *Direct Upload*) + domínios `app-homolog.{dominio}` e `app.{dominio}` | app do restaurante no navegador |
 | 5 | Cloudflare | token de API "Cloudflare Pages: Edit" + Account ID | deploy do Pages pelo GitHub |
 | 6 | Cloudflare Turnstile | 1 widget por ambiente (`{dominio}` e `homolog.{dominio}`): *site key* + *secret key* | página pública (ADR-0045) |
 | 7 | Oracle Cloud | conta **pay-as-you-go** (cartão; região de origem **Brazil East (São Paulo)**), alerta de orçamento | VMs |
@@ -73,21 +73,21 @@ Na sua máquina, na raiz do repositório:
 
 ```bash
 # chave do deploy (só para o GitHub Actions; NÃO use a sua)
-ssh-keygen -t ed25519 -N "" -C "github-deploy-prod" -f ~/.ssh/almoseis_deploy_prod
+ssh-keygen -t ed25519 -N "" -C "github-deploy-prod" -f ~/.ssh/deliverei_deploy_prod
 
-scp -r infra ubuntu@<IP_PROD>:/tmp/almoseis-infra
-ssh ubuntu@<IP_PROD> "sudo DEPLOY_SSH_PUBKEY='$(cat ~/.ssh/almoseis_deploy_prod.pub)' \
+scp -r infra ubuntu@<IP_PROD>:/tmp/deliverei-infra
+ssh ubuntu@<IP_PROD> "sudo DEPLOY_SSH_PUBKEY='$(cat ~/.ssh/deliverei_deploy_prod.pub)' \
   DEPLOY_SSH_PUBKEY_EXTRA='$(cat ~/.ssh/id_ed25519.pub)' SWAP_SIZE=4G \
-  bash /tmp/almoseis-infra/vm/bootstrap-vm.sh"
+  bash /tmp/deliverei-infra/vm/bootstrap-vm.sh"
 ```
 
-Homologação: o mesmo, com outra chave (`almoseis_deploy_homolog`) e `SWAP_SIZE=2G`.
+Homologação: o mesmo, com outra chave (`deliverei_deploy_homolog`) e `SWAP_SIZE=2G`.
 
 O script instala o Docker, abre 80/443 no `iptables` da imagem da Oracle, cria o usuário `deploy`, desliga o login
 por senha, configura swap, fail2ban, atualizações automáticas de segurança (reinício às 04:30 se precisar), o cron do
-backup e copia a infra para `/opt/almoseis`. Ao fim, `/opt/almoseis/.env` existe com o conteúdo do `.env.example`.
+backup e copia a infra para `/opt/deliverei`. Ao fim, `/opt/deliverei/.env` existe com o conteúdo do `.env.example`.
 
-Conferir: `ssh -i ~/.ssh/almoseis_deploy_prod deploy@<IP_PROD> docker ps` funciona, e `ssh ubuntu@...` com senha não.
+Conferir: `ssh -i ~/.ssh/deliverei_deploy_prod deploy@<IP_PROD> docker ps` funciona, e `ssh ubuntu@...` com senha não.
 
 ## 4. DNS (Cloudflare)
 
@@ -113,8 +113,8 @@ Conferir: `ssh -i ~/.ssh/almoseis_deploy_prod deploy@<IP_PROD> docker ps` funcio
    **nada público**.
 
 **Pages:**
-1. *Workers & Pages → Create → Pages → Direct Upload*: projeto `almoseis-app-homolog` (envie qualquer pasta com um
-   `index.html` só para criar). Repetir para `almoseis-app`.
+1. *Workers & Pages → Create → Pages → Direct Upload*: projeto `deliverei-app-homolog` (envie qualquer pasta com um
+   `index.html` só para criar). Repetir para `deliverei-app`.
 2. Em cada projeto, *Custom domains*: `app-homolog.{dominio}` e `app.{dominio}`.
 3. *My Profile → API Tokens → Create Token*: modelo "Edit Cloudflare Workers" ou um token próprio com
    **Account → Cloudflare Pages → Edit**. Anotar o token e o Account ID.
@@ -128,14 +128,14 @@ o GitHub (variável) e a *secret key* para o `.env` (`Turnstile__SecretKey`).
 
 | Environment | Proteção | Variáveis | Secrets |
 |---|---|---|---|
-| `homolog` | nenhuma (deploy automático da `main`) | `DEPLOY_HOST` = IP/nome da VM de homologação | `DEPLOY_SSH_KEY` = conteúdo de `~/.ssh/almoseis_deploy_homolog`; `DEPLOY_SSH_KNOWN_HOSTS` = saída de `ssh-keyscan -t ed25519 <IP_HOMOLOG>` |
+| `homolog` | nenhuma (deploy automático da `main`) | `DEPLOY_HOST` = IP/nome da VM de homologação | `DEPLOY_SSH_KEY` = conteúdo de `~/.ssh/deliverei_deploy_homolog`; `DEPLOY_SSH_KNOWN_HOSTS` = saída de `ssh-keyscan -t ed25519 <IP_HOMOLOG>` |
 | `production` | **Required reviewers** (você) + *Deployment branches and tags*: só tags `v*` | `DEPLOY_HOST` = IP/nome da VM de produção | `DEPLOY_SSH_KEY` (chave de prod), `DEPLOY_SSH_KNOWN_HOSTS` |
 
 *Settings → Secrets and variables → Actions* (repositório):
 
 | Tipo | Nome | Valor |
 |---|---|---|
-| variável | `ALMOSEIS_DOMAIN` | `almoseis.app` (o domínio, sem `https://`) |
+| variável | `DELIVEREI_DOMAIN` | `deliverei.app` (o domínio, sem `https://`) |
 | variável | `TURNSTILE_SITE_KEY_HOMOLOG`, `TURNSTILE_SITE_KEY_PRODUCTION` | *site keys* do Turnstile |
 | variável (opcional) | `IMAGES_ORIGIN_HOMOLOG`, `IMAGES_ORIGIN_PRODUCTION` | `https://img-homolog.{dominio}`, `https://img.{dominio}` (padrão se ausentes) |
 | secret | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | token do Pages e Account ID |
@@ -146,7 +146,7 @@ Com a regra "só tags `v*`", um *Run workflow* manual de produção (deploy ou a
 O `ssh-keyscan` precisa ser conferido: compare a impressão digital com a que aparece no console serial da Oracle (ou
 na primeira conexão SSH de §3). Sem `known_hosts` o deploy não roda, de propósito.
 
-Os pacotes do ghcr.io (`almoseis-api`, `-web`, `-migrator`, `-postgres`) nascem privados e ligados ao repositório. O
+Os pacotes do ghcr.io (`deliverei-api`, `-web`, `-migrator`, `-postgres`) nascem privados e ligados ao repositório. O
 deploy usa o `GITHUB_TOKEN` do job, então nada mais é preciso. Para puxar à mão (plano B): um *fine-grained token*
 com `read:packages`, usado só na hora e depois apagado.
 
@@ -154,15 +154,15 @@ com `read:packages`, usado só na hora e depois apagado.
 
 ```bash
 ssh deploy@<IP>
-nano /opt/almoseis/.env      # já tem o modelo; chmod 600 já aplicado
+nano /opt/deliverei/.env      # já tem o modelo; chmod 600 já aplicado
 ```
 
 Seguir os comentários do arquivo (`infra/vm/.env.example`). O mínimo para subir:
 
 - `DEPLOY_ENVIRONMENT`, `ASPNETCORE_ENVIRONMENT` (`Production` / `Staging`), `API_DOMAIN`, `WEB_DOMAIN`, `ACME_EMAIL`;
 - limites de memória e `PG_*` (os valores do arquivo são de produção; os de homologação estão no comentário);
-- `POSTGRES_SUPERUSER_PASSWORD` e as três `ALMOSEIS_*_DB_PASSWORD` (`openssl rand -hex 32`);
-- `WALG_S3_PREFIX=s3://almoseis-pg-backup-<ambiente>/pg16`, `WALG_AWS_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com`,
+- `POSTGRES_SUPERUSER_PASSWORD` e as três `DELIVEREI_*_DB_PASSWORD` (`openssl rand -hex 32`);
+- `WALG_S3_PREFIX=s3://deliverei-pg-backup-<ambiente>/pg16`, `WALG_AWS_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com`,
   `WALG_AWS_ACCESS_KEY_ID`/`SECRET`, `WALG_LIBSODIUM_KEY` (`openssl rand -hex 32`);
 - `Jwt__SigningKeyPem` (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`), entre aspas;
 - `Cors__RestaurantAppOrigins__0=https://app.{dominio}`, `Cors__PublicPageOrigins__0=https://{dominio}`;
@@ -177,16 +177,16 @@ Seguir os comentários do arquivo (`infra/vm/.env.example`). O mínimo para subi
 ## 8. Primeiro deploy
 
 1. **Homologação:** fazer merge na `main` (ou *Actions → deploy → Run workflow → homolog*). O workflow roda a CI,
-   publica as imagens, envia `infra/` para a VM, roda `deploy.sh` (migrations com `almoseis_migrator`, `up`, smoke) e,
+   publica as imagens, envia `infra/` para a VM, roda `deploy.sh` (migrations com `deliverei_migrator`, `up`, smoke) e,
    no fim, o app web no Pages.
 2. Na VM, conferir:
 
    ```bash
-   bash /opt/almoseis/infra/vm/scripts/dc.sh ps                 # todos healthy
-   bash /opt/almoseis/infra/vm/scripts/dc.sh logs --tail 50 api
-   bash /opt/almoseis/infra/vm/backup/walg-backup.sh            # primeira base, sem esperar as 03:30
-   bash /opt/almoseis/infra/vm/backup/restore.sh list           # a base aparece no R2
-   bash /opt/almoseis/infra/vm/backup/check-archive.sh; echo $? # 0 = archive em dia
+   bash /opt/deliverei/infra/vm/scripts/dc.sh ps                 # todos healthy
+   bash /opt/deliverei/infra/vm/scripts/dc.sh logs --tail 50 api
+   bash /opt/deliverei/infra/vm/backup/walg-backup.sh            # primeira base, sem esperar as 03:30
+   bash /opt/deliverei/infra/vm/backup/restore.sh list           # a base aparece no R2
+   bash /opt/deliverei/infra/vm/backup/check-archive.sh; echo $? # 0 = archive em dia
    ```
 
    **Confirmar que o R2 aceita o WAL-G** (o teste local usou um S3 compatível, não o R2): `backup-list` mostra a base
@@ -222,12 +222,12 @@ precisa subir **na mesma release** que leva essas APIs a produção (`docs/09-de
 
 1. Publicar o app nativo com o EP-003 (`git tag mobile-vX.Y.Z && git push --tags` → `mobile-release.yml`) e esperar a
    aprovação das lojas.
-2. Na VM de produção, editar `/opt/almoseis/.env`: `App__MinSupportedAppVersion__ANDROID` e `__IOS` com a versão do
+2. Na VM de produção, editar `/opt/deliverei/.env`: `App__MinSupportedAppVersion__ANDROID` e `__IOS` com a versão do
    passo 1. Não rodar nada: o deploy aplica.
 3. Criar a tag `vX.Y.Z` do backend e aprovar o deploy. O `deploy.sh` sobe a API nova **com** a versão mínima nova, e o
    job `app-web` publica o app web depois da API.
 4. Com o app web no ar: `App__MinSupportedAppVersion__WEB` no `.env` e `bash scripts/dc.sh up -d api`.
-5. Rodar a correção pós-deploy da 0008 (`docs/09-devops.md` §9.4) com o login `almoseis_migrator`.
+5. Rodar a correção pós-deploy da 0008 (`docs/09-devops.md` §9.4) com o login `deliverei_migrator`.
 
 ## 11. Operação do dia a dia
 
@@ -235,9 +235,9 @@ precisa subir **na mesma release** que leva essas APIs a produção (`docs/09-de
 |---|---|
 | Ver estado e logs | `bash scripts/dc.sh ps`, `bash scripts/dc.sh logs -f --tail 100 api` |
 | Voltar a API e a página à versão anterior | `bash scripts/rollback.sh` |
-| Mudar uma configuração | editar `/opt/almoseis/.env` → `bash scripts/dc.sh up -d api web` |
+| Mudar uma configuração | editar `/opt/deliverei/.env` → `bash scripts/dc.sh up -d api web` |
 | Trocar senha do banco | editar o `.env` → `bash scripts/db-roles.sh` → `bash scripts/dc.sh up -d api` |
-| psql de administração | `bash scripts/dc.sh exec postgres psql -U postgres -d almoseis`, ou túnel `ssh -L 5432:127.0.0.1:5432 deploy@<vm>` |
+| psql de administração | `bash scripts/dc.sh exec postgres psql -U postgres -d deliverei`, ou túnel `ssh -L 5432:127.0.0.1:5432 deploy@<vm>` |
 | Atualizar o Docker (mensal) | `sudo apt-get update && sudo apt-get install --only-upgrade docker-ce docker-ce-cli containerd.io docker-compose-plugin` (o `live-restore` mantém os contêineres) |
 | Atualizar PostgreSQL *minor* / Caddy | mudar o Dockerfile do PostgreSQL (rebuild pelo deploy) ou `CADDY_IMAGE` no `.env` |
 | Restaurar | `infra/vm/restore.md` |
@@ -270,16 +270,16 @@ feito). Acesso de administração com a chave do usuário `ubuntu`; operação c
 |---|---|---|
 | Domínios | `*.137-131-158-90.sslip.io` (DNS público que devolve o IP do próprio nome), certificado real do Let's Encrypt | `api-homolog.{dominio}`, `homolog.{dominio}` (§4) |
 | App web | Caddy da VM (`APP_DOMAIN`, `scripts/app-web-publish.sh`), export feito na máquina do desenvolvedor | Cloudflare Pages pelo `app-web-pages.yml` (§5) |
-| Imagens | construídas **na VM** (ARM nativo) a partir de `git archive` enviado por SSH; tags locais sem registro (`almoseis-api:<sha>`, `almoseis-migrator:<sha>`, `almoseis-web:<sha>-homolog`, `almoseis-postgres:16-walg-<hash>`); `deploy.sh --skip-pull`. Nenhuma credencial do GitHub na VM | ghcr.io pelo `deploy.yml` (§6, §8) |
+| Imagens | construídas **na VM** (ARM nativo) a partir de `git archive` enviado por SSH; tags locais sem registro (`deliverei-api:<sha>`, `deliverei-migrator:<sha>`, `deliverei-web:<sha>-homolog`, `deliverei-postgres:16-walg-<hash>`); `deploy.sh --skip-pull`. Nenhuma credencial do GitHub na VM | ghcr.io pelo `deploy.yml` (§6, §8) |
 | Backup | **nenhum**: `WALG_ENABLED=false` (o WAL é descartado; sem PITR). Os dados de homologação podem ser perdidos | WAL-G no R2 (§5, §8) e ensaio de restauração |
 | Turnstile | desligado (`Turnstile__Enabled=false`, página sem *site key*) | widget de homologação (§5) |
 | E-mail | `Email__Provider=None`: "esqueci a senha" só registra no log (o link **não** é enviado nem logado) | SMTP Brevo/SES (§1 item 10) |
-| Fotos de produto | sem R2: envio de imagem desligado (`Storage__R2__*` vazio) | bucket `almoseis-images-homolog` |
+| Fotos de produto | sem R2: envio de imagem desligado (`Storage__R2__*` vazio) | bucket `deliverei-images-homolog` |
 | Mapas e push | `Maps__Provider=Fake` (taxa por distância inventada), `Push__Provider=Fake` (só log) | `Osm`/`Google` e `Expo` |
 | Assinatura | Asaas vazio (sandbox, sem chave): nenhuma cobrança é criada | conta sandbox do Asaas |
 | ACME | `ACME_EMAIL` vazio (conta sem e-mail de contato) | e-mail do responsável técnico |
 | Monitoramento | nenhum | §9 |
-| Segredos | gerados na VM (`openssl rand -hex 32`, RSA 2048 do JWT) direto no `/opt/almoseis/.env` (600); **ainda sem cópia no cofre de senhas** | cópia no cofre (§7) |
+| Segredos | gerados na VM (`openssl rand -hex 32`, RSA 2048 do JWT) direto no `/opt/deliverei/.env` (600); **ainda sem cópia no cofre de senhas** | cópia no cofre (§7) |
 
 ### Como foi feito (para repetir um deploy provisório)
 
@@ -287,33 +287,33 @@ Na sua máquina, na raiz do repositório (Git Bash), com `VM=deploy@137.131.158.
 
 ```bash
 # 1. infra da VM (como o deploy.yml faz)
-tar -czf - infra/vm infra/db | ssh $VM 'tar -xzf - -C /opt/almoseis'
+tar -czf - infra/vm infra/db | ssh $VM 'tar -xzf - -C /opt/deliverei'
 
 # 2. código do commit (só o que está commitado) e build das imagens na VM
 SHA=$(git rev-parse HEAD)
-git archive --format=tar.gz HEAD backend web | ssh $VM "rm -rf ~/almoseis-src && mkdir -p ~/almoseis-src/$SHA && tar -xzf - -C ~/almoseis-src/$SHA"
-ssh $VM "cd ~/almoseis-src/$SHA && PGHASH=\$(sha256sum /opt/almoseis/infra/vm/postgres/Dockerfile | cut -c1-12) && \
-  docker buildx build /opt/almoseis/infra/vm/postgres --label app=almoseis -t almoseis-postgres:16-walg-\$PGHASH --load && \
-  docker buildx build backend --target api --label app=almoseis -t almoseis-api:$SHA --load && \
-  docker buildx build backend --target migrator --label app=almoseis -t almoseis-migrator:$SHA --load && \
-  docker buildx build web --label app=almoseis -t almoseis-web:$SHA-homolog --load \
+git archive --format=tar.gz HEAD backend web | ssh $VM "rm -rf ~/deliverei-src && mkdir -p ~/deliverei-src/$SHA && tar -xzf - -C ~/deliverei-src/$SHA"
+ssh $VM "cd ~/deliverei-src/$SHA && PGHASH=\$(sha256sum /opt/deliverei/infra/vm/postgres/Dockerfile | cut -c1-12) && \
+  docker buildx build /opt/deliverei/infra/vm/postgres --label app=deliverei -t deliverei-postgres:16-walg-\$PGHASH --load && \
+  docker buildx build backend --target api --label app=deliverei -t deliverei-api:$SHA --load && \
+  docker buildx build backend --target migrator --label app=deliverei -t deliverei-migrator:$SHA --load && \
+  docker buildx build web --label app=deliverei -t deliverei-web:$SHA-homolog --load \
     --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.137-131-158-90.sslip.io \
     --build-arg NEXT_PUBLIC_SITE_URL=https://137-131-158-90.sslip.io --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY="
 
-# 3. deploy (migrations com almoseis_migrator, up, smoke) sem pull
-ssh $VM "bash /opt/almoseis/infra/vm/scripts/deploy.sh --skip-pull \
-  --api almoseis-api:$SHA --migrator almoseis-migrator:$SHA --web almoseis-web:$SHA-homolog \
-  --postgres almoseis-postgres:16-walg-<hash>"
+# 3. deploy (migrations com deliverei_migrator, up, smoke) sem pull
+ssh $VM "bash /opt/deliverei/infra/vm/scripts/deploy.sh --skip-pull \
+  --api deliverei-api:$SHA --migrator deliverei-migrator:$SHA --web deliverei-web:$SHA-homolog \
+  --postgres deliverei-postgres:16-walg-<hash>"
 
 # 4. app web (depois da API)
 cd mobile
 EXPO_PUBLIC_WEB_API_BASE_URL=https://api.137-131-158-90.sslip.io EXPO_PUBLIC_API_BASE_URL=https://api.137-131-158-90.sslip.io \
 EXPO_PUBLIC_PUBLIC_PAGE_BASE_URL=https://137-131-158-90.sslip.io npx expo export --platform web --output-dir dist
-tar -czf - -C dist . | ssh $VM bash /opt/almoseis/infra/vm/scripts/app-web-publish.sh
+tar -czf - -C dist . | ssh $VM bash /opt/deliverei/infra/vm/scripts/app-web-publish.sh
 ```
 
-O `prune` do `deploy.sh` só apaga imagens do AlmoSeis sem uso há mais de 7 dias, então as anteriores servem ao
-`rollback.sh` nesse meio-tempo. O código enviado fica em `~/almoseis-src` (substituído a cada envio).
+O `prune` do `deploy.sh` só apaga imagens do Deliverei sem uso há mais de 7 dias, então as anteriores servem ao
+`rollback.sh` nesse meio-tempo. O código enviado fica em `~/deliverei-src` (substituído a cada envio).
 
 O primeiro certificado foi emitido com o ACME *staging* (`CADDY_GLOBAL_OPTIONS=acme_ca https://acme-staging-v02.api.letsencrypt.org/directory`)
 e, depois de confirmado, com o de produção (variável esvaziada; o `deploy.sh` recriou o Caddy).
@@ -328,6 +328,23 @@ Os links de convite (`Invitations__LinkBaseUrl` = `https://137-131-158-90.sslip.
 senha apontam para a página, que **não** tem essas rotas (404): elas são *deep links* do app nativo
 (`mobile/app/+native-intent.tsx`). No navegador, use "Tenho um código de convite" no login do app web, ou abra `https://app.137-131-158-90.sslip.io/invitation/<código>`.
 
+### Nomes antigos na VM (ADR-0061)
+
+A VM foi montada antes da troca de nome e **ainda usa os nomes antigos**: `/opt/almoseis`, variáveis `ALMOSEIS_*`, volumes
+`almoseis_*`, banco e papéis `almoseis*`. Os comandos desta seção já trazem os nomes novos. Antes do próximo deploy, uma vez só:
+
+1. `docker compose down` no projeto antigo (sem `-v`, para não apagar os volumes).
+2. Rodar o `bootstrap-vm.sh` de novo (§3): ele cria `/opt/deliverei`, o cron e o logrotate com os nomes novos. Depois, apagar
+   os arquivos antigos que ele não conhece: `/etc/cron.d/almoseis`, `/etc/logrotate.d/almoseis`,
+   `/etc/sysctl.d/90-almoseis.conf`, `/etc/ssh/sshd_config.d/99-almoseis.conf`, `/etc/fail2ban/jail.d/almoseis.conf` e
+   `/etc/apt/apt.conf.d/52almoseis-unattended`.
+3. Levar o `.env` de `/opt/almoseis` para `/opt/deliverei`, com `ALMOSEIS_` → `DELIVEREI_` nos nomes das variáveis,
+   `VOLUME_PREFIX=deliverei`, `PGDATA_VOLUME=deliverei_pgdata` e o prefixo do backup. Os segredos **não** mudam.
+4. Banco: se houver dados a manter, copiar o volume `almoseis_pgdata` para `deliverei_pgdata` e rodar
+   `infra/db/rename-from-almoseis.sql`. Se não houver, deixar o volume novo nascer vazio.
+5. Fotos: o bucket que existe no R2 é `almoseis-images-homolog`. Usar esse nome em `Storage__R2__Bucket` ou criar
+   `deliverei-images-homolog`.
+
 ### Migrar para o fluxo definitivo (quando as contas existirem)
 
 1. **Domínio + DNS** (§4): `api-homolog` e `homolog` apontando para `137.131.158.90` (DNS only).
@@ -335,7 +352,7 @@ senha apontam para a página, que **não** tem essas rotas (404): elas são *dee
    `WALG_S3_PREFIX`, `WALG_AWS_*`, `WALG_LIBSODIUM_KEY` (`openssl rand -hex 32`) e `Storage__R2__*`; `APP_IMG_ORIGIN`
    = `Storage__R2__PublicBaseUrl` se o app ainda estiver no Caddy. Recriar o banco com archive: `bash scripts/dc.sh up -d postgres`,
    e então a primeira base (`backup/walg-backup.sh`) e o ensaio (`backup/restore.sh test`, registro em `RESTORE-LOG.md`).
-3. **Pages** (§5): projeto `almoseis-app-homolog` + `app-homolog.{dominio}`; no `.env`, `APP_DOMAIN=` (vazio).
+3. **Pages** (§5): projeto `deliverei-app-homolog` + `app-homolog.{dominio}`; no `.env`, `APP_DOMAIN=` (vazio).
 4. **Turnstile** (§5): `Turnstile__Enabled=true` + `Turnstile__SecretKey`; *site key* na variável do GitHub.
 5. **SMTP** (§1 item 10): `Email__Provider=Smtp`, `Email__From`, `Email__Smtp__*`.
 6. **Asaas sandbox**: `Billing__Asaas__ApiKey` e `__WebhookToken`.
@@ -345,5 +362,5 @@ senha apontam para a página, que **não** tem essas rotas (404): elas são *dee
 8. **GitHub** (§6): Environment `homolog` com `DEPLOY_HOST=137.131.158.90`, `DEPLOY_SSH_KEY` (a chave do `deploy`
    desta VM) e `DEPLOY_SSH_KNOWN_HOSTS`; variáveis do repositório. O próximo push na `main` publica no ghcr.io e
    faz o deploy normal; as imagens locais deixam de ser usadas e o *prune* as remove depois de 7 dias.
-9. Apagar o `~/almoseis-src` da VM e o `/opt/almoseis/app-web` (depois que o Pages estiver no ar).
+9. Apagar o `~/deliverei-src` da VM e o `/opt/deliverei/app-web` (depois que o Pages estiver no ar).
 10. Monitoramento (§9).

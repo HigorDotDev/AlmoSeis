@@ -2,7 +2,7 @@
 # sem duplicar o pagamento. Usa o modo avião do emulador (adb), então roda só em Android:
 #   maestro test e2e/02-rede-cai-no-receber.yaml -e LOGIN=34999990001 -e PASSWORD=S3nha-forte!
 # Pré-requisito: expediente aberto e um pedido #1 com saldo (o fluxo 1 até "Pedido #1 registrado").
-appId: app.almoseis
+appId: app.deliverei
 ---
 - launchApp
 - runFlow:

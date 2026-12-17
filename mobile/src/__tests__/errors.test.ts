@@ -4,7 +4,7 @@ import { keysForEntity } from '@/api/queryKeys';
 describe('ProblemDetails (06 §6.1)', () => {
   it('separa os campos padrão das extensões', () => {
     const e = new ApiError(409, {
-      type: 'urn:almoseis:error:version-conflict',
+      type: 'urn:deliverei:error:version-conflict',
       title: 'O registro foi alterado por outra pessoa.',
       status: 409,
       errorCode: 'VersionConflict',

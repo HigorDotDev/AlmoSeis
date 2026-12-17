@@ -2,7 +2,7 @@
 
 > **Nota de precedência (2026-11-22):** as decisões deste épico estão nos ADRs 0054–0059 (`docs/adr/README.md`), todos `Proposto`. **Onde houver diferença, o ADR prevalece.** As decisões de negócio foram tomadas pelo dono do produto em 2026-11-22; o que ficou ambíguo ou conflita com o código atual está no §14 (questões em aberto).
 
-**Produto:** AlmoSeis — atendimento de lanchonetes (hamburgueria, pastelaria, açaiteria e parecidos) ao lado dos restaurantes  
+**Produto:** Deliverei — atendimento de lanchonetes (hamburgueria, pastelaria, açaiteria e parecidos) ao lado dos restaurantes  
 **Versão:** 1.0 — Requisitos iniciais  
 **Status:** Planejamento  
 **Plataformas:** Android, iOS e navegador do desktop (app do restaurante, ADR-0053); web (página de pedidos, ADR-0051)  
@@ -15,7 +15,7 @@
 
 ## 1.1. Descrição
 
-Hoje todo estabelecimento do AlmoSeis é um restaurante: marmita, PF, quilo e cardápio do dia ou da semana. O EP-003 cria o **tipo de estabelecimento** e atende a **lanchonete**.
+Hoje todo estabelecimento do Deliverei é um restaurante: marmita, PF, quilo e cardápio do dia ou da semana. O EP-003 cria o **tipo de estabelecimento** e atende a **lanchonete**.
 
 - No cadastro, o proprietário escolhe o **comportamento**: **Restaurante** ou **Lanchonete**. O comportamento define os módulos, as abas e os cadastros do app (ADR-0054, ADR-0055).
 - O proprietário marca **rótulos** de uma lista fixa (Hamburgueria, Pastelaria, Açaiteria...), só informativos.

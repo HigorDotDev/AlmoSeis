@@ -71,7 +71,7 @@ export interface Tokens {
   tokenType: 'Bearer';
   accessToken: string;
   accessTokenExpiresAt: Instant;
-  /** Web: `null`, o refresh vai no cookie `HttpOnly` `__Secure-almoseis-rt` (ADR-0053 §3). */
+  /** Web: `null`, o refresh vai no cookie `HttpOnly` `__Secure-deliverei-rt` (ADR-0053 §3). */
   refreshToken: string | null;
   refreshTokenExpiresAt: Instant;
 }
@@ -173,7 +173,7 @@ export interface SharedDevice {
   installationId: string;
   name: string;
   platform: Platform;
-  /** Web: `null`, o segredo vai no cookie `HttpOnly` `__Secure-almoseis-ds` (ADR-0053 §3.8). */
+  /** Web: `null`, o segredo vai no cookie `HttpOnly` `__Secure-deliverei-ds` (ADR-0053 §3.8). */
   deviceSecret: string | null;
   registeredAt: Instant;
   registeredBy: Author;

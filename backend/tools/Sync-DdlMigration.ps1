@@ -20,7 +20,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $doc = Join-Path $repo 'docs\05-ddl.md'
-$out = Join-Path $repo "backend\src\AlmoSeis.Infrastructure\Persistence\Migrations\Sql\$Target"
+$out = Join-Path $repo "backend\src\Deliverei.Infrastructure\Persistence\Migrations\Sql\$Target"
 
 $md = [IO.File]::ReadAllText($doc) -replace "`r`n", "`n"
 $alterationsAt = $md.IndexOf("`n## 5.17 ")  # "## 5.17 Alterações" (só ASCII: o Windows PowerShell lê o script como ANSI)

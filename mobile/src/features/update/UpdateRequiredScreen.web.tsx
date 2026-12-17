@@ -12,7 +12,7 @@ export default function UpdateRequiredScreen() {
     <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: c.bg }}>
       <EmptyState
         icon="cloud-download-outline"
-        title="Estamos atualizando o AlmoSeis"
+        title="Estamos atualizando o Deliverei"
         text="Tente de novo em alguns minutos."
         action={<Button title="Recarregar" icon="refresh" onPress={() => window.location.reload()} />}
       />

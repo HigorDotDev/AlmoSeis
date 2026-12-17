@@ -1,6 +1,6 @@
 /**
  * Web (ADR-0053 §7.4): com a aba oculta, o título mostra quantos pedidos do site aguardam aceite (ADR-0046),
- * "(2) Novos do site · AlmoSeis". Ao voltar para a frente, o título volta ao normal.
+ * "(2) Novos do site · Deliverei". Ao voltar para a frente, o título volta ao normal.
  *
  * A contagem é a da faixa "Novos do site" (`GET /orders?acceptanceStatus=AWAITING_ACCEPTANCE`), mantida em dia por
  * `OrderAwaitingAcceptance`/`OrderAccepted`/`OrderRejected` e pelo sync: o SignalR continua conectado com a aba

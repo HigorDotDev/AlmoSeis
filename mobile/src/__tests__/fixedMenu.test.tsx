@@ -551,7 +551,7 @@ describe('cadastro', () => {
     mockParams.current = { id: BATATA };
     routes[`PATCH /fixed-menu/dishes/${BATATA}`] = () =>
       json(409, {
-        type: 'urn:almoseis:error:used-in-active-combos',
+        type: 'urn:deliverei:error:used-in-active-combos',
         title: 'O item é usado em combos ativos.',
         status: 409,
         errorCode: 'UsedInActiveCombos',

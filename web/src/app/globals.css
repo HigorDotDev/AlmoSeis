@@ -1,4 +1,4 @@
-/* Página pública do AlmoSeis: mobile-first, fonte do sistema (RNF-201), contraste AA e toque de 44 px (RNF-206). */
+/* Página pública do Deliverei: mobile-first, fonte do sistema (RNF-201), contraste AA e toque de 44 px (RNF-206). */
 :root {
   --bg: #faf7f2;
   --surface: #ffffff;
@@ -409,6 +409,20 @@ legend {
   font-size: 0.875rem;
   color: var(--muted);
   text-align: center;
+}
+
+/* Logomarca (ADR-0061): a cor do traço vem do texto. */
+.brand-logo {
+  display: block;
+  width: 15rem;
+  max-width: 100%;
+  height: auto;
+}
+.brand-inline {
+  width: 6.5rem;
+  height: auto;
+  vertical-align: middle;
+  color: var(--text);
 }
 
 /* Linha do tempo do acompanhamento */

@@ -1,5 +1,5 @@
 /**
- * Web (ADR-0053 §3): access token só em memória; refresh no cookie `HttpOnly` `__Secure-almoseis-rt`, que o
+ * Web (ADR-0053 §3): access token só em memória; refresh no cookie `HttpOnly` `__Secure-deliverei-rt`, que o
  * navegador manda sozinho para `/api/v1/auth`. Ao abrir ou recarregar a página, a sessão volta pelo
  * `POST /auth/refresh`. A renovação é coordenada entre abas (Web Locks + BroadcastChannel).
  *

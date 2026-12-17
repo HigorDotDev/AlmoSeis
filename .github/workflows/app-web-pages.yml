@@ -4,10 +4,10 @@
 #   - manual → o ambiente escolhido (produção com aprovação do Environment).
 #
 # Configuração (infra/README.md §6):
-#   variável do repositório ALMOSEIS_DOMAIN; opcional IMAGES_ORIGIN_HOMOLOG / IMAGES_ORIGIN_PRODUCTION (origem pública
-#   das fotos no R2, ex.: https://img.almoseis.app) para a CSP.
+#   variável do repositório DELIVEREI_DOMAIN; opcional IMAGES_ORIGIN_HOMOLOG / IMAGES_ORIGIN_PRODUCTION (origem pública
+#   das fotos no R2, ex.: https://img.deliverei.app) para a CSP.
 #   secrets (repositório ou Environment): CLOUDFLARE_API_TOKEN (permissão "Cloudflare Pages: Edit") e CLOUDFLARE_ACCOUNT_ID.
-#   Projetos do Pages criados antes: almoseis-app-homolog (app-homolog.{dominio}) e almoseis-app (app.{dominio}).
+#   Projetos do Pages criados antes: deliverei-app-homolog (app-homolog.{dominio}) e deliverei-app (app.{dominio}).
 name: app-web-pages
 
 on:
@@ -44,7 +44,7 @@ jobs:
       cancel-in-progress: false
     env:
       ENVIRONMENT: ${{ inputs.environment || 'homolog' }}
-      DOMAIN: ${{ vars.ALMOSEIS_DOMAIN }}
+      DOMAIN: ${{ vars.DELIVEREI_DOMAIN }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -59,11 +59,11 @@ jobs:
           IMG_HOMOLOG: ${{ vars.IMAGES_ORIGIN_HOMOLOG }}
           IMG_PRODUCTION: ${{ vars.IMAGES_ORIGIN_PRODUCTION }}
         run: |
-          [ -n "$DOMAIN" ] || { echo "::error::defina a variável de repositório ALMOSEIS_DOMAIN"; exit 1; }
+          [ -n "$DOMAIN" ] || { echo "::error::defina a variável de repositório DELIVEREI_DOMAIN"; exit 1; }
           if [ "$ENVIRONMENT" = production ]; then
-            api="api.$DOMAIN"; page="https://$DOMAIN"; project=almoseis-app; img="${IMG_PRODUCTION:-https://img.$DOMAIN}"
+            api="api.$DOMAIN"; page="https://$DOMAIN"; project=deliverei-app; img="${IMG_PRODUCTION:-https://img.$DOMAIN}"
           else
-            api="api-homolog.$DOMAIN"; page="https://homolog.$DOMAIN"; project=almoseis-app-homolog; img="${IMG_HOMOLOG:-https://img-homolog.$DOMAIN}"
+            api="api-homolog.$DOMAIN"; page="https://homolog.$DOMAIN"; project=deliverei-app-homolog; img="${IMG_HOMOLOG:-https://img-homolog.$DOMAIN}"
           fi
           {
             echo "api_host=$api"

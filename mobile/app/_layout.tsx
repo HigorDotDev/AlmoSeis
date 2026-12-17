@@ -40,7 +40,7 @@ const queryClient: QueryClient = new QueryClient({
   },
 });
 
-const persister = createAsyncStoragePersister({ storage: queryCacheStorage, key: 'almoseis.queryCache', throttleTime: 2000 });
+const persister = createAsyncStoragePersister({ storage: queryCacheStorage, key: 'deliverei.queryCache', throttleTime: 2000 });
 
 configureApiClient({
   getAccessToken: () => useSession.getState().tokens?.accessToken ?? null,

@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Shouldly" />
+  </ItemGroup>  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Deliverei.SharedKernel\Deliverei.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\src\Deliverei.Infrastructure\Deliverei.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Deliverei.Api\Deliverei.Api.csproj" />
+    <ProjectReference Include="..\..\src\Deliverei.Modules.Identity\Deliverei.Modules.Identity.csproj" />
+    <ProjectReference Include="..\..\src\Deliverei.Modules.Billing\Deliverei.Modules.Billing.csproj" />
+    <ProjectReference Include="..\..\src\Deliverei.Modules.Catalog\Deliverei.Modules.Catalog.csproj" />
+    <ProjectReference Include="..\..\src\Deliverei.Modules.Menu\Deliverei.Modules.Menu.csproj" />
+    <ProjectReference Include="..\..\src\Deliverei.Modules.Ordering\Deliverei.Modules.Ordering.csproj" />
+    <ProjectReference Include="..\..\src\Deliverei.Modules.Payments\Deliverei.Modules.Payments.csproj" />
+    <ProjectReference Include="..\..\src\Deliverei.Modules.Closing\Deliverei.Modules.Closing.csproj" />
+    <ProjectReference Include="..\..\src\Deliverei.Modules.Storefront\Deliverei.Modules.Storefront.csproj" />
+    <ProjectReference Include="..\..\src\Deliverei.Modules.Notifications\Deliverei.Modules.Notifications.csproj" />
+    <ProjectReference Include="..\..\src\Deliverei.Modules.Audit\Deliverei.Modules.Audit.csproj" />
+    <ProjectReference Include="..\..\src\Deliverei.Modules.Sync\Deliverei.Modules.Sync.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\..\docs\05-ddl.md" Link="Ddl\05-ddl.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\docs\05-ddl-smoke-test.sql" Link="Ddl\05-ddl-smoke-test.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

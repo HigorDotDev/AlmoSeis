@@ -2,10 +2,10 @@
 // teste não gera documento válido de ninguém).
 //
 // Fase 1 (SQL, o mínimo que o autocadastro grava), respeitando a RLS e os papéis (ADR-0026, 05 §5.1):
-//   - login almoseis_app_login (o mesmo da API) com app.tenant_id/app.user_id na transação, como o SignUpHandler:
+//   - login deliverei_app_login (o mesmo da API) com app.tenant_id/app.user_id na transação, como o SignUpHandler:
 //     users, tenants, tenant_behaviors, tenant_labels, tenant_sync_counters, tenant_settings, tenant_employees(+roles),
 //     storefront_settings e store_slugs;
-//   - login almoseis_platform_login para a assinatura ACTIVE (quem muda o estado da assinatura é a plataforma, ADR-0017).
+//   - login deliverei_platform_login para a assinatura ACTIVE (quem muda o estado da assinatura é a plataforma, ADR-0017).
 //   Nenhum dos dois é superusuário nem BYPASSRLS. O documento do tenant é um marcador inválido ("99" + zeros + índice,
 //   dígitos verificadores errados), nunca um CPF/CNPJ real.
 // Fase 2 (HTTP, pela API, como o dono faria no app): tamanhos, produtos, cardápios do dia (restaurante), cardápio fixo
@@ -52,7 +52,7 @@ await using (var check = await appDb.OpenConnectionAsync())
 var hasher = new PasswordHasher<SeedUser>();
 var plans = Enumerable.Range(1, opts.Tenants).Select(TenantPlan.Create).ToList();
 
-Console.WriteLine($"[seed] fase 1: {plans.Count} tenants por SQL (almoseis_app_login + almoseis_platform_login)");
+Console.WriteLine($"[seed] fase 1: {plans.Count} tenants por SQL (deliverei_app_login + deliverei_platform_login)");
 foreach (var plan in plans)
 {
     await InsertTenantAsync(plan);

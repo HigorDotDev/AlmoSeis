@@ -44,21 +44,21 @@ jobs:
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Restore
-        run: dotnet restore AlmoSeis.sln
+        run: dotnet restore Deliverei.sln
 
       # TreatWarningsAsErrors já está no Directory.Build.props.
       - name: Build
-        run: dotnet build AlmoSeis.sln -c Release --no-restore
+        run: dotnet build Deliverei.sln -c Release --no-restore
 
       - name: Testes unitários (inclui DdlMigrationSyncTests)
-        run: dotnet test --project tests/AlmoSeis.UnitTests/AlmoSeis.UnitTests.csproj -c Release --no-build
+        run: dotnet test --project tests/Deliverei.UnitTests/Deliverei.UnitTests.csproj -c Release --no-build
 
       - name: Testes de arquitetura
-        run: dotnet test --project tests/AlmoSeis.ArchitectureTests/AlmoSeis.ArchitectureTests.csproj -c Release --no-build
+        run: dotnet test --project tests/Deliverei.ArchitectureTests/Deliverei.ArchitectureTests.csproj -c Release --no-build
 
       # O runner ubuntu já tem Docker: Testcontainers sobe o PostgreSQL 16. Inclui SchemaTests e o 05-ddl-smoke-test.sql.
       - name: Testes de integração
-        run: dotnet test --project tests/AlmoSeis.IntegrationTests/AlmoSeis.IntegrationTests.csproj -c Release --no-build
+        run: dotnet test --project tests/Deliverei.IntegrationTests/Deliverei.IntegrationTests.csproj -c Release --no-build
 
   # A imagem compila (amd64) — o build multi-arch de verdade fica no deploy.yml.
   docker-build:

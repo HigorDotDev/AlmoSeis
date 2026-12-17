@@ -11,7 +11,7 @@ export default function UpdateRequiredScreen() {
     <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: c.bg }}>
       <EmptyState
         icon="cloud-download-outline"
-        title="Atualize o AlmoSeis para continuar"
+        title="Atualize o Deliverei para continuar"
         text={info?.minVersion ? `Esta versão não é mais aceita. Instale a versão ${info.minVersion} ou mais nova.` : 'Esta versão não é mais aceita.'}
         action={info?.storeUrl ? <Button title="Abrir a loja" icon="open-outline" onPress={() => void Linking.openURL(info.storeUrl!)} /> : undefined}
       />

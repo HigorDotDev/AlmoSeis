@@ -1,4 +1,4 @@
-# Architecture Decision Records — AlmoSeis
+# Architecture Decision Records — Deliverei
 
 Toda decisão arquitetural ou de negócio que afeta modelagem, contrato de API, segurança, custo ou operação vira um ADR neste diretório (`NNNN-titulo-em-kebab-case.md`), usando o [modelo](0000-modelo.md).
 
@@ -96,7 +96,7 @@ Complementos: ADR-0027 (`deviceSecret` do aparelho compartilhado) e ADR-0028 (pe
 | [0048](0048-taxa-entrega-por-distancia.md) | Taxa = `max(km × preço/km, mínimo)`, rota de carro sem trânsito, km com 1 casa, cotação de 15 min, sem entrega se o provedor falhar (refina 0021) | Proposto |
 | [0049](0049-push-pedidos-da-pagina.md) | Push (Expo → FCM/APNs) para pedido do site aguardando aceite, sem dado pessoal (substitui em parte 0036) | Proposto |
 | [0050](0050-pagamento-online-split-asaas.md) | Fase 2: cobrança emitida pela subconta do restaurante com split da comissão, `IOrderPaymentGateway`, `apiKey` no Key Vault, online fora do caixa físico | Proposto |
-| [0051](0051-projeto-web-nextjs-hospedagem.md) | Next.js em `web/`, `packages/shared` (ainda não criado), Container App `almoseis-web` com Cloudflare na frente | Proposto |
+| [0051](0051-projeto-web-nextjs-hospedagem.md) | Next.js em `web/`, `packages/shared` (ainda não criado), Container App `deliverei-web` com Cloudflare na frente | Proposto |
 | [0052](0052-lgpd-cliente-da-pagina.md) | Aviso de privacidade na página, anonimização dos pedidos não aceitos em 7 dias, dados só no navegador (complementa 0024) | Proposto |
 | [0053](0053-app-restaurante-navegador-desktop.md) | App do restaurante também no navegador do desktop: mesma base `mobile/` exportada para web (PWA) em `app.{dominio}`; refresh e `deviceSecret` em cookie `HttpOnly` só para `X-App-Platform: WEB`, CORS por lista, rascunhos em IndexedDB, 426 recarrega a página, Web Push depois (complementa 0001, 0010, 0027, 0035, 0036) | Proposto |
 
@@ -126,6 +126,12 @@ Complementado em 2026-11-23 (status mantido): 0025 (`Aceito`), com o padrão da 
 | [0060](0060-infra-enxuta-piloto-vm-unica.md) | Infra enxuta até ~30 estabelecimentos: 1 VM Oracle Cloud São Paulo (ARM64) por ambiente com Docker Compose (Caddy, API, página, PostgreSQL 16 + WAL-G para o R2, RPO ~1 min, RTO < 1 h), app web no Cloudflare Pages, deploy por SSH, segredos em `.env` 600, e-mail por SMTP, monitor externo; gatilho de migração para infra gerenciada; Q-0060-1 (backup cifrado fora do Brasil) | Proposto |
 
 Afetados (seção "Suspenso/Alterado/Complementado por ADR-0060" no próprio ADR): 0037 (suspenso para o piloto), 0040 (provedor de e-mail), 0051 (itens 6, 7, 9 e 10) e 0053 (§2 e §6.4). Também toca, sem linha própria: 0024 (backup cifrado no R2, Q-0060-1) e 0035 (versão mínima pelo `.env`).
+
+### Marca
+
+| ADR | Decisão | Status |
+|---|---|---|
+| [0061](0061-marca-deliverei.md) | A plataforma (antes AlmoSeis) passa a se chamar Deliverei: logomarca, ícone, identificadores do código, do app, do banco e da infra | Proposto |
 
 ## Impacto no modelo do épico (§6)
 

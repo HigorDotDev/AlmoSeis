@@ -13,12 +13,12 @@
       "channel": "preview",
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://api-homolog.almoseis.app" }
+      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://api-homolog.deliverei.app" }
     },
     "production": {
       "channel": "production",
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://api.almoseis.app" }
+      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://api.deliverei.app" }
     }
   },
   "submit": {

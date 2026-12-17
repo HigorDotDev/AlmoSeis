@@ -7,7 +7,7 @@
 
 ## Contexto
 
-O módulo de administração (ADR-0025) atua sobre todos os estabelecimentos: lista tenants, estende teste grátis, suspende, reativa e reprocessa webhooks de cobrança. Ele usa o papel `almoseis_platform` e não pode carregar o tenant de um estabelecimento, porque o tenant vem só do token e liga a RLS (ADR-0026).
+O módulo de administração (ADR-0025) atua sobre todos os estabelecimentos: lista tenants, estende teste grátis, suspende, reativa e reprocessa webhooks de cobrança. Ele usa o papel `deliverei_platform` e não pode carregar o tenant de um estabelecimento, porque o tenant vem só do token e liga a RLS (ADR-0026).
 
 O login comum (`POST /auth/login`) sempre escolhe um vínculo e emite token com `tenant_id`. Um administrador de plataforma pode nem ter vínculo com estabelecimento.
 

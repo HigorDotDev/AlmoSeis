@@ -25,25 +25,25 @@
 
 ## 5.1 Papéis
 
-Executado uma vez por ambiente por um administrador (o IaC do `devops-agent`). Os papéis são **grupos sem login**. Os usuários de login (`almoseis_app_login`…) são criados pelo IaC com senha vinda do Key Vault e entram nos grupos.
+Executado uma vez por ambiente por um administrador (o IaC do `devops-agent`). Os papéis são **grupos sem login**. Os usuários de login (`deliverei_app_login`…) são criados pelo IaC com senha vinda do Key Vault e entram nos grupos.
 
 ```sql
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'almoseis_migrator') THEN
-    CREATE ROLE almoseis_migrator NOLOGIN;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'deliverei_migrator') THEN
+    CREATE ROLE deliverei_migrator NOLOGIN;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'almoseis_app') THEN
-    CREATE ROLE almoseis_app NOLOGIN;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'deliverei_app') THEN
+    CREATE ROLE deliverei_app NOLOGIN;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'almoseis_platform') THEN
-    CREATE ROLE almoseis_platform NOLOGIN;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'deliverei_platform') THEN
+    CREATE ROLE deliverei_platform NOLOGIN;
   END IF;
 END $$;
 ```
 
-- `almoseis_migrator`: dono do schema. Roda as migrations. O **login** de migration é criado com `ALTER ROLE <login> SET role = 'almoseis_migrator'`, para que todo objeto (inclusive `__ef_migrations_history`) pertença ao papel de grupo, e não ao login. Assim a rotação do login não muda a posse.
-- **Correção de dados em migration:** o papel de migration é dono das tabelas, mas a RLS é `FORCE` (§5.12), então sem `app.tenant_id` na sessão ele não enxerga nenhuma linha. Ele também **não** é membro de `almoseis_platform` (nem aqui nem no `infra/db/init`), então `SET LOCAL ROLE almoseis_platform` não funciona. A técnica é tirar o `FORCE` só em volta da correção, **na mesma transação** da migration, e devolvê-lo antes do commit:
+- `deliverei_migrator`: dono do schema. Roda as migrations. O **login** de migration é criado com `ALTER ROLE <login> SET role = 'deliverei_migrator'`, para que todo objeto (inclusive `__ef_migrations_history`) pertença ao papel de grupo, e não ao login. Assim a rotação do login não muda a posse.
+- **Correção de dados em migration:** o papel de migration é dono das tabelas, mas a RLS é `FORCE` (§5.12), então sem `app.tenant_id` na sessão ele não enxerga nenhuma linha. Ele também **não** é membro de `deliverei_platform` (nem aqui nem no `infra/db/init`), então `SET LOCAL ROLE deliverei_platform` não funciona. A técnica é tirar o `FORCE` só em volta da correção, **na mesma transação** da migration, e devolvê-lo antes do commit:
 
   ```text
   ALTER TABLE orders NO FORCE ROW LEVEL SECURITY;   -- o dono passa a enxergar todas as linhas
@@ -52,9 +52,9 @@ END $$;
   ```
 
   O `ALTER TABLE` trava a tabela (`ACCESS EXCLUSIVE`) até o fim da transação: nenhuma outra sessão enxerga a tabela sem `FORCE`, e um erro no meio desfaz tudo, inclusive o `NO FORCE`. Exemplos: 0003 (`orders`), 0004 (`tenants`) e 0007 (`geocode_cache_entries`).
-- **Função `SECURITY DEFINER`** (0007): quando o papel da aplicação precisa de um efeito pontual numa linha de outro tenant (liberar um token de push, resolver um token de acompanhamento antes de o tenant existir), a regra fica numa função de dono `almoseis_migrator` com `SET search_path = public, pg_temp`, `REVOKE ALL ... FROM PUBLIC` e `GRANT EXECUTE` só para quem usa. Como o dono também está sob `FORCE`, a tabela ganha uma política `TO almoseis_migrator` só com o comando que a função usa. A função devolve o mínimo (um número, ou o tenant e o prazo), nunca a linha.
-- `almoseis_app`: a API. DML restrito (§5.12), sujeito à RLS de tenant.
-- `almoseis_platform`: módulo admin, webhooks de cobrança, dispatcher do outbox e jobs de retenção e limpeza. Acessa todos os tenants por **políticas próprias** (`TO almoseis_platform USING (true)`), não por `BYPASSRLS`. Isso funciona igual no Azure Flexible Server, onde não há superusuário.
+- **Função `SECURITY DEFINER`** (0007): quando o papel da aplicação precisa de um efeito pontual numa linha de outro tenant (liberar um token de push, resolver um token de acompanhamento antes de o tenant existir), a regra fica numa função de dono `deliverei_migrator` com `SET search_path = public, pg_temp`, `REVOKE ALL ... FROM PUBLIC` e `GRANT EXECUTE` só para quem usa. Como o dono também está sob `FORCE`, a tabela ganha uma política `TO deliverei_migrator` só com o comando que a função usa. A função devolve o mínimo (um número, ou o tenant e o prazo), nunca a linha.
+- `deliverei_app`: a API. DML restrito (§5.12), sujeito à RLS de tenant.
+- `deliverei_platform`: módulo admin, webhooks de cobrança, dispatcher do outbox e jobs de retenção e limpeza. Acessa todos os tenants por **políticas próprias** (`TO deliverei_platform USING (true)`), não por `BYPASSRLS`. Isso funciona igual no Azure Flexible Server, onde não há superusuário.
 
 ## 5.2 Funções de contexto
 
@@ -885,7 +885,7 @@ CREATE INDEX ix_outbox_messages_processed ON outbox_messages (processed_at) WHER
 
 Quatro grupos de tabelas (04 §4.12):
 
-1. **Tenant:** `tenant_id = app_tenant_id()` para `almoseis_app`; acesso total para `almoseis_platform`.
+1. **Tenant:** `tenant_id = app_tenant_id()` para `deliverei_app`; acesso total para `deliverei_platform`.
 2. **Vínculo:** `tenant_employees` e `tenant_employee_roles` também liberam as linhas do próprio usuário (`app_user_id()`). Assim o login lista os estabelecimentos do usuário.
    Na ação do administrador da plataforma dentro de um tenant (acréscimo de comportamento, ADR-0025 complementado em 2026-11-23), a sessão leva `app.tenant_id` do tenant da rota e `app.user_id` **vazio**: com o id do administrador, estas políticas (e a de `tenants`) abririam os estabelecimentos em que ele seja funcionário. Nenhuma política deste grupo fica aberta por `app.user_id` nessa sessão; as do grupo 1 só olham `app.tenant_id`.
 3. **Convite:** `employee_invitations` também libera o convite `PENDING` cujo código está em `app.invitation_code`. O aceite define esse código, lê o convite, passa a usar o `tenant_id` dele e só então grava.
@@ -912,39 +912,39 @@ BEGIN
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format(
-      'CREATE POLICY tenant_isolation ON %I TO almoseis_app '
+      'CREATE POLICY tenant_isolation ON %I TO deliverei_app '
       'USING (tenant_id = app_tenant_id()) WITH CHECK (tenant_id = app_tenant_id())', t);
     EXECUTE format(
-      'CREATE POLICY platform_access ON %I TO almoseis_platform USING (true) WITH CHECK (true)', t);
+      'CREATE POLICY platform_access ON %I TO deliverei_platform USING (true) WITH CHECK (true)', t);
   END LOOP;
 END $$;
 
 -- tenants: a "coluna de tenant" é o próprio id.
 ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tenants FORCE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON tenants TO almoseis_app
+CREATE POLICY tenant_isolation ON tenants TO deliverei_app
   USING (id = app_tenant_id() OR id IN (SELECT tenant_id FROM tenant_employees WHERE user_id = app_user_id()))
   WITH CHECK (id = app_tenant_id());
-CREATE POLICY platform_access ON tenants TO almoseis_platform USING (true) WITH CHECK (true);
+CREATE POLICY platform_access ON tenants TO deliverei_platform USING (true) WITH CHECK (true);
 
 -- Vínculo: tenant ativo OU linhas do próprio usuário (ADR-0026 item 9). Escrita só no tenant ativo.
 ALTER TABLE tenant_employees ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tenant_employees FORCE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON tenant_employees TO almoseis_app
+CREATE POLICY tenant_isolation ON tenant_employees TO deliverei_app
   USING (tenant_id = app_tenant_id() OR user_id = app_user_id())
   WITH CHECK (tenant_id = app_tenant_id());
-CREATE POLICY platform_access ON tenant_employees TO almoseis_platform USING (true) WITH CHECK (true);
+CREATE POLICY platform_access ON tenant_employees TO deliverei_platform USING (true) WITH CHECK (true);
 
 ALTER TABLE tenant_employee_roles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tenant_employee_roles FORCE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON tenant_employee_roles TO almoseis_app
+CREATE POLICY tenant_isolation ON tenant_employee_roles TO deliverei_app
   USING (tenant_id = app_tenant_id()
          OR tenant_employee_id IN (SELECT id FROM tenant_employees WHERE user_id = app_user_id()))
   WITH CHECK (tenant_id = app_tenant_id());
-CREATE POLICY platform_access ON tenant_employee_roles TO almoseis_platform USING (true) WITH CHECK (true);
+CREATE POLICY platform_access ON tenant_employee_roles TO deliverei_platform USING (true) WITH CHECK (true);
 
 -- Convite: leitura adicional pelo código durante o aceite (ADR-0018).
-CREATE POLICY invitation_by_code ON employee_invitations FOR SELECT TO almoseis_app
+CREATE POLICY invitation_by_code ON employee_invitations FOR SELECT TO deliverei_app
   USING (status = 'PENDING' AND code = app_invitation_code());
 ```
 
@@ -953,49 +953,49 @@ CREATE POLICY invitation_by_code ON employee_invitations FOR SELECT TO almoseis_
 Regra: o papel da aplicação **não recebe `DELETE`** em nenhuma tabela financeira ou histórica. Tabelas de snapshot e de log são **somente inserção**. `payments` só pode ter a coluna `status` alterada.
 
 ```sql
-GRANT USAGE ON SCHEMA public TO almoseis_app, almoseis_platform;
-GRANT EXECUTE ON FUNCTION app_tenant_id(), app_user_id(), app_invitation_code() TO almoseis_app, almoseis_platform;
+GRANT USAGE ON SCHEMA public TO deliverei_app, deliverei_platform;
+GRANT EXECUTE ON FUNCTION app_tenant_id(), app_user_id(), app_invitation_code() TO deliverei_app, deliverei_platform;
 
 -- Leitura geral
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO almoseis_app, almoseis_platform;
-REVOKE SELECT ON billing_webhook_events FROM almoseis_app;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO deliverei_app, deliverei_platform;
+REVOKE SELECT ON billing_webhook_events FROM deliverei_app;
 
--- almoseis_app: cadastros e agregados editáveis (sem DELETE)
+-- deliverei_app: cadastros e agregados editáveis (sem DELETE)
 GRANT INSERT, UPDATE ON
   tenants, users, tenant_settings, tenant_employees, employee_invitations, shared_devices, refresh_tokens,
   products, marmita_sizes, menus, menu_items, customers, customer_addresses,
   business_days, business_date_counters,
   orders, order_items, order_item_components, weighing_entries,
   tenant_sync_counters, idempotency_records
-TO almoseis_app;
+TO deliverei_app;
 
--- almoseis_app: DELETE apenas onde a linha não tem valor histórico
-GRANT DELETE ON tenant_employee_roles, menu_items, customer_addresses TO almoseis_app;
-GRANT INSERT ON tenant_employee_roles TO almoseis_app;
+-- deliverei_app: DELETE apenas onde a linha não tem valor histórico
+GRANT DELETE ON tenant_employee_roles, menu_items, customer_addresses TO deliverei_app;
+GRANT INSERT ON tenant_employee_roles TO deliverei_app;
 
--- almoseis_app: assinatura é lida, e só criada no autocadastro (o estado muda pelo platform, ADR-0017)
-GRANT INSERT ON subscriptions, trial_claims TO almoseis_app;
+-- deliverei_app: assinatura é lida, e só criada no autocadastro (o estado muda pelo platform, ADR-0017)
+GRANT INSERT ON subscriptions, trial_claims TO deliverei_app;
 
--- almoseis_app: pagamentos (só a transição de status)
-GRANT INSERT ON payments TO almoseis_app;
-GRANT UPDATE (status) ON payments TO almoseis_app;
+-- deliverei_app: pagamentos (só a transição de status)
+GRANT INSERT ON payments TO deliverei_app;
+GRANT UPDATE (status) ON payments TO deliverei_app;
 
--- almoseis_app: somente inserção (snapshots, eventos, logs)
+-- deliverei_app: somente inserção (snapshots, eventos, logs)
 GRANT INSERT ON
   payment_reversals, cash_movements, daily_closings, daily_closing_lines, closing_adjustments,
   order_change_events, alert_acknowledgements,
   audit_logs, change_feed_entries, outbox_messages
-TO almoseis_app;
+TO deliverei_app;
 
--- almoseis_platform: assinatura, webhooks, outbox, retenção e limpeza
-GRANT INSERT, UPDATE ON subscriptions, billing_webhook_events, trial_claims TO almoseis_platform;
-GRANT UPDATE ON outbox_messages, employee_invitations, tenant_employees, refresh_tokens TO almoseis_platform;
-GRANT INSERT ON audit_logs, tenant_sync_counters, change_feed_entries, outbox_messages TO almoseis_platform;
+-- deliverei_platform: assinatura, webhooks, outbox, retenção e limpeza
+GRANT INSERT, UPDATE ON subscriptions, billing_webhook_events, trial_claims TO deliverei_platform;
+GRANT UPDATE ON outbox_messages, employee_invitations, tenant_employees, refresh_tokens TO deliverei_platform;
+GRANT INSERT ON audit_logs, tenant_sync_counters, change_feed_entries, outbox_messages TO deliverei_platform;
 -- Anonimização LGPD (ADR-0024)
-GRANT UPDATE ON customers, orders TO almoseis_platform;
-GRANT DELETE ON customer_addresses TO almoseis_platform;
+GRANT UPDATE ON customers, orders TO deliverei_platform;
+GRANT DELETE ON customer_addresses TO deliverei_platform;
 -- Limpeza por TTL (ADR-0031–0033) e tokens expirados
-GRANT DELETE ON idempotency_records, change_feed_entries, outbox_messages, refresh_tokens TO almoseis_platform;
+GRANT DELETE ON idempotency_records, change_feed_entries, outbox_messages, refresh_tokens TO deliverei_platform;
 ```
 
 **Não existe** grant de `UPDATE`/`DELETE` em `audit_logs`, `daily_closings`, `daily_closing_lines`, `closing_adjustments`, `payment_reversals` e `cash_movements` para nenhum papel da aplicação (ADR-0008, ADR-0014, ADR-0031).
@@ -1023,7 +1023,7 @@ FROM change_feed_entries
 WHERE tenant_id = @tenantId AND seq > @since
 ORDER BY entity_type, entity_id, seq DESC;
 
--- Dispatcher do outbox (papel almoseis_platform)
+-- Dispatcher do outbox (papel deliverei_platform)
 SELECT * FROM outbox_messages
 WHERE processed_at IS NULL
 ORDER BY occurred_at
@@ -1098,14 +1098,14 @@ Cada entidade [S] alterada na transação recebe seu próprio `seq`, porque a PK
 
 ## 5.16 Validação
 
-O script foi validado em 2026-10-27 num PostgreSQL 16 (Docker): os blocos `sql` deste documento aplicados do zero (36 tabelas e 65 políticas na `0001`; 40 e 76 com as alterações até a `0004`; 42 e 80 até a `0005`; 44 e 86 até a `0006`; 44 e 87 até a `0007`; 46 e 91 até a `0008`; 57 e 113 até a `0009`, a `0010`, a `0011` e a `0012`) e depois o teste de fumaça [`05-ddl-smoke-test.sql`](05-ddl-smoke-test.sql), que roda como `almoseis_app`/`almoseis_platform` e confere 91 regras (22 da `0001`, 9 da `0003`, 10 da `0004`, 4 da `0005`, 5 da `0006`, 9 da `0008`, 15 da `0009`, 10 da `0010`, 5 da `0011`, 2 da `0012`): isolamento entre dois tenants, plataforma do aparelho compartilhado, login, convite por código, totais, cancelamento, troco, estorno, conciliação, imutabilidade, casos com `NULL` e, desde a `0003`, o pedido da página (sem número, sem produção e sem autor enquanto aguarda aceite; recusa coerente; atendimento só em entrega) e, desde a `0004`, a página de pedidos (endereço para ativar, slug atual único e no formato, troco só em dinheiro, campos da página só em `WEB`, idempotência anônima, slug e token resolvíveis por outro tenant mas nunca gravados por ele, perfil e hash do IP isolados) e, desde a `0005`, a taxa por distância (cotação por distância completa, confirmação do ponto só com ponto, origem da taxa só em entrega, cotação e cache isolados) e, desde a `0006`, o push (token no formato do Expo e único, entrega com ticket ou erro, registro e entregas isolados, só quem comprova o token tira o aparelho do outro tenant; desde a `0007`, só a mesma instalação, pela função, e o token de acompanhamento só pela função de resolução) e, desde a `0008`, os comportamentos e rótulos (comportamento e origem da lista, rótulo do comportamento certo e só de comportamento habilitado, comportamento nunca alterado nem apagado pela aplicação, rótulo removível, isolamento e acréscimo pela plataforma) e, desde a `0009`, o cardápio fixo e o preço de site (prato com preço único ou tamanhos, "vende no site" com preço de site maior que zero em prato, tamanho, bebida, combo e marmita, componente de combo com o tamanho do próprio prato, acréscimo do sabor, vínculo de grupo único com categoria ou prato, preço de site só em bebida, tabela de preço do pedido, itens inativados e nunca apagados, componentes e vínculos trocados na edição, isolamento e combo de um tenant sem prato do outro) e, desde a `0010`, o pedido à la carte (salão, entrega e retirada; combo em três níveis com o total do ADR-0058 e a cozinha sem o combo e sem bebidas; parte só sob combo; adicional de grupo só sob prato avulso ou parte de prato; adicional do restaurante só sob marmita ou PF, com ou sem o tipo do pai; referências por tipo, tamanho do próprio prato e sabor do próprio tamanho; snapshot de tamanho e sabor; preço da parte; linha `A_LA_CARTE` e vendido pelo site no fechamento; isolamento e item de um tenant sem cardápio fixo nem pai do outro) e, desde a `0011`, o delivery por telefone (forma prevista e "troco para" no pedido do app sem pagamento; troco só com a forma dinheiro, inclusive com a forma nula; forma prevista fora do salão; cliente criado uma vez pelo telefone sem mudar o nome e endereço do último pedido; o mesmo telefone em outro tenant e o cliente de A invisível para B) e, desde a `0012`, o preço de site `0.00` só na bebida do restaurante (marmita e combo continuam `> 0`) e a taxa de entrega do site no fechamento (padrão 0, nunca negativa, dentro das taxas e, com os itens do site, dentro do vendido). Toda mudança neste documento deve repetir os dois passos:
+O script foi validado em 2026-10-27 num PostgreSQL 16 (Docker): os blocos `sql` deste documento aplicados do zero (36 tabelas e 65 políticas na `0001`; 40 e 76 com as alterações até a `0004`; 42 e 80 até a `0005`; 44 e 86 até a `0006`; 44 e 87 até a `0007`; 46 e 91 até a `0008`; 57 e 113 até a `0009`, a `0010`, a `0011` e a `0012`) e depois o teste de fumaça [`05-ddl-smoke-test.sql`](05-ddl-smoke-test.sql), que roda como `deliverei_app`/`deliverei_platform` e confere 91 regras (22 da `0001`, 9 da `0003`, 10 da `0004`, 4 da `0005`, 5 da `0006`, 9 da `0008`, 15 da `0009`, 10 da `0010`, 5 da `0011`, 2 da `0012`): isolamento entre dois tenants, plataforma do aparelho compartilhado, login, convite por código, totais, cancelamento, troco, estorno, conciliação, imutabilidade, casos com `NULL` e, desde a `0003`, o pedido da página (sem número, sem produção e sem autor enquanto aguarda aceite; recusa coerente; atendimento só em entrega) e, desde a `0004`, a página de pedidos (endereço para ativar, slug atual único e no formato, troco só em dinheiro, campos da página só em `WEB`, idempotência anônima, slug e token resolvíveis por outro tenant mas nunca gravados por ele, perfil e hash do IP isolados) e, desde a `0005`, a taxa por distância (cotação por distância completa, confirmação do ponto só com ponto, origem da taxa só em entrega, cotação e cache isolados) e, desde a `0006`, o push (token no formato do Expo e único, entrega com ticket ou erro, registro e entregas isolados, só quem comprova o token tira o aparelho do outro tenant; desde a `0007`, só a mesma instalação, pela função, e o token de acompanhamento só pela função de resolução) e, desde a `0008`, os comportamentos e rótulos (comportamento e origem da lista, rótulo do comportamento certo e só de comportamento habilitado, comportamento nunca alterado nem apagado pela aplicação, rótulo removível, isolamento e acréscimo pela plataforma) e, desde a `0009`, o cardápio fixo e o preço de site (prato com preço único ou tamanhos, "vende no site" com preço de site maior que zero em prato, tamanho, bebida, combo e marmita, componente de combo com o tamanho do próprio prato, acréscimo do sabor, vínculo de grupo único com categoria ou prato, preço de site só em bebida, tabela de preço do pedido, itens inativados e nunca apagados, componentes e vínculos trocados na edição, isolamento e combo de um tenant sem prato do outro) e, desde a `0010`, o pedido à la carte (salão, entrega e retirada; combo em três níveis com o total do ADR-0058 e a cozinha sem o combo e sem bebidas; parte só sob combo; adicional de grupo só sob prato avulso ou parte de prato; adicional do restaurante só sob marmita ou PF, com ou sem o tipo do pai; referências por tipo, tamanho do próprio prato e sabor do próprio tamanho; snapshot de tamanho e sabor; preço da parte; linha `A_LA_CARTE` e vendido pelo site no fechamento; isolamento e item de um tenant sem cardápio fixo nem pai do outro) e, desde a `0011`, o delivery por telefone (forma prevista e "troco para" no pedido do app sem pagamento; troco só com a forma dinheiro, inclusive com a forma nula; forma prevista fora do salão; cliente criado uma vez pelo telefone sem mudar o nome e endereço do último pedido; o mesmo telefone em outro tenant e o cliente de A invisível para B) e, desde a `0012`, o preço de site `0.00` só na bebida do restaurante (marmita e combo continuam `> 0`) e a taxa de entrega do site no fechamento (padrão 0, nunca negativa, dentro das taxas e, com os itens do site, dentro do vendido). Toda mudança neste documento deve repetir os dois passos:
 
 ```text
-docker run -d --name almoseis-ddl-test -e POSTGRES_PASSWORD=test postgres:16
+docker run -d --name deliverei-ddl-test -e POSTGRES_PASSWORD=test postgres:16
 # concatenar os blocos sql deste arquivo, na ordem, em schema.sql; então:
-# papéis do §5.1 e, para que as funções SECURITY DEFINER (0007) sejam do mesmo dono das tabelas, o schema como almoseis_migrator:
-psql -U postgres -c "ALTER SCHEMA public OWNER TO almoseis_migrator"   # depois de criar os papéis
-(echo 'SET ROLE almoseis_migrator;'; cat schema.sql) | psql -U postgres -v ON_ERROR_STOP=1 && psql -U postgres -f docs/05-ddl-smoke-test.sql
+# papéis do §5.1 e, para que as funções SECURITY DEFINER (0007) sejam do mesmo dono das tabelas, o schema como deliverei_migrator:
+psql -U postgres -c "ALTER SCHEMA public OWNER TO deliverei_migrator"   # depois de criar os papéis
+(echo 'SET ROLE deliverei_migrator;'; cat schema.sql) | psql -U postgres -v ON_ERROR_STOP=1 && psql -U postgres -f docs/05-ddl-smoke-test.sql
 ```
 
 **Regras que ficam só na aplicação** (dependem de outra tabela ou de estado): `menu_items.section = products.kind`; `pf_price` obrigatório em menu PF; pedido com ao menos um item ou pesagem ativa; `items_total`/`weighings_total` = soma dos filhos; `paid_amount` = soma dos pagamentos `CONFIRMED`; pedido pago imutável; pelo menos um `OWNER` ativo; método de pagamento habilitado no tenant; tipos de item conforme o `order_type` do pedido (cardápio fixo só em `A_LA_CARTE`, ADR-0058 item 3); tamanho e sabor obrigatórios quando o prato tem tamanho e o tamanho tem sabores; opção de adicional de um grupo ligado ao prato; valor do filho = `unit_price × quantity × quantidade do pai × quantidade do avô`; partes do combo = componentes do combo; nome e telefone obrigatórios na entrega e na retirada à la carte e na entrega de marmita, forma prevista obrigatória na entrega e "troco para" ≥ total (ADR-0059, Q-312, Q-316: ver 0011). Desde a `0010`, o adicional filho só de `MARMITA`/`PF` está no banco (`ck_order_items_parent`).
@@ -1367,7 +1367,7 @@ DECLARE
     'api', 'app', 'admin', 'www', 'web', 'static', 'assets', '_next', 'cdn', 'img', 'login', 'entrar', 'sair', 'cadastro',
     'conta', 'minha-conta', 'restaurantes', 'restaurante', 'cidades', 'cidade', 'categorias', 'perto-de-mim', 'buscar',
     'busca', 'pedido', 'pedidos', 'p', 'r', 's', 'ajuda', 'suporte', 'contato', 'termos', 'privacidade', 'lgpd', 'blog',
-    'sobre', 'precos', 'planos', 'parceiros', 'almoseis', 'health', 'status', 'webhooks', 'sitemap.xml', 'robots.txt',
+    'sobre', 'precos', 'planos', 'parceiros', 'deliverei', 'health', 'status', 'webhooks', 'sitemap.xml', 'robots.txt',
     'favicon.ico', '.well-known'];
 BEGIN
   FOR t IN SELECT id, name, tenants.city AS city_name, created_at FROM tenants ORDER BY created_at, id LOOP
@@ -1408,34 +1408,34 @@ BEGIN
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format(
-      'CREATE POLICY tenant_isolation ON %I TO almoseis_app '
+      'CREATE POLICY tenant_isolation ON %I TO deliverei_app '
       'USING (tenant_id = app_tenant_id()) WITH CHECK (tenant_id = app_tenant_id())', t);
     EXECUTE format(
-      'CREATE POLICY platform_access ON %I TO almoseis_platform USING (true) WITH CHECK (true)', t);
+      'CREATE POLICY platform_access ON %I TO deliverei_platform USING (true) WITH CHECK (true)', t);
   END LOOP;
 END $$;
 
 -- RLS: tabelas de plataforma resolvidas antes do tenant. Leitura aberta; escrita só no tenant da sessão.
 ALTER TABLE store_slugs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE store_slugs FORCE ROW LEVEL SECURITY;
-CREATE POLICY public_lookup ON store_slugs FOR SELECT TO almoseis_app USING (true);
-CREATE POLICY tenant_insert ON store_slugs FOR INSERT TO almoseis_app WITH CHECK (tenant_id = app_tenant_id());
-CREATE POLICY tenant_update ON store_slugs FOR UPDATE TO almoseis_app
+CREATE POLICY public_lookup ON store_slugs FOR SELECT TO deliverei_app USING (true);
+CREATE POLICY tenant_insert ON store_slugs FOR INSERT TO deliverei_app WITH CHECK (tenant_id = app_tenant_id());
+CREATE POLICY tenant_update ON store_slugs FOR UPDATE TO deliverei_app
   USING (tenant_id = app_tenant_id()) WITH CHECK (tenant_id = app_tenant_id());
-CREATE POLICY platform_access ON store_slugs TO almoseis_platform USING (true) WITH CHECK (true);
+CREATE POLICY platform_access ON store_slugs TO deliverei_platform USING (true) WITH CHECK (true);
 
 ALTER TABLE order_tracking_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE order_tracking_tokens FORCE ROW LEVEL SECURITY;
-CREATE POLICY public_lookup ON order_tracking_tokens FOR SELECT TO almoseis_app USING (true);
-CREATE POLICY tenant_insert ON order_tracking_tokens FOR INSERT TO almoseis_app WITH CHECK (tenant_id = app_tenant_id());
-CREATE POLICY platform_access ON order_tracking_tokens TO almoseis_platform USING (true) WITH CHECK (true);
+CREATE POLICY public_lookup ON order_tracking_tokens FOR SELECT TO deliverei_app USING (true);
+CREATE POLICY tenant_insert ON order_tracking_tokens FOR INSERT TO deliverei_app WITH CHECK (tenant_id = app_tenant_id());
+CREATE POLICY platform_access ON order_tracking_tokens TO deliverei_platform USING (true) WITH CHECK (true);
 
 -- Grants (as tabelas novas não estão no GRANT ... ON ALL TABLES da 0001)
-GRANT SELECT ON storefront_settings, store_slugs, order_tracking_tokens, web_order_intakes TO almoseis_app, almoseis_platform;
-GRANT INSERT, UPDATE ON storefront_settings, store_slugs TO almoseis_app;
-GRANT INSERT ON order_tracking_tokens, web_order_intakes TO almoseis_app;
+GRANT SELECT ON storefront_settings, store_slugs, order_tracking_tokens, web_order_intakes TO deliverei_app, deliverei_platform;
+GRANT INSERT, UPDATE ON storefront_settings, store_slugs TO deliverei_app;
+GRANT INSERT ON order_tracking_tokens, web_order_intakes TO deliverei_app;
 -- Retenção (ADR-0047 item 4, ADR-0052 item 5): token vencido e hash do IP com mais de 7 dias
-GRANT DELETE ON order_tracking_tokens, web_order_intakes TO almoseis_platform;
+GRANT DELETE ON order_tracking_tokens, web_order_intakes TO deliverei_platform;
 ```
 
 ### 0005_DeliveryByDistance — 2026-11-20 (ADR-0048, ADR-0052)
@@ -1522,18 +1522,18 @@ BEGIN
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format(
-      'CREATE POLICY tenant_isolation ON %I TO almoseis_app '
+      'CREATE POLICY tenant_isolation ON %I TO deliverei_app '
       'USING (tenant_id = app_tenant_id()) WITH CHECK (tenant_id = app_tenant_id())', t);
     EXECUTE format(
-      'CREATE POLICY platform_access ON %I TO almoseis_platform USING (true) WITH CHECK (true)', t);
+      'CREATE POLICY platform_access ON %I TO deliverei_platform USING (true) WITH CHECK (true)', t);
   END LOOP;
 END $$;
 
 -- Grants (tabelas novas). Retenção (ADR-0052 item 5): o job de plataforma apaga cotações e cache vencidos.
-GRANT SELECT ON delivery_quotes, geocode_cache_entries TO almoseis_app, almoseis_platform;
-GRANT INSERT ON delivery_quotes, geocode_cache_entries TO almoseis_app;
-GRANT UPDATE ON geocode_cache_entries TO almoseis_app;
-GRANT DELETE ON delivery_quotes, geocode_cache_entries TO almoseis_platform;
+GRANT SELECT ON delivery_quotes, geocode_cache_entries TO deliverei_app, deliverei_platform;
+GRANT INSERT ON delivery_quotes, geocode_cache_entries TO deliverei_app;
+GRANT UPDATE ON geocode_cache_entries TO deliverei_app;
+GRANT DELETE ON delivery_quotes, geocode_cache_entries TO deliverei_platform;
 ```
 
 ### 0006_PushNotifications — 2026-11-20 (ADR-0049, ADR-0046 item 15, ADR-0052)
@@ -1611,26 +1611,26 @@ BEGIN
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format(
-      'CREATE POLICY tenant_isolation ON %I TO almoseis_app '
+      'CREATE POLICY tenant_isolation ON %I TO deliverei_app '
       'USING (tenant_id = app_tenant_id()) WITH CHECK (tenant_id = app_tenant_id())', t);
     EXECUTE format(
-      'CREATE POLICY platform_access ON %I TO almoseis_platform USING (true) WITH CHECK (true)', t);
+      'CREATE POLICY platform_access ON %I TO deliverei_platform USING (true) WITH CHECK (true)', t);
   END LOOP;
 END $$;
 
 -- O mesmo token em outro tenant: quem comprova ter o token o enxerga e apaga (o aparelho trocou de estabelecimento)
-CREATE POLICY push_token_owner_select ON push_registrations FOR SELECT TO almoseis_app
+CREATE POLICY push_token_owner_select ON push_registrations FOR SELECT TO deliverei_app
   USING (expo_push_token = app_push_token());
-CREATE POLICY push_token_owner_delete ON push_registrations FOR DELETE TO almoseis_app
+CREATE POLICY push_token_owner_delete ON push_registrations FOR DELETE TO deliverei_app
   USING (expo_push_token = app_push_token());
 
 -- Grants (tabelas novas). A coluna nova do outbox segue os grants da tabela.
-GRANT EXECUTE ON FUNCTION app_push_token() TO almoseis_app, almoseis_platform;
-GRANT SELECT ON push_registrations, push_deliveries TO almoseis_app, almoseis_platform;
-GRANT INSERT, UPDATE, DELETE ON push_registrations TO almoseis_app;
-GRANT INSERT, UPDATE ON push_deliveries TO almoseis_app;
+GRANT EXECUTE ON FUNCTION app_push_token() TO deliverei_app, deliverei_platform;
+GRANT SELECT ON push_registrations, push_deliveries TO deliverei_app, deliverei_platform;
+GRANT INSERT, UPDATE, DELETE ON push_registrations TO deliverei_app;
+GRANT INSERT, UPDATE ON push_deliveries TO deliverei_app;
 -- Limpeza (ADR-0049 item 4, ADR-0052 item 5): registro sem uso há 30 dias e entregas com mais de 7 dias
-GRANT DELETE ON push_registrations, push_deliveries TO almoseis_platform;
+GRANT DELETE ON push_registrations, push_deliveries TO deliverei_platform;
 ```
 
 ### 0007_PublicPageHardening — 2026-11-20 (ADR-0045, ADR-0047, ADR-0048, ADR-0049, ADR-0052)
@@ -1672,25 +1672,25 @@ BEGIN
   GET DIAGNOSTICS released = ROW_COUNT;
   RETURN released;
 END $$;
-ALTER FUNCTION release_push_token(text, text) OWNER TO almoseis_migrator;
+ALTER FUNCTION release_push_token(text, text) OWNER TO deliverei_migrator;
 REVOKE ALL ON FUNCTION release_push_token(text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION release_push_token(text, text) TO almoseis_app;
+GRANT EXECUTE ON FUNCTION release_push_token(text, text) TO deliverei_app;
 -- O dono da função também está sob FORCE: políticas só com o que a função usa
-CREATE POLICY release_push_token_select ON push_registrations FOR SELECT TO almoseis_migrator USING (true);
-CREATE POLICY release_push_token_delete ON push_registrations FOR DELETE TO almoseis_migrator USING (true);
+CREATE POLICY release_push_token_select ON push_registrations FOR SELECT TO deliverei_migrator USING (true);
+CREATE POLICY release_push_token_delete ON push_registrations FOR DELETE TO deliverei_migrator USING (true);
 
 -- Token de acompanhamento: leitura só no tenant da sessão; antes do tenant, só pelo hash, pela função (ADR-0047)
 DROP POLICY public_lookup ON order_tracking_tokens;
-CREATE POLICY tenant_select ON order_tracking_tokens FOR SELECT TO almoseis_app USING (tenant_id = app_tenant_id());
+CREATE POLICY tenant_select ON order_tracking_tokens FOR SELECT TO deliverei_app USING (tenant_id = app_tenant_id());
 
 CREATE FUNCTION resolve_tracking_token(p_token_hash bpchar) RETURNS TABLE (tenant_id uuid, expires_at timestamptz)
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = public, pg_temp
   AS $$ SELECT t.tenant_id, t.expires_at FROM order_tracking_tokens t WHERE t.token_hash = p_token_hash $$;
-ALTER FUNCTION resolve_tracking_token(bpchar) OWNER TO almoseis_migrator;
+ALTER FUNCTION resolve_tracking_token(bpchar) OWNER TO deliverei_migrator;
 REVOKE ALL ON FUNCTION resolve_tracking_token(bpchar) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION resolve_tracking_token(bpchar) TO almoseis_app;
-CREATE POLICY resolve_tracking_token_select ON order_tracking_tokens FOR SELECT TO almoseis_migrator USING (true);
+GRANT EXECUTE ON FUNCTION resolve_tracking_token(bpchar) TO deliverei_app;
+CREATE POLICY resolve_tracking_token_select ON order_tracking_tokens FOR SELECT TO deliverei_migrator USING (true);
 
 -- Cache de geocodificação: hash com segredo e coordenadas com 4 casas (ADR-0048 item 11, ADR-0052 item 5).
 -- As linhas antigas (SHA-256 sem segredo, 6 casas) saem; a RLS é FORCE, então o FORCE sai só durante o DELETE.
@@ -1762,18 +1762,18 @@ BEGIN
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format(
-      'CREATE POLICY tenant_isolation ON %I TO almoseis_app '
+      'CREATE POLICY tenant_isolation ON %I TO deliverei_app '
       'USING (tenant_id = app_tenant_id()) WITH CHECK (tenant_id = app_tenant_id())', t);
     EXECUTE format(
-      'CREATE POLICY platform_access ON %I TO almoseis_platform USING (true) WITH CHECK (true)', t);
+      'CREATE POLICY platform_access ON %I TO deliverei_platform USING (true) WITH CHECK (true)', t);
   END LOOP;
 END $$;
 
 -- Grants (tabelas novas). Comportamento: só criado (autocadastro pela aplicação, acréscimo pelo admin), nunca alterado
 -- nem removido nesta fase. Rótulos: o PATCH /tenant troca o conjunto (INSERT/DELETE).
-GRANT SELECT ON tenant_behaviors, tenant_labels TO almoseis_app, almoseis_platform;
-GRANT INSERT ON tenant_behaviors TO almoseis_app, almoseis_platform;
-GRANT INSERT, DELETE ON tenant_labels TO almoseis_app;
+GRANT SELECT ON tenant_behaviors, tenant_labels TO deliverei_app, deliverei_platform;
+GRANT INSERT ON tenant_behaviors TO deliverei_app, deliverei_platform;
+GRANT INSERT, DELETE ON tenant_labels TO deliverei_app;
 ```
 
 ### 0009_FixedMenuSitePrice — 2026-11-22 (ADR-0056, ADR-0057)
@@ -2052,10 +2052,10 @@ BEGIN
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format(
-      'CREATE POLICY tenant_isolation ON %I TO almoseis_app '
+      'CREATE POLICY tenant_isolation ON %I TO deliverei_app '
       'USING (tenant_id = app_tenant_id()) WITH CHECK (tenant_id = app_tenant_id())', t);
     EXECUTE format(
-      'CREATE POLICY platform_access ON %I TO almoseis_platform USING (true) WITH CHECK (true)', t);
+      'CREATE POLICY platform_access ON %I TO deliverei_platform USING (true) WITH CHECK (true)', t);
   END LOOP;
 END $$;
 
@@ -2064,12 +2064,12 @@ END $$;
 GRANT SELECT ON
   dish_categories, dishes, dish_sizes, beverage_types, beverage_sizes, beverage_flavors,
   combos, combo_components, addon_groups, addon_options, addon_group_links
-TO almoseis_app, almoseis_platform;
+TO deliverei_app, deliverei_platform;
 GRANT INSERT, UPDATE ON
   dish_categories, dishes, dish_sizes, beverage_types, beverage_sizes, beverage_flavors,
   combos, combo_components, addon_groups, addon_options, addon_group_links
-TO almoseis_app;
-GRANT DELETE ON combo_components, addon_group_links TO almoseis_app;
+TO deliverei_app;
+GRANT DELETE ON combo_components, addon_group_links TO deliverei_app;
 ```
 
 ### 0010_ALaCarteOrders — 2026-11-22 (ADR-0058, ADR-0057 item 12)
@@ -2259,7 +2259,7 @@ Correções da revisão do EP-003 decididas pelo usuário em 2026-11-23 (achados
 2. **Tamanhos de marmita inativos** (I6b): o problema é de banco. A 0009 só ligou a chave nos tamanhos **ativos**; os inativos ficaram `sells_on_site = false`, `site_price NULL`, e o `PATCH` que reativa não toca na chave, então o tamanho volta fora do site. A chave desligada guarda o `site_price` (a API da 0009 nunca o apaga), então `sells_on_site = false` com `site_price NULL` num inativo é um tamanho que nunca teve a chave ligada. Esses recebem `sells_on_site = true`, `site_price = price`, como a carga dos ativos, **exceto** os que a API da 0009 já gravou (há entrada de auditoria com `after ? 'sellsOnSite'`): neles o dono viu a chave desligada, e a escolha fica. O tamanho reativado **entre a 0009 e esta alteração** já está ativo e fora do site: não muda (o dono pode ter visto e aceitado), e a consulta de 09 §9.4 o lista.
 3. **Fechamentos existentes** (M1): o `site_sold_total` gravado é Σ `total_amount` (com a taxa). O fechamento é imutável e não guardou a parte da taxa, mas ela sai dos pedidos do expediente **se os pedidos ainda são os do snapshot**: quando Σ `total_amount` dos pedidos `SITE` ativos aceitos do expediente **é igual** ao `site_sold_total` gravado (e a taxa cabe no `delivery_fees_total`), `site_delivery_fee_total` = Σ `delivery_fee` e `site_sold_total` = gravado − taxa. Quando não é igual (algum pedido mudou depois do fechamento, ou o fechamento é anterior à 0010 e ficou com `0`), o fechamento fica como está: **com a taxa dentro** do `site_sold_total` e `site_delivery_fee_total = 0`. O `UPDATE` é repetível: só toca em fechamento com `site_delivery_fee_total = 0` cujo gravado ainda é a soma com a taxa.
 
-**Expand/contract (09 §9.4):** só afrouxa (`>= 0` na bebida) e acrescenta (coluna com padrão `0`). Na janela do deploy, a API anterior ainda grava o fechamento com `site_sold_total` **com** a taxa e `site_delivery_fee_total = 0`; o `CHECK` novo aceita (é o mesmo limite de antes). **Correção pós-deploy** (logo depois do smoke do deploy que põe a API da 0012 em produção, e em homolog): repetir o `UPDATE` 3 abaixo com o login `almoseis_migrator`, sem migration nova. A API anterior continua recusando bebida de `0.00` visível; a desta versão aceita. Sem contração. A contração pendente da 0009 muda: a bebida visível sem preço de site gravada na janela recebe `site_price = default_price` também quando é `0.00`, e não sai mais do site.
+**Expand/contract (09 §9.4):** só afrouxa (`>= 0` na bebida) e acrescenta (coluna com padrão `0`). Na janela do deploy, a API anterior ainda grava o fechamento com `site_sold_total` **com** a taxa e `site_delivery_fee_total = 0`; o `CHECK` novo aceita (é o mesmo limite de antes). **Correção pós-deploy** (logo depois do smoke do deploy que põe a API da 0012 em produção, e em homolog): repetir o `UPDATE` 3 abaixo com o login `deliverei_migrator`, sem migration nova. A API anterior continua recusando bebida de `0.00` visível; a desta versão aceita. Sem contração. A contração pendente da 0009 muda: a bebida visível sem preço de site gravada na janela recebe `site_price = default_price` também quando é `0.00`, e não sai mais do site.
 
 ```sql
 -- Bebida do restaurante pode ter preço de site 0.00 (I6a). O CHECK da coluna tem o nome padrão;

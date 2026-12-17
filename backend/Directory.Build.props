@@ -15,8 +15,8 @@
   </ItemGroup>
 
   <!-- Internals dos módulos visíveis só para os testes (07 §7.1). -->
-  <ItemGroup Condition="$(MSBuildProjectName.StartsWith('AlmoSeis.Modules.')) Or '$(MSBuildProjectName)' == 'AlmoSeis.Infrastructure' Or '$(MSBuildProjectName)' == 'AlmoSeis.SharedKernel'">
-    <InternalsVisibleTo Include="AlmoSeis.UnitTests" />
-    <InternalsVisibleTo Include="AlmoSeis.IntegrationTests" />
+  <ItemGroup Condition="$(MSBuildProjectName.StartsWith('Deliverei.Modules.')) Or '$(MSBuildProjectName)' == 'Deliverei.Infrastructure' Or '$(MSBuildProjectName)' == 'Deliverei.SharedKernel'">
+    <InternalsVisibleTo Include="Deliverei.UnitTests" />
+    <InternalsVisibleTo Include="Deliverei.IntegrationTests" />
   </ItemGroup>
 </Project>

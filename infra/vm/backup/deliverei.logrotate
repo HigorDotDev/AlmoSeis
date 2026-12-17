@@ -1,0 +1,10 @@
+# /etc/logrotate.d/deliverei — instalado por bootstrap-vm.sh. Os logs dos contêineres giram pelo Docker (json-file).
+/var/log/deliverei/*.log {
+    weekly
+    rotate 8
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 deploy deploy
+}

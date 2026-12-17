@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Deliverei.SharedKernel\Deliverei.SharedKernel.csproj" />
+    <ProjectReference Include="..\Deliverei.Infrastructure\Deliverei.Infrastructure.csproj" />
+    <ProjectReference Include="..\Deliverei.Modules.Identity\Deliverei.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Deliverei.Modules.Catalog\Deliverei.Modules.Catalog.csproj" />
+    <ProjectReference Include="..\Deliverei.Modules.Menu\Deliverei.Modules.Menu.csproj" />
+    <!-- Closing fica abaixo do Ordering: o fechamento lê pedidos por SQL, sem referenciar este projeto. -->
+    <ProjectReference Include="..\Deliverei.Modules.Closing\Deliverei.Modules.Closing.csproj" />
+    <ProjectReference Include="..\Deliverei.Modules.Storefront\Deliverei.Modules.Storefront.csproj" />
+  </ItemGroup>
+</Project>

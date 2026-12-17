@@ -47,7 +47,7 @@
 
 ```json
 {
-  "type": "urn:almoseis:error:order-already-paid",
+  "type": "urn:deliverei:error:order-already-paid",
   "title": "O pedido já está quitado.",
   "status": 409,
   "detail": "Itens e valores de pedidos quitados não podem ser alterados. Estorne um pagamento para liberar a edição.",
@@ -61,7 +61,7 @@ Validação (`422`) acrescenta `errors` (campo → mensagens em pt-BR):
 
 ```json
 {
-  "type": "urn:almoseis:error:validation-failed",
+  "type": "urn:deliverei:error:validation-failed",
   "title": "Dados inválidos.",
   "status": 422,
   "errorCode": "ValidationFailed",
@@ -77,7 +77,7 @@ Conflito de versão (`409`) traz o estado atual em `current` (ADR-0034):
 
 ```json
 {
-  "type": "urn:almoseis:error:version-conflict",
+  "type": "urn:deliverei:error:version-conflict",
   "title": "O registro foi alterado por outra pessoa.",
   "status": 409,
   "errorCode": "VersionConflict",
@@ -210,7 +210,7 @@ As permissões dizem **quem** pode; os **módulos** do estabelecimento (ADR-0054
 }
 ```
 
-Com `X-App-Platform: WEB`, `refreshToken` vem `null` e o refresh vai no cookie `__Secure-almoseis-rt` (ver "App no navegador", no fim desta seção). Os demais campos não mudam.
+Com `X-App-Platform: WEB`, `refreshToken` vem `null` e o refresh vai no cookie `__Secure-deliverei-rt` (ver "App no navegador", no fim desta seção). Os demais campos não mudam.
 
 `Me` (também é a resposta de `GET /auth/me`):
 
@@ -337,7 +337,7 @@ Erros: `409 EmailAlreadyRegistered`, `409 PhoneAlreadyRegistered`, `409 TrialAlr
 
 ```json
 {
-  "type": "urn:almoseis:error:validation-failed",
+  "type": "urn:deliverei:error:validation-failed",
   "title": "Dados inválidos.",
   "status": 422,
   "errorCode": "ValidationFailed",
@@ -415,7 +415,7 @@ O app anterior ao EP-003 não envia `behavior` e recebe `422`: a versão mínima
 Só para administradores de plataforma (`users.is_platform_admin`).
 
 ```json
-{ "login": "ops@almoseis.app", "password": "S3nha-forte!" }
+{ "login": "ops@deliverei.app", "password": "S3nha-forte!" }
 ```
 
 → `200`:
@@ -424,7 +424,7 @@ Só para administradores de plataforma (`users.is_platform_admin`).
 {
   "accessToken": "eyJhbGciOi...",
   "expiresAt": "2026-10-27T15:19:05Z",
-  "user": { "id": "0192d6a0-0000-7000-8000-000000000019", "fullName": "Operação AlmoSeis", "email": "ops@almoseis.app" }
+  "user": { "id": "0192d6a0-0000-7000-8000-000000000019", "fullName": "Operação Deliverei", "email": "ops@deliverei.app" }
 }
 ```
 
@@ -473,7 +473,7 @@ Registra **a instalação atual** como aparelho compartilhado.
 }
 ```
 
-`deviceSecret` aparece **só nesta resposta** e é guardado no SecureStore do aparelho. O servidor guarda só o hash. `platform`: `ANDROID`, `IOS` ou `WEB`. `WEB` exige `X-App-Platform: WEB` (e vice-versa; senão `422` com `errors.platform`); nesse caso `deviceSecret` vem `null` e o segredo vai no cookie `__Secure-almoseis-ds` ("App no navegador").
+`deviceSecret` aparece **só nesta resposta** e é guardado no SecureStore do aparelho. O servidor guarda só o hash. `platform`: `ANDROID`, `IOS` ou `WEB`. `WEB` exige `X-App-Platform: WEB` (e vice-versa; senão `422` com `errors.platform`); nesse caso `deviceSecret` vem `null` e o segredo vai no cookie `__Secure-deliverei-ds` ("App no navegador").
 
 #### `GET /devices/shared` — `devices.manage`
 
@@ -607,15 +607,15 @@ O app do restaurante no navegador do desktop usa as mesmas rotas, com três dife
 
 | Cookie | Valor | `Max-Age` | Emitido por (só com `X-App-Platform: WEB`) | Lido por | Apagado por (`Max-Age=0`) |
 |---|---|---|---|---|---|
-| `__Secure-almoseis-rt` | o refresh token (`rt_…`) | segundos até `refreshTokenExpiresAt` (30 dias, ADR-0027) | `signup`, `login`, `refresh`, `switch-tenant`, `pin-login`, `POST /invitations/{code}/accept` | `refresh`, `logout` | `logout`; `refresh` que falha com `401 InvalidRefreshToken` (inclusive no reuso, que revoga a família) |
-| `__Secure-almoseis-ds` | o `deviceSecret` (`ds_…`) | `34560000` (400 dias, o limite do Chrome) | `POST /devices/shared`; reemitido com o mesmo valor a cada `pin-login` bem-sucedido pelo cookie | `GET /auth/shared-device/employees`, `pin-login` | `DELETE /auth/shared-device`; `401 InvalidDeviceSecret` numa das duas rotas, quando o segredo veio do cookie |
+| `__Secure-deliverei-rt` | o refresh token (`rt_…`) | segundos até `refreshTokenExpiresAt` (30 dias, ADR-0027) | `signup`, `login`, `refresh`, `switch-tenant`, `pin-login`, `POST /invitations/{code}/accept` | `refresh`, `logout` | `logout`; `refresh` que falha com `401 InvalidRefreshToken` (inclusive no reuso, que revoga a família) |
+| `__Secure-deliverei-ds` | o `deviceSecret` (`ds_…`) | `34560000` (400 dias, o limite do Chrome) | `POST /devices/shared`; reemitido com o mesmo valor a cada `pin-login` bem-sucedido pelo cookie | `GET /auth/shared-device/employees`, `pin-login` | `DELETE /auth/shared-device`; `401 InvalidDeviceSecret` numa das duas rotas, quando o segredo veio do cookie |
 
 Nas respostas com `Tokens`, o campo `refreshToken` vem `null` e os demais campos não mudam. No `POST /devices/shared`, `deviceSecret` vem `null`.
 
 ```text
 POST /api/v1/auth/login HTTP/1.1
-Host: api.almoseis.app
-Origin: https://app.almoseis.app
+Host: api.deliverei.app
+Origin: https://app.deliverei.app
 X-App-Version: 1.4.0
 X-App-Platform: WEB
 Content-Type: application/json
@@ -623,11 +623,11 @@ Content-Type: application/json
 { "login": "+5534999990001", "password": "S3nha-forte!", "installationId": "3f0c9a6e-1b2d-4c5e-8f7a-9b0c1d2e3f4a", "preferredTenantId": null }
 
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: https://app.almoseis.app
+Access-Control-Allow-Origin: https://app.deliverei.app
 Access-Control-Allow-Credentials: true
 Access-Control-Expose-Headers: ETag,Location,Retry-After,Idempotent-Replayed
 Vary: Origin
-Set-Cookie: __Secure-almoseis-rt=rt_7Qm2xN0pLw8vB4kZ1sYdF6hJ3cT9eR5u; max-age=2592000; path=/api/v1/auth; secure; samesite=strict; httponly
+Set-Cookie: __Secure-deliverei-rt=rt_7Qm2xN0pLw8vB4kZ1sYdF6hJ3cT9eR5u; max-age=2592000; path=/api/v1/auth; secure; samesite=strict; httponly
 Content-Type: application/json
 ```
 
@@ -650,7 +650,7 @@ O `installationId` da web é um UUID gerado pelo navegador e guardado em `localS
 
 ```json
 {
-  "type": "urn:almoseis:error:origin-not-allowed",
+  "type": "urn:deliverei:error:origin-not-allowed",
   "title": "Origem não permitida.",
   "status": 403,
   "instance": "/api/v1/auth/refresh",
@@ -663,35 +663,35 @@ O `installationId` da web é um UUID gerado pelo navegador e guardado em `localS
 
 ```text
 POST /api/v1/auth/refresh HTTP/1.1
-Origin: https://app.almoseis.app
+Origin: https://app.deliverei.app
 X-App-Version: 1.4.0
 X-App-Platform: WEB
-Cookie: __Secure-almoseis-rt=rt_7Qm2xN0pLw8vB4kZ1sYdF6hJ3cT9eR5u
+Cookie: __Secure-deliverei-rt=rt_7Qm2xN0pLw8vB4kZ1sYdF6hJ3cT9eR5u
 Content-Type: application/json
 
 { "installationId": "3f0c9a6e-1b2d-4c5e-8f7a-9b0c1d2e3f4a" }
 
 HTTP/1.1 200 OK
-Set-Cookie: __Secure-almoseis-rt=rt_Lw0Xk3Vb9QzP2nRt6Yc1Hs8Jd4Fm7Ga5; max-age=2592000; path=/api/v1/auth; secure; samesite=strict; httponly
+Set-Cookie: __Secure-deliverei-rt=rt_Lw0Xk3Vb9QzP2nRt6Yc1Hs8Jd4Fm7Ga5; max-age=2592000; path=/api/v1/auth; secure; samesite=strict; httponly
 ```
 
 → `200` `Tokens` com `refreshToken: null` e o cookie **rotacionado**. A rotação, a ligação com o `installationId` e a revogação da família no reuso são as do ADR-0027.
 
 - `refreshToken` no corpo vindo da web → `422 ValidationFailed` com `errors.refreshToken` ("Na web, o refresh token vem do cookie.");
-- sem o cookie, ou com refresh inválido, vencido ou reutilizado → `401 InvalidRefreshToken` + `Set-Cookie: __Secure-almoseis-rt=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/api/v1/auth; secure; samesite=strict; httponly`.
+- sem o cookie, ou com refresh inválido, vencido ou reutilizado → `401 InvalidRefreshToken` + `Set-Cookie: __Secure-deliverei-rt=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/api/v1/auth; secure; samesite=strict; httponly`.
 
 Duas abas que renovam juntas com o mesmo cookie contam como reuso: a segunda recebe `401` e a família é revogada. O app evita isso com o lock entre abas (ADR-0053 §3.6).
 
 #### `POST /auth/logout` na web
 
-Corpo `{}` ou vazio. → `204` + `Set-Cookie: __Secure-almoseis-rt=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/api/v1/auth; secure; samesite=strict; httponly`. Revoga o refresh do cookie, se houver (sem cookie, só apaga). `refreshToken` no corpo vindo da web → `422`.
+Corpo `{}` ou vazio. → `204` + `Set-Cookie: __Secure-deliverei-rt=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/api/v1/auth; secure; samesite=strict; httponly`. Revoga o refresh do cookie, se houver (sem cookie, só apaga). `refreshToken` no corpo vindo da web → `422`.
 
 #### Aparelho compartilhado na web
 
-1. `POST /devices/shared` (`devices.manage`) com `X-App-Platform: WEB` e `"platform": "WEB"` → `201` com `"deviceSecret": null` e `Set-Cookie: __Secure-almoseis-ds=ds_Hk29sLq0Pz7mVx3Nc8Bt1Rw6Yf4Ju5Ea; max-age=34560000; path=/api/v1/auth; secure; samesite=strict; httponly`.
-2. `GET /auth/shared-device/employees?installationId={installationId}` — público + `X-Tenant-Id` + `X-App-Platform: WEB` + cookie `__Secure-almoseis-ds`. Mesma resposta, mesmos erros e mesmo limite (ADR-0041, 30/min por instalação) de `GET /devices/shared/{installationId}/employees`. O `installationId` vai na query (não é segredo); na web o segredo vem só do cookie (`X-Device-Secret` é ignorado, e o CORS nem o permite). Sem `X-App-Platform: WEB`, a rota aceita o `X-Device-Secret` como a do mobile. O `X-Tenant-Id` de outro estabelecimento responde `401 InvalidDeviceSecret`, sem listar ninguém. Sem `installationId` → `422` com `errors.installationId`.
+1. `POST /devices/shared` (`devices.manage`) com `X-App-Platform: WEB` e `"platform": "WEB"` → `201` com `"deviceSecret": null` e `Set-Cookie: __Secure-deliverei-ds=ds_Hk29sLq0Pz7mVx3Nc8Bt1Rw6Yf4Ju5Ea; max-age=34560000; path=/api/v1/auth; secure; samesite=strict; httponly`.
+2. `GET /auth/shared-device/employees?installationId={installationId}` — público + `X-Tenant-Id` + `X-App-Platform: WEB` + cookie `__Secure-deliverei-ds`. Mesma resposta, mesmos erros e mesmo limite (ADR-0041, 30/min por instalação) de `GET /devices/shared/{installationId}/employees`. O `installationId` vai na query (não é segredo); na web o segredo vem só do cookie (`X-Device-Secret` é ignorado, e o CORS nem o permite). Sem `X-App-Platform: WEB`, a rota aceita o `X-Device-Secret` como a do mobile. O `X-Tenant-Id` de outro estabelecimento responde `401 InvalidDeviceSecret`, sem listar ninguém. Sem `installationId` → `422` com `errors.installationId`.
 3. `POST /auth/pin-login`: mesmo corpo. Na web, o segredo vem só do cookie (`X-Device-Secret` é ignorado). Sucesso pelo cookie reemite o cookie com o mesmo valor (renova os 400 dias).
-4. `DELETE /auth/shared-device` — público + `X-App-Platform: WEB` → `204` + `Set-Cookie: __Secure-almoseis-ds=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/api/v1/auth; secure; samesite=strict; httponly`. É o "Deixar de usar como compartilhado" do navegador: só apaga o cookie. A revogação no servidor continua sendo `POST /devices/shared/{id}/revoke`. Sem `X-App-Platform: WEB` não há cookie a apagar: `204` sem `Set-Cookie`.
+4. `DELETE /auth/shared-device` — público + `X-App-Platform: WEB` → `204` + `Set-Cookie: __Secure-deliverei-ds=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/api/v1/auth; secure; samesite=strict; httponly`. É o "Deixar de usar como compartilhado" do navegador: só apaga o cookie. A revogação no servidor continua sendo `POST /devices/shared/{id}/revoke`. Sem `X-App-Platform: WEB` não há cookie a apagar: `204` sem `Set-Cookie`.
 
 `401 InvalidDeviceSecret` numa rota que leu o segredo do cookie (aparelho revogado ou registrado de novo) também apaga o cookie.
 
@@ -699,7 +699,7 @@ Corpo `{}` ou vazio. → `204` + `Set-Cookie: __Secure-almoseis-rt=; expires=Thu
 
 | Item | Valor |
 |---|---|
-| Origens | `Cors:RestaurantAppOrigins` (lista por ambiente, sem curinga; a barra final é ignorada). Development: `http://localhost:8082`; homolog: `https://app-homolog.almoseis.app`; produção: `https://app.almoseis.app`. Lista vazia ou ausente → nenhuma origem recebe CORS. Cada origem é `https://host[:porta]`; `http://` só para `localhost` e `127.0.0.1` (qualquer porta). `*`, caminho, query ou `http://` em outro host impedem a API de subir |
+| Origens | `Cors:RestaurantAppOrigins` (lista por ambiente, sem curinga; a barra final é ignorada). Development: `http://localhost:8082`; homolog: `https://app-homolog.deliverei.app`; produção: `https://app.deliverei.app`. Lista vazia ou ausente → nenhuma origem recebe CORS. Cada origem é `https://host[:porta]`; `http://` só para `localhost` e `127.0.0.1` (qualquer porta). `*`, caminho, query ou `http://` em outro host impedem a API de subir |
 | Credenciais | `Access-Control-Allow-Credentials: true` |
 | Métodos | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
 | Headers permitidos | `Authorization`, `Content-Type`, `Idempotency-Key`, `If-Match`, `X-App-Version`, `X-App-Platform`, `X-Tenant-Id`. Sem `X-Device-Secret` (na web o segredo vem só do cookie) e sem os headers do *negotiate* do SignalR (`X-Requested-With`, `X-SignalR-User-Agent`): o app web conecta direto por WebSocket (`skipNegotiation`), que não tem *preflight* |
@@ -711,12 +711,12 @@ Corpo `{}` ou vazio. → `204` + `Set-Cookie: __Secure-almoseis-rt=; expires=Thu
 
 ```text
 OPTIONS /api/v1/auth/refresh HTTP/1.1
-Origin: https://app.almoseis.app
+Origin: https://app.deliverei.app
 Access-Control-Request-Method: POST
 Access-Control-Request-Headers: content-type,x-app-platform,x-app-version
 
 HTTP/1.1 204 No Content
-Access-Control-Allow-Origin: https://app.almoseis.app
+Access-Control-Allow-Origin: https://app.deliverei.app
 Access-Control-Allow-Credentials: true
 Access-Control-Allow-Methods: POST
 Access-Control-Allow-Headers: content-type,x-app-platform,x-app-version
@@ -843,7 +843,7 @@ Os contatos (`contact`) aparecem só para `employees.manage`.
   "id": "0192d6a0-0000-7000-8000-000000000d01",
   "purpose": "INVITE",
   "code": "K7P3QZ",
-  "link": "https://almoseis.app/convite/K7P3QZ",
+  "link": "https://deliverei.app/convite/K7P3QZ",
   "roles": ["ATTENDANT"],
   "targetEmployee": null,
   "status": "PENDING",
@@ -908,7 +908,7 @@ Convite inexistente, expirado ou já usado → `404 NotFound` (não diferencia, 
   "category": "Carnes",
   "defaultPrice": "22.00",
   "requiresPreparation": true,
-  "imageUrl": "https://img.almoseis.app/t/0192d6a0-0000-7000-8000-000000000001/p/0192d6a0-0000-7000-8000-000000000101.jpg",
+  "imageUrl": "https://img.deliverei.app/t/0192d6a0-0000-7000-8000-000000000001/p/0192d6a0-0000-7000-8000-000000000101.jpg",
   "isActive": true,
   "isAvailable": true,
   "isVisibleOnPage": true,
@@ -964,7 +964,7 @@ Convite inexistente, expirado ou já usado → `404 NotFound` (não diferencia, 
 
 ```json
 {
-  "uploadUrl": "https://<conta>.r2.cloudflarestorage.com/almoseis-images/t/0192d6a0-.../p/0192d6a0-...-20261027.jpg?X-Amz-Signature=...",
+  "uploadUrl": "https://<conta>.r2.cloudflarestorage.com/deliverei-images/t/0192d6a0-.../p/0192d6a0-...-20261027.jpg?X-Amz-Signature=...",
   "method": "PUT",
   "headers": { "Content-Type": "image/jpeg" },
   "storageKey": "t/0192d6a0-0000-7000-8000-000000000001/p/0192d6a0-0000-7000-8000-000000000121-20261027.jpg",
@@ -978,7 +978,7 @@ Módulos (ADR-0054 item 14): o catálogo de produtos serve aos módulos do resta
 
 ```json
 {
-  "type": "urn:almoseis:error:module-not-enabled",
+  "type": "urn:deliverei:error:module-not-enabled",
   "title": "Este recurso não está habilitado no estabelecimento.",
   "status": 403,
   "instance": "/api/v1/products",
@@ -1303,7 +1303,7 @@ Só os itens enviados mudam; `id` de outro prato, tipo ou grupo → `422` em `si
 
 ```json
 {
-  "type": "urn:almoseis:error:used-in-active-combos",
+  "type": "urn:deliverei:error:used-in-active-combos",
   "title": "O item é usado em combos ativos.",
   "status": 409,
   "detail": "Ajuste ou inative antes: Batata + refri, X-Burguer + batata + refri.",
@@ -1407,7 +1407,7 @@ Erros:
 
 ```json
 {
-  "type": "urn:almoseis:error:menu-not-found",
+  "type": "urn:deliverei:error:menu-not-found",
   "title": "Ainda não há cardápio de marmitas para hoje.",
   "status": 404,
   "errorCode": "MenuNotFound",
@@ -2329,7 +2329,7 @@ Erros: `403 ModuleNotEnabled` (`orderType` de um módulo que o estabelecimento n
 
 ```json
 {
-  "type": "urn:almoseis:error:validation-failed",
+  "type": "urn:deliverei:error:validation-failed",
   "title": "Dados inválidos.",
   "status": 422,
   "instance": "/api/v1/orders",
@@ -2341,7 +2341,7 @@ Erros: `403 ModuleNotEnabled` (`orderType` de um módulo que o estabelecimento n
 
 ```json
 {
-  "type": "urn:almoseis:error:module-not-enabled",
+  "type": "urn:deliverei:error:module-not-enabled",
   "title": "Este recurso não está habilitado no estabelecimento.",
   "status": 403,
   "instance": "/api/v1/orders",
@@ -3333,7 +3333,7 @@ Perfil, estado e cardápio do dia. Estado calculado a cada requisição (ADR-004
   "pickupAvailable": true,
   "deliveryAvailable": true,
   "deliveryRule": { "feeMode": "DISTANCE", "pricePerKm": "0.80", "minimumFee": "3.00", "maxDistanceKm": "6.0", "fixedFee": null },
-  "privacy": { "controllerName": "Marmitaria da Ana", "controllerPhone": "+5534999990000", "operatorName": "AlmoSeis", "thirdParties": ["ANTI_BOT", "MAPS"] },
+  "privacy": { "controllerName": "Marmitaria da Ana", "controllerPhone": "+5534999990000", "operatorName": "Deliverei", "thirdParties": ["ANTI_BOT", "MAPS"] },
   "businessDate": "2026-10-27",
   "menu": {
     "marmitaSizes": [
@@ -3591,7 +3591,7 @@ Ordem das checagens e erros:
 
 ```json
 {
-  "type": "urn:almoseis:error:cart-changed",
+  "type": "urn:deliverei:error:cart-changed",
   "title": "Seu pedido mudou. Confira os itens e os valores.",
   "status": 409,
   "errorCode": "CartChanged",
@@ -3653,7 +3653,7 @@ Erros, nesta ordem:
 
 ```json
 {
-  "type": "urn:almoseis:error:out-of-delivery-area",
+  "type": "urn:deliverei:error:out-of-delivery-area",
   "title": "Não entregamos nesse endereço. Você pode retirar no local.",
   "status": 422,
   "errorCode": "OutOfDeliveryArea",
@@ -3667,7 +3667,7 @@ Erros, nesta ordem:
 
 ```json
 {
-  "type": "urn:almoseis:error:delivery-quote-changed",
+  "type": "urn:deliverei:error:delivery-quote-changed",
   "title": "A taxa de entrega mudou. Confira o novo valor.",
   "status": 409,
   "detail": "A taxa de entrega agora é R$ 4,50. Confira e envie de novo.",

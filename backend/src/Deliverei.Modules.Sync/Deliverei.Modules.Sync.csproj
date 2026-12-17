@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Deliverei.SharedKernel\Deliverei.SharedKernel.csproj" />
+    <ProjectReference Include="..\Deliverei.Infrastructure\Deliverei.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

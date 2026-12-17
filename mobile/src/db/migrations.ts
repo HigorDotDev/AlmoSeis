@@ -17,7 +17,7 @@ export async function migrate(db: LocalDb): Promise<void> {
 export async function openLocalDb(): Promise<LocalDb> {
   if (current) return current;
   const { openDatabaseAsync } = await import('expo-sqlite');
-  const db = await openDatabaseAsync('almoseis.db');
+  const db = await openDatabaseAsync('deliverei.db');
   await db.execAsync('PRAGMA journal_mode = WAL;');
   await migrate(db);
   current = db;

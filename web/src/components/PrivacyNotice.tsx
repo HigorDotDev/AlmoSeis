@@ -14,7 +14,7 @@ const THIRD_PARTY_TEXT: Record<ThirdParty, string> = {
 export function PrivacyNotice({ privacy, storeName }: { privacy: PublicPrivacy | null; storeName: string }) {
   const controller = privacy?.controllerName ?? storeName;
   const phone = formatE164(privacy?.controllerPhone);
-  const operator = privacy?.operatorName ?? 'AlmoSeis';
+  const operator = privacy?.operatorName ?? 'Deliverei';
   const thirdParties = privacy?.thirdParties ?? [];
   return (
     <div className="notice notice-info small">

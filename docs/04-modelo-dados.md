@@ -667,7 +667,7 @@ O ajuste **não** altera o `DailyClosing` relacionado nem o caixa físico. Apare
 | Tenant | todas as marcadas [T], mais `Tenant` (por `id`) e `Subscription` | `tenant_id = app.tenant_id` |
 | Vínculo | `TenantEmployee`, `TenantEmployeeRole` | `tenant_id = app.tenant_id` **OU** `user_id = app.user_id`. Permite listar os estabelecimentos do próprio usuário no login e na troca de tenant (ADR-0026, item 9) |
 | Identidade | `User`, `RefreshToken` | sem RLS de tenant; acesso só pelo módulo Identity |
-| Plataforma | `TrialClaim`, `BillingWebhookEvent` | sem RLS; acesso só pelos módulos Billing e Admin com o papel `almoseis_platform` |
+| Plataforma | `TrialClaim`, `BillingWebhookEvent` | sem RLS; acesso só pelos módulos Billing e Admin com o papel `deliverei_platform` |
 | Resolução pública | `StoreSlug` | leitura aberta ao papel da aplicação (o slug é público), escrita só no tenant da sessão (ADR-0045 itens 4 e 5) |
 | Resolução pelo hash | `OrderTrackingToken` | leitura e escrita só no tenant da sessão. Antes de o tenant existir, a rota de acompanhamento resolve **um** hash pela função `resolve_tracking_token` (`SECURITY DEFINER`, devolve só o tenant e o prazo; 05 §5.17 0007) |
 | Tenant + liberação pela instalação | `PushRegistration` | `tenant_id = app.tenant_id`. O registro do mesmo token em outro tenant só sai pela função `release_push_token(token, instalação)` (`SECURITY DEFINER`, 0007), e só quando é da **mesma instalação**: o aparelho que trocou de estabelecimento sai do anterior; quem só conhece a string do token não lê nem apaga o registro de outro aparelho (ADR-0049 item 4) |

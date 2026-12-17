@@ -2,14 +2,14 @@
 # (esse é o docker-compose.yml da raiz).
 #
 # Sempre pelo wrapper, que junta os dois arquivos de variáveis (segredos + tags das imagens):
-#   /opt/almoseis/infra/vm/scripts/dc.sh up -d
-#   = docker compose -p almoseis --env-file /opt/almoseis/.env --env-file /opt/almoseis/images.env -f <este arquivo> ...
+#   /opt/deliverei/infra/vm/scripts/dc.sh up -d
+#   = docker compose -p deliverei --env-file /opt/deliverei/.env --env-file /opt/deliverei/images.env -f <este arquivo> ...
 #
 # Serviços: caddy (TLS e proxy) → api (.NET) e web (Next.js) → postgres (16 + WAL-G). Ferramentas sob perfil, que o
 # `up` não sobe: migrator (perfil tools) e walg-fetch / pg-restore-test (perfil restore).
 #
 # Regra: toda variável nova da API entra aqui, no .env.example e na tabela do docs/09-devops.md §9.6.
-# Sem `name:` fixo: o nome do projeto vem do dc.sh (-p almoseis), para não colidir com o compose local da raiz.
+# Sem `name:` fixo: o nome do projeto vem do dc.sh (-p deliverei), para não colidir com o compose local da raiz.
 
 x-logging: &logging
   driver: json-file
@@ -46,7 +46,7 @@ services:
       # (um bind mount de arquivo ficaria preso ao inode antigo). Depois: caddy reload.
       - ./caddy:/etc/caddy:ro
       # Export estático do app web (scripts/app-web-publish.sh): releases/<id> + link `current`, trocado sem recriar.
-      - ${APP_WEB_DIR:-/opt/almoseis/app-web}:/srv/app-web:ro
+      - ${APP_WEB_DIR:-/opt/deliverei/app-web}:/srv/app-web:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
@@ -74,14 +74,14 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       Logging__LogLevel__Default: ${Logging__LogLevel__Default:-Information}
       # Banco: senhas só no .env; host = este serviço postgres (rede interna).
-      ConnectionStrings__App: "Host=postgres;Port=5432;Database=almoseis;Username=almoseis_app_login;Password=${ALMOSEIS_APP_DB_PASSWORD:?};Maximum Pool Size=${DB_APP_POOL_SIZE:-40}"
-      ConnectionStrings__Platform: "Host=postgres;Port=5432;Database=almoseis;Username=almoseis_platform_login;Password=${ALMOSEIS_PLATFORM_DB_PASSWORD:?};Maximum Pool Size=${DB_PLATFORM_POOL_SIZE:-10}"
+      ConnectionStrings__App: "Host=postgres;Port=5432;Database=deliverei;Username=deliverei_app_login;Password=${DELIVEREI_APP_DB_PASSWORD:?};Maximum Pool Size=${DB_APP_POOL_SIZE:-40}"
+      ConnectionStrings__Platform: "Host=postgres;Port=5432;Database=deliverei;Username=deliverei_platform_login;Password=${DELIVEREI_PLATFORM_DB_PASSWORD:?};Maximum Pool Size=${DB_PLATFORM_POOL_SIZE:-10}"
       # Sem Key Vault no piloto: vazio desliga (ADR-0060).
       KeyVault__Uri: ${KeyVault__Uri:-}
       Jwt__SigningKeyPem: ${Jwt__SigningKeyPem:?defina Jwt__SigningKeyPem no .env}
       Jwt__AllowEphemeralKey: "false"
       # Chaves do Data Protection (token do "esqueci a senha") no volume dataprotection.
-      DataProtection__KeysPath: /var/lib/almoseis/dataprotection
+      DataProtection__KeysPath: /var/lib/deliverei/dataprotection
       App__MinSupportedAppVersion__ANDROID: ${App__MinSupportedAppVersion__ANDROID:-0.0.0}
       App__MinSupportedAppVersion__IOS: ${App__MinSupportedAppVersion__IOS:-0.0.0}
       App__MinSupportedAppVersion__WEB: ${App__MinSupportedAppVersion__WEB:-0.0.0}
@@ -126,11 +126,11 @@ services:
       Otel__Endpoint: ${Otel__Endpoint:-}
       Otel__Protocol: ${Otel__Protocol:-HttpProtobuf}
       Otel__Headers: ${Otel__Headers:-}
-      Otel__ServiceName: almoseis-api
+      Otel__ServiceName: deliverei-api
       Otel__TraceSampleRatio: ${Otel__TraceSampleRatio:-0.2}
       OTEL_RESOURCE_ATTRIBUTES: deployment.environment=${DEPLOY_ENVIRONMENT:-production}
     volumes:
-      - dataprotection:/var/lib/almoseis/dataprotection
+      - dataprotection:/var/lib/deliverei/dataprotection
     depends_on:
       postgres:
         condition: service_healthy
@@ -165,14 +165,14 @@ services:
     shm_size: ${PG_SHM_SIZE:-256m}
     stop_grace_period: 90s
     environment:
-      POSTGRES_DB: almoseis
+      POSTGRES_DB: deliverei
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?}
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --data-checksums"
       # Só lidas pelo initdb (primeira subida) e por scripts/db-roles.sh.
-      ALMOSEIS_MIGRATOR_DB_PASSWORD: ${ALMOSEIS_MIGRATOR_DB_PASSWORD:?}
-      ALMOSEIS_APP_DB_PASSWORD: ${ALMOSEIS_APP_DB_PASSWORD:?}
-      ALMOSEIS_PLATFORM_DB_PASSWORD: ${ALMOSEIS_PLATFORM_DB_PASSWORD:?}
+      DELIVEREI_MIGRATOR_DB_PASSWORD: ${DELIVEREI_MIGRATOR_DB_PASSWORD:?}
+      DELIVEREI_APP_DB_PASSWORD: ${DELIVEREI_APP_DB_PASSWORD:?}
+      DELIVEREI_PLATFORM_DB_PASSWORD: ${DELIVEREI_PLATFORM_DB_PASSWORD:?}
       # WAL-G: archive contínuo + base diária (ADR-0060). Ver o bloco WAL-G do .env.example.
       WALG_ENABLED: ${WALG_ENABLED:-true}
       WALG_S3_PREFIX: ${WALG_S3_PREFIX:-}
@@ -194,7 +194,7 @@ services:
       - -c
       - archive_mode=on
       - -c
-      - archive_command=sh /almoseis/archive-wal.sh %p
+      - archive_command=sh /deliverei/archive-wal.sh %p
       # RPO ~1 min: troca de segmento de WAL a cada 60 s quando houve escrita.
       - -c
       - archive_timeout=${PG_ARCHIVE_TIMEOUT:-60}
@@ -232,10 +232,10 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
-      - ./postgres/scripts:/almoseis:ro
-      - ../db:/almoseis-db:ro
+      - ./postgres/scripts:/deliverei:ro
+      - ../db:/deliverei-db:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d almoseis"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d deliverei"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -249,7 +249,7 @@ services:
   # ---------------------------------------------------------------------------------------------------------------
   # Ferramentas (não sobem com `up`).
 
-  # Migrations (ADR-0042) com o login almoseis_migrator. Rodado pelo deploy antes de trocar a API:
+  # Migrations (ADR-0042) com o login deliverei_migrator. Rodado pelo deploy antes de trocar a API:
   #   scripts/dc.sh run --rm migrator
   migrator:
     image: ${MIGRATOR_IMAGE:-migrator-image-not-set}
@@ -258,7 +258,7 @@ services:
     <<: *hardening
     cap_drop: [ALL]
     environment:
-      ALMOSEIS_MIGRATOR_CONNECTION: "Host=postgres;Port=5432;Database=almoseis;Username=almoseis_migrator_login;Password=${ALMOSEIS_MIGRATOR_DB_PASSWORD:?}"
+      DELIVEREI_MIGRATOR_CONNECTION: "Host=postgres;Port=5432;Database=deliverei;Username=deliverei_migrator_login;Password=${DELIVEREI_MIGRATOR_DB_PASSWORD:?}"
     depends_on:
       postgres:
         condition: service_healthy
@@ -270,7 +270,7 @@ services:
     profiles: [restore]
     restart: "no"
     user: root
-    entrypoint: ["sh", "/almoseis/restore-fetch.sh"]
+    entrypoint: ["sh", "/deliverei/restore-fetch.sh"]
     environment:
       RESTORE_TARGET_TIME: ${RESTORE_TARGET_TIME:-}
       WALG_S3_PREFIX: ${RESTORE_WALG_S3_PREFIX:-${WALG_S3_PREFIX:-}}
@@ -284,7 +284,7 @@ services:
       WALG_DOWNLOAD_CONCURRENCY: ${WALG_DOWNLOAD_CONCURRENCY:-4}
     volumes:
       - restore:/restore
-      - ./postgres/scripts:/almoseis:ro
+      - ./postgres/scripts:/deliverei:ro
     networks: [restore]
     logging: *logging
 
@@ -331,15 +331,15 @@ networks:
   restore: {}
 
 volumes:
-  # Nomes fixos (prefixo VOLUME_PREFIX, padrão "almoseis") e o do banco trocável: a restauração de produção cria um
+  # Nomes fixos (prefixo VOLUME_PREFIX, padrão "deliverei") e o do banco trocável: a restauração de produção cria um
   # volume novo e aponta PGDATA_VOLUME para ele, sem apagar o antigo (backup/restore.sh).
   pgdata:
-    name: ${PGDATA_VOLUME:-${VOLUME_PREFIX:-almoseis}_pgdata}
+    name: ${PGDATA_VOLUME:-${VOLUME_PREFIX:-deliverei}_pgdata}
   restore:
-    name: ${RESTORE_TARGET_VOLUME:-${VOLUME_PREFIX:-almoseis}_restore_test}
+    name: ${RESTORE_TARGET_VOLUME:-${VOLUME_PREFIX:-deliverei}_restore_test}
   dataprotection:
-    name: ${VOLUME_PREFIX:-almoseis}_dataprotection
+    name: ${VOLUME_PREFIX:-deliverei}_dataprotection
   caddy_data:
-    name: ${VOLUME_PREFIX:-almoseis}_caddy_data
+    name: ${VOLUME_PREFIX:-deliverei}_caddy_data
   caddy_config:
-    name: ${VOLUME_PREFIX:-almoseis}_caddy_config
+    name: ${VOLUME_PREFIX:-deliverei}_caddy_config

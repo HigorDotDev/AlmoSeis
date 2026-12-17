@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { BrandLogo } from '@/components/BrandLogo';
 import { forgetEverything } from '@/lib/storage';
 
 /** Rodapé com a marca e o "Esquecer meus dados" (ADR-0052 item 6). */
@@ -9,7 +10,7 @@ export function PageFooter() {
   return (
     <footer className="footer">
       <p>
-        Página de pedidos feita com <strong>AlmoSeis</strong>.
+        Página de pedidos feita com <BrandLogo className="brand-inline" />
       </p>
       <p>
         <button

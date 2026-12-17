@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Base diária do WAL-G + retenção (ADR-0060, docs/09-devops.md §9.7). Rodado pelo cron (backup/almoseis-backup.cron)
+# Base diária do WAL-G + retenção (ADR-0060, docs/09-devops.md §9.7). Rodado pelo cron (backup/deliverei-backup.cron)
 # como o usuário deploy, e pelo restore.sh logo depois de uma restauração de produção.
 #
-#   bash /opt/almoseis/infra/vm/backup/walg-backup.sh
+#   bash /opt/deliverei/infra/vm/backup/walg-backup.sh
 #
 # O WAL contínuo não depende deste script (archive_command do PostgreSQL). Sem base nova, o PITR continua possível
 # a partir da última base, só que a restauração fica mais lenta (mais WAL para reaplicar).

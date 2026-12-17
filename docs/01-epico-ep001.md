@@ -3,7 +3,7 @@
 > **Nota de precedência (2026-10-27):** este é o texto do épico v1.1 como foi recebido. As lacunas e inconsistências encontradas nele foram resolvidas nos ADRs 0017–0037 (`docs/adr/README.md`). **Onde houver diferença, o ADR prevalece.** Exemplos:
 > - a estrutura do §5.3 foi substituída pelo ADR-0029;
 > - `DailyClosing` passa a pertencer a `BusinessDay` (ADR-0019);
-> - o namespace `Restaurant.*` passa a ser `AlmoSeis.*`.
+> - o namespace `Restaurant.*` passa a ser `Deliverei.*`.
 
 **Produto:** SaaS de gestão de restaurantes e marmitarias  
 **Versão:** 1.1 — Requisitos revisados  

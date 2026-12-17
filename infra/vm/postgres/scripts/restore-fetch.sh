@@ -2,7 +2,7 @@
 # Baixa uma base do WAL-G para um volume VAZIO montado em /restore e o prepara para recuperação (PITR).
 # Usado pelo serviço `walg-fetch` (perfil `restore`) do docker-compose.yml; quem orquestra é backup/restore.sh.
 #
-#   sh /almoseis/restore-fetch.sh [BACKUP]      BACKUP = LATEST (padrão) ou o nome de `wal-g backup-list`
+#   sh /deliverei/restore-fetch.sh [BACKUP]      BACKUP = LATEST (padrão) ou o nome de `wal-g backup-list`
 #
 # Variáveis: RESTORE_TARGET_TIME (opcional, ex.: "2026-11-27 14:05:00-03"). Vazio = recupera até o último WAL do bucket.
 set -eu

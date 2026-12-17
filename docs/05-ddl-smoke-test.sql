@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 SET client_min_messages = notice;
-SET ROLE almoseis_app;
+SET ROLE deliverei_app;
 
 -- ===== Tenant A (autocadastro) =====
 SELECT set_config('app.tenant_id', 'aaaaaaaa-0000-0000-0000-000000000001', false),
@@ -1214,7 +1214,7 @@ END $$;
 
 -- ===== Plataforma enxerga todos os tenants =====
 RESET ROLE;
-SET ROLE almoseis_platform;
+SET ROLE deliverei_platform;
 DO $$ BEGIN
   -- Conta só os tenants deste script: o banco pode ter outros (testes de integração em paralelo).
   IF (SELECT count(*) FROM tenants

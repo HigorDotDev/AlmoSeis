@@ -9,10 +9,10 @@ import type { SharedDeviceCredentials } from './secure.types';
 export type { SharedDeviceCredentials } from './secure.types';
 
 const KEYS = {
-  tokens: 'almoseis.tokens',
-  installationId: 'almoseis.installationId',
-  sharedDevice: 'almoseis.sharedDevice',
-  lastTenantId: 'almoseis.lastTenantId',
+  tokens: 'deliverei.tokens',
+  installationId: 'deliverei.installationId',
+  sharedDevice: 'deliverei.sharedDevice',
+  lastTenantId: 'deliverei.lastTenantId',
 } as const;
 
 

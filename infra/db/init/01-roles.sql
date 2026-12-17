@@ -2,19 +2,19 @@
 -- + logins de desenvolvimento. Em homolog/prod os logins são criados com senhas do Key Vault.
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'almoseis_migrator') THEN
-    CREATE ROLE almoseis_migrator NOLOGIN;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'deliverei_migrator') THEN
+    CREATE ROLE deliverei_migrator NOLOGIN;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'almoseis_app') THEN
-    CREATE ROLE almoseis_app NOLOGIN;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'deliverei_app') THEN
+    CREATE ROLE deliverei_app NOLOGIN;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'almoseis_platform') THEN
-    CREATE ROLE almoseis_platform NOLOGIN;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'deliverei_platform') THEN
+    CREATE ROLE deliverei_platform NOLOGIN;
   END IF;
 END $$;
 
-CREATE ROLE almoseis_migrator_login LOGIN PASSWORD 'dev-migrator' IN ROLE almoseis_migrator;
-ALTER ROLE almoseis_migrator_login SET role = 'almoseis_migrator';
-CREATE ROLE almoseis_app_login LOGIN PASSWORD 'dev-app' IN ROLE almoseis_app;
-CREATE ROLE almoseis_platform_login LOGIN PASSWORD 'dev-platform' IN ROLE almoseis_platform;
-ALTER DATABASE almoseis OWNER TO almoseis_migrator;
+CREATE ROLE deliverei_migrator_login LOGIN PASSWORD 'dev-migrator' IN ROLE deliverei_migrator;
+ALTER ROLE deliverei_migrator_login SET role = 'deliverei_migrator';
+CREATE ROLE deliverei_app_login LOGIN PASSWORD 'dev-app' IN ROLE deliverei_app;
+CREATE ROLE deliverei_platform_login LOGIN PASSWORD 'dev-platform' IN ROLE deliverei_platform;
+ALTER DATABASE deliverei OWNER TO deliverei_migrator;

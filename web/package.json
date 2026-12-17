@@ -1,8 +1,8 @@
 {
-  "name": "almoseis-web",
+  "name": "deliverei-web",
   "version": "0.1.0",
   "private": true,
-  "description": "Página pública de pedidos do AlmoSeis (EP-002, ADR-0051)",
+  "description": "Página pública de pedidos do Deliverei (EP-002, ADR-0051)",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",

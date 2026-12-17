@@ -2,18 +2,18 @@
 # Funções comuns dos scripts da VM (ADR-0060). Uso: `source "$(dirname "$0")/../scripts/lib.sh"`.
 #
 # Caminhos (sobrescrevíveis por variável de ambiente, para o teste local):
-#   ALMOSEIS_HOME          /opt/almoseis                  raiz na VM
-#   ALMOSEIS_ENV_FILE      $ALMOSEIS_HOME/.env            segredos e configuração (chmod 600)
-#   ALMOSEIS_IMAGES_FILE   $ALMOSEIS_HOME/images.env      tags das imagens, escrito pelo deploy
-#   ALMOSEIS_PROJECT       almoseis                       nome do projeto do compose
-#   APP_WEB_DIR            $ALMOSEIS_HOME/app-web         export do app web servido pelo Caddy (alternativa ao Pages)
+#   DELIVEREI_HOME          /opt/deliverei                  raiz na VM
+#   DELIVEREI_ENV_FILE      $DELIVEREI_HOME/.env            segredos e configuração (chmod 600)
+#   DELIVEREI_IMAGES_FILE   $DELIVEREI_HOME/images.env      tags das imagens, escrito pelo deploy
+#   DELIVEREI_PROJECT       deliverei                       nome do projeto do compose
+#   APP_WEB_DIR            $DELIVEREI_HOME/app-web         export do app web servido pelo Caddy (alternativa ao Pages)
 
-ALMOSEIS_HOME="${ALMOSEIS_HOME:-/opt/almoseis}"
-ALMOSEIS_ENV_FILE="${ALMOSEIS_ENV_FILE:-$ALMOSEIS_HOME/.env}"
-ALMOSEIS_IMAGES_FILE="${ALMOSEIS_IMAGES_FILE:-$ALMOSEIS_HOME/images.env}"
-ALMOSEIS_PROJECT="${ALMOSEIS_PROJECT:-almoseis}"
-ALMOSEIS_VM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ALMOSEIS_COMPOSE_FILE="${ALMOSEIS_COMPOSE_FILE:-$ALMOSEIS_VM_DIR/docker-compose.yml}"
+DELIVEREI_HOME="${DELIVEREI_HOME:-/opt/deliverei}"
+DELIVEREI_ENV_FILE="${DELIVEREI_ENV_FILE:-$DELIVEREI_HOME/.env}"
+DELIVEREI_IMAGES_FILE="${DELIVEREI_IMAGES_FILE:-$DELIVEREI_HOME/images.env}"
+DELIVEREI_PROJECT="${DELIVEREI_PROJECT:-deliverei}"
+DELIVEREI_VM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DELIVEREI_COMPOSE_FILE="${DELIVEREI_COMPOSE_FILE:-$DELIVEREI_VM_DIR/docker-compose.yml}"
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S%z')] $*"; }
 die() { log "ERRO: $*" >&2; exit 1; }
@@ -22,21 +22,21 @@ dc() {
   # O diretório do app web é montado no Caddy: criado aqui (e não pelo Docker, que o criaria como root), legível pelo
   # Caddy (sem CAP_DAC_OVERRIDE) mesmo sob a umask 077 do deploy.sh.
   [ -d "$APP_WEB_DIR" ] || install -d -m 755 "$APP_WEB_DIR" 2>/dev/null || true
-  local files=(--env-file "$ALMOSEIS_ENV_FILE")
-  if [ -f "$ALMOSEIS_IMAGES_FILE" ]; then files+=(--env-file "$ALMOSEIS_IMAGES_FILE"); fi
-  docker compose -p "$ALMOSEIS_PROJECT" "${files[@]}" -f "$ALMOSEIS_COMPOSE_FILE" "$@"
+  local files=(--env-file "$DELIVEREI_ENV_FILE")
+  if [ -f "$DELIVEREI_IMAGES_FILE" ]; then files+=(--env-file "$DELIVEREI_IMAGES_FILE"); fi
+  docker compose -p "$DELIVEREI_PROJECT" "${files[@]}" -f "$DELIVEREI_COMPOSE_FILE" "$@"
 }
 
 # Valor de uma variável do .env sem fazer `source` (o .env tem PEM em várias linhas). Última ocorrência vale.
 envval() {
-  local key="$1" file="${2:-$ALMOSEIS_ENV_FILE}"
+  local key="$1" file="${2:-$DELIVEREI_ENV_FILE}"
   [ -f "$file" ] || return 0
   grep -E "^${key}=" "$file" | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'
 }
 
 # Grava/atualiza KEY=VALUE num arquivo de variáveis (sem tocar no resto).
 setenvval() {
-  local key="$1" value="$2" file="${3:-$ALMOSEIS_ENV_FILE}"
+  local key="$1" value="$2" file="${3:-$DELIVEREI_ENV_FILE}"
   if grep -qE "^${key}=" "$file"; then
     sed -i "s|^${key}=.*|${key}=${value}|" "$file"
   else
@@ -64,13 +64,13 @@ curl_local() {
 
 # Diretório do app web (APP_WEB_DIR do .env, ou o padrão). Exportado: o compose usa o mesmo valor.
 APP_WEB_DIR="${APP_WEB_DIR:-$(envval APP_WEB_DIR)}"
-export APP_WEB_DIR="${APP_WEB_DIR:-$ALMOSEIS_HOME/app-web}"
+export APP_WEB_DIR="${APP_WEB_DIR:-$DELIVEREI_HOME/app-web}"
 
 require_files() {
-  [ -f "$ALMOSEIS_ENV_FILE" ] || die "não achei $ALMOSEIS_ENV_FILE (copie de .env.example)"
+  [ -f "$DELIVEREI_ENV_FILE" ] || die "não achei $DELIVEREI_ENV_FILE (copie de .env.example)"
   local perm
-  perm="$(stat -c '%a' "$ALMOSEIS_ENV_FILE" 2>/dev/null || echo 600)"
+  perm="$(stat -c '%a' "$DELIVEREI_ENV_FILE" 2>/dev/null || echo 600)"
   if [ "$perm" != "600" ] && [ "$perm" != "400" ]; then
-    log "AVISO: $ALMOSEIS_ENV_FILE com permissão $perm (esperado 600): chmod 600 $ALMOSEIS_ENV_FILE"
+    log "AVISO: $DELIVEREI_ENV_FILE com permissão $perm (esperado 600): chmod 600 $DELIVEREI_ENV_FILE"
   fi
 }

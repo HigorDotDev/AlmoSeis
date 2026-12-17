@@ -17,22 +17,22 @@ A estrutura do §5.3 separa o código **por camada** (`Restaurant.Application/Or
 
    ```text
    src/
-     AlmoSeis.Api/                      # host: controllers, hubs, middlewares, DI, Swagger
-     AlmoSeis.SharedKernel/             # Entity, AggregateRoot, DomainEvent, Result, Money, ITimeProvider
-     AlmoSeis.Infrastructure/           # AppDbContext, interceptors (tenant/audit/outbox/version), storage, gateway
-     AlmoSeis.Modules.Identity/         # Users, Tenants, Employees, Devices, Permissions
-     AlmoSeis.Modules.Catalog/
-     AlmoSeis.Modules.Menu/
-     AlmoSeis.Modules.Ordering/         # Order, OrderItem, WeighingEntry, Customer, alertas
-     AlmoSeis.Modules.Payments/
-     AlmoSeis.Modules.Closing/          # BusinessDay, CashMovement, DailyClosing, ClosingAdjustment
-     AlmoSeis.Modules.Audit/
-     AlmoSeis.Modules.Billing/          # Subscription, webhooks
-     AlmoSeis.Modules.Sync/             # change feed, idempotência, operações
+     Deliverei.Api/                      # host: controllers, hubs, middlewares, DI, Swagger
+     Deliverei.SharedKernel/             # Entity, AggregateRoot, DomainEvent, Result, Money, ITimeProvider
+     Deliverei.Infrastructure/           # AppDbContext, interceptors (tenant/audit/outbox/version), storage, gateway
+     Deliverei.Modules.Identity/         # Users, Tenants, Employees, Devices, Permissions
+     Deliverei.Modules.Catalog/
+     Deliverei.Modules.Menu/
+     Deliverei.Modules.Ordering/         # Order, OrderItem, WeighingEntry, Customer, alertas
+     Deliverei.Modules.Payments/
+     Deliverei.Modules.Closing/          # BusinessDay, CashMovement, DailyClosing, ClosingAdjustment
+     Deliverei.Modules.Audit/
+     Deliverei.Modules.Billing/          # Subscription, webhooks
+     Deliverei.Modules.Sync/             # change feed, idempotência, operações
    tests/
-     AlmoSeis.UnitTests/
-     AlmoSeis.IntegrationTests/         # Testcontainers PostgreSQL
-     AlmoSeis.ArchitectureTests/        # NetArchTest
+     Deliverei.UnitTests/
+     Deliverei.IntegrationTests/         # Testcontainers PostgreSQL
+     Deliverei.ArchitectureTests/        # NetArchTest
    ```
 
    Cada módulo tem internamente `Domain/`, `Application/` e `Infrastructure/` (configurações EF do módulo) e expõe só `Contracts/` (interfaces e DTOs públicos).
@@ -50,12 +50,12 @@ A estrutura do §5.3 separa o código **por camada** (`Restaurant.Application/Or
 ## Consequências
 
 - Substitui a estrutura do §5.3 do épico.
-- Nomes `Restaurant.*` do épico passam a ser `AlmoSeis.*`.
+- Nomes `Restaurant.*` do épico passam a ser `Deliverei.*`.
 
 ## Complemento (2026-10-27, detalhado em `docs/07-backend.md`)
 
-- **Fronteira por visibilidade:** em cada módulo, tudo é `internal`, exceto `Contracts/` e a classe de registro `XModule`. Os controllers ficam em `AlmoSeis.Api` e chamam `ICommandHandler<,>`/`IQueryHandler<,>` com comandos públicos de `Contracts`.
-- **`AppDbContext` em `AlmoSeis.Infrastructure`**, sem conhecer os módulos. Cada módulo registra uma `IModuleModelConfiguration` por DI. A transação única do item 3 é coordenada por um decorator transacional + `UnitOfWork`, que também grava o feed (ADR-0032) e o outbox (ADR-0031).
+- **Fronteira por visibilidade:** em cada módulo, tudo é `internal`, exceto `Contracts/` e a classe de registro `XModule`. Os controllers ficam em `Deliverei.Api` e chamam `ICommandHandler<,>`/`IQueryHandler<,>` com comandos públicos de `Contracts`.
+- **`AppDbContext` em `Deliverei.Infrastructure`**, sem conhecer os módulos. Cada módulo registra uma `IModuleModelConfiguration` por DI. A transação única do item 3 é coordenada por um decorator transacional + `UnitOfWork`, que também grava o feed (ADR-0032) e o outbox (ADR-0031).
 - **Sem `Result<T>`:** erros de negócio são `BusinessException` com um `ErrorCode` que espelha o catálogo de `06-contratos-api.md` §6.1, mapeado para `ProblemDetails` num único handler.
 - **Tempo:** `TimeProvider` da BCL, sem abstração própria (`ITimeProvider` sai do SharedKernel).
 - **Fora:** FluentAssertions (licença comercial), AutoMapper e Serilog (logs via `ILogger` + OpenTelemetry).
@@ -63,8 +63,8 @@ A estrutura do §5.3 separa o código **por camada** (`Restaurant.Application/Or
 ## Complemento (2026-11-20, EP-002, detalhado em `docs/07-backend.md` §7.1, §7.3, §7.4, §7.7 e §7.10)
 
 - **Módulos novos:**
-  - `AlmoSeis.Modules.Storefront`: perfil público, slug, estado da página, cardápio da página, taxa por distância e provedores de mapas (ADR-0044, ADR-0048);
-  - `AlmoSeis.Modules.Notifications`: push dos pedidos do site pela Expo (ADR-0049).
+  - `Deliverei.Modules.Storefront`: perfil público, slug, estado da página, cardápio da página, taxa por distância e provedores de mapas (ADR-0044, ADR-0048);
+  - `Deliverei.Modules.Notifications`: push dos pedidos do site pela Expo (ADR-0049).
 - **Ordem entre módulos** (sem ciclo): `Identity`, `Catalog` ← `Menu` ← `Closing` ← **`Storefront`** ← `Ordering` ← `Payments`. **`Notifications`** fica acima do `Ordering`. O Storefront lê catálogo, cardápio, expediente e assinatura. O Ordering usa o Storefront pelo `IStorefrontGate` e pelo `IDeliveryQuoteRedeemer`.
 - **Portas declaradas no módulo de baixo e implementadas no de cima**, para o de baixo chamar sem referenciar:
   - `ITenantCreatedListener` (Identity → Storefront): o autocadastro cria a página inativa com o slug, na mesma transação;
@@ -80,4 +80,4 @@ A estrutura do §5.3 separa o código **por camada** (`Restaurant.Application/Or
   - **consumidores externos** (push pela Expo, imagem antiga no R2): reserva o lote numa transação curta (`attempts + 1`, `available_at = agora + 120 s`, `Outbox:ConsumerLeaseSeconds`). Depois chama cada consumidor **fora** de qualquer transação e grava o resultado de cada mensagem num `UPDATE` próprio. Se a réplica cair no meio, outra pega a mensagem quando a reserva vence.
   - Uma chamada HTTP lenta não segura `FOR UPDATE` nem atrasa os eventos de tempo real. O envelope ganha `AvailableAt` (`outbox_messages.available_at`) para mensagens agendadas.
 - **Regra geral:** nenhuma chamada HTTP externa (Turnstile, mapas, Expo, R2) acontece com a transação da requisição aberta, com o `IN_PROGRESS` da idempotência ou com advisory locks. Exceção registrada: `POST /public/stores/{slug}/delivery-quotes` chama Turnstile e mapas dentro da transação do decorator. Ela não tem idempotência nem advisory lock, e grava só a cotação.
-- **Testes de arquitetura novos:** controllers públicos só recebem handlers `IPublicHandler`, e todo `IPublicHandler` é usado por eles. Jobs de plataforma de módulo (`AlmoSeis.Modules.X.Jobs`) podem usar `PlatformDbContext` só para achar candidatos entre tenants (gravando no contexto de cada tenant) ou para apagar dado técnico vencido.
+- **Testes de arquitetura novos:** controllers públicos só recebem handlers `IPublicHandler`, e todo `IPublicHandler` é usado por eles. Jobs de plataforma de módulo (`Deliverei.Modules.X.Jobs`) podem usar `PlatformDbContext` só para achar candidatos entre tenants (gravando no contexto de cada tenant) ou para apagar dado técnico vencido.

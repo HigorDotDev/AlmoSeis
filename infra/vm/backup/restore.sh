@@ -27,7 +27,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-PREFIX="$(envval VOLUME_PREFIX)"; PREFIX="${PREFIX:-almoseis}"
+PREFIX="$(envval VOLUME_PREFIX)"; PREFIX="${PREFIX:-deliverei}"
 export RESTORE_TARGET_TIME="$TARGET_TIME"
 
 wait_promoted() {
@@ -45,7 +45,7 @@ wait_promoted() {
 checks() {
   local service="$1"
   log "conferência (compare com o instante escolhido e com o app):"
-  dc --profile restore exec -T -u postgres "$service" psql -d almoseis -v ON_ERROR_STOP=1 -P pager=off -c "
+  dc --profile restore exec -T -u postgres "$service" psql -d deliverei -v ON_ERROR_STOP=1 -P pager=off -c "
     SELECT (SELECT count(*) FROM tenants)        AS tenants,
            (SELECT count(*) FROM orders)         AS orders,
            (SELECT count(*) FROM payments)       AS payments,
@@ -54,7 +54,7 @@ checks() {
            (SELECT max(paid_at) FROM payments) AS ultimo_pagamento,
            (SELECT max(created_at) FROM tenants) AS ultimo_tenant;" \
     -c "SELECT migration_id FROM __ef_migrations_history ORDER BY migration_id DESC LIMIT 1;" \
-    -c "SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname LIKE 'almoseis%' ORDER BY 1;"
+    -c "SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname LIKE 'deliverei%' ORDER BY 1;"
 }
 
 case "$MODE" in
@@ -108,7 +108,7 @@ case "$MODE" in
     dc stop postgres || true
 
     # 3. Aponta o serviço postgres para o volume novo e sobe em recuperação (restore_command + recovery.signal).
-    cp "$ALMOSEIS_ENV_FILE" "$ALMOSEIS_ENV_FILE.before-restore-$(date +%Y%m%d%H%M%S)"
+    cp "$DELIVEREI_ENV_FILE" "$DELIVEREI_ENV_FILE.before-restore-$(date +%Y%m%d%H%M%S)"
     setenvval PGDATA_VOLUME "$NEW"
     dc up -d --no-deps postgres
     wait_promoted postgres

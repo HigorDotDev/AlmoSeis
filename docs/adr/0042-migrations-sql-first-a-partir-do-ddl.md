@@ -20,7 +20,7 @@ O `05-ddl.md` é a fonte de verdade do schema físico e foi validado com teste d
    - a migration inicial nunca é editada depois de aplicada em homolog.
 4. **Garantias automáticas:**
    - `DdlMigrationSyncTests` (unitário) compara o script embutido com o documento;
-   - `SchemaTests` (integração, Testcontainers) aplica a migration com o papel `almoseis_migrator`, roda o `05-ddl-smoke-test.sql` (21 checagens) e confere se **toda entidade mapeada no EF** encontra suas colunas no banco.
+   - `SchemaTests` (integração, Testcontainers) aplica a migration com o papel `deliverei_migrator`, roda o `05-ddl-smoke-test.sql` (21 checagens) e confere se **toda entidade mapeada no EF** encontra suas colunas no banco.
 5. O EF continua sendo o ORM e o executor das migrations (`dotnet ef database update`, `migrations bundle`). O aviso `PendingModelChangesWarning` é desligado, porque não há snapshot de modelo.
 
 ## Alternativas consideradas

@@ -14,7 +14,7 @@ import { usePushStatus } from './pushShared';
 import { requestPushPermission, setWebOrdersPush } from './registration';
 
 export const PUSH_EXPLANATION =
-  'Para não perder pedidos do site, permita as notificações. O AlmoSeis avisa com som quando chega um pedido do site esperando aceite, mesmo com o app fechado.';
+  'Para não perder pedidos do site, permita as notificações. O Deliverei avisa com som quando chega um pedido do site esperando aceite, mesmo com o app fechado.';
 
 export const PUSH_DENIED_TEXT = 'Avisos de pedidos do site com o app fechado estão bloqueados neste aparelho.';
 
@@ -110,7 +110,7 @@ export function WebOrderPushSettings() {
       {blocked ? (
         <>
           <Text variant="small" muted>
-            {PUSH_DENIED_TEXT} Libere as notificações do AlmoSeis nas configurações do aparelho.
+            {PUSH_DENIED_TEXT} Libere as notificações do Deliverei nas configurações do aparelho.
           </Text>
           <Button title="Abrir configurações do aparelho" variant="secondary" onPress={notifications.openSettings} />
         </>
@@ -135,7 +135,7 @@ export function WebOrderPushSettings() {
         </Text>
       ) : null}
       <Text variant="small" muted>
-        Alguns Android (Xiaomi, Samsung) atrasam o aviso com a economia de bateria: tire o AlmoSeis da otimização de bateria.
+        Alguns Android (Xiaomi, Samsung) atrasam o aviso com a economia de bateria: tire o Deliverei da otimização de bateria.
       </Text>
     </Section>
   );

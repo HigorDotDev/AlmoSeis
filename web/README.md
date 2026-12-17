@@ -1,4 +1,4 @@
-# AlmoSeis — página pública de pedidos (`web/`)
+# Deliverei — página pública de pedidos (`web/`)
 
 Página do restaurante para o consumidor (EP-002 fatia 3: F-203, F-204, F-208, F-211, F-212). Next.js (App Router) +
 TypeScript, renderizada no servidor para a prévia do link no WhatsApp (ADR-0051). Decisões: ADR-0044, 0045, 0046,
@@ -131,4 +131,4 @@ tests/build.smoke.test.ts
 - `packages/shared` (ADR-0051 item 3) ainda não existe: tipos, dinheiro e prévia estão em `src/lib` prontos para mudar.
 - TanStack Query e React Hook Form + Zod (ADR-0051 item 4) não foram usados, para manter o JS leve; hooks e validação
   próprios.
-- Workflow `web.yml`, Dockerfile e Container App (`almoseis-web`) ficam com o `devops-agent`.
+- Workflow `web.yml`, Dockerfile e Container App (`deliverei-web`) ficam com o `devops-agent`.

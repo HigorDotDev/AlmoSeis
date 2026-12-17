@@ -16,7 +16,7 @@ problems=()
 
 if [ "$(envval WALG_ENABLED)" != "false" ]; then
   # failing: a última tentativa falhou depois do último sucesso; ready: segmentos esperando envio em pg_wal.
-  row="$(dc exec -T -u postgres postgres psql -d almoseis -tA -F '|' -c "
+  row="$(dc exec -T -u postgres postgres psql -d deliverei -tA -F '|' -c "
     SELECT coalesce(a.last_failed_time > coalesce(a.last_archived_time, 'epoch'), false),
            a.failed_count,
            (SELECT count(*) FROM pg_ls_archive_statusdir() WHERE name LIKE '%.ready')

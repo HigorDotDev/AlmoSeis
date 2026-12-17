@@ -6,7 +6,7 @@
 #   cd mobile
 #   EXPO_PUBLIC_WEB_API_BASE_URL=https://<API_DOMAIN> EXPO_PUBLIC_API_BASE_URL=https://<API_DOMAIN> \
 #   EXPO_PUBLIC_PUBLIC_PAGE_BASE_URL=https://<WEB_DOMAIN> npx expo export --platform web --output-dir dist
-#   tar -czf - -C dist . | ssh deploy@<vm> bash /opt/almoseis/infra/vm/scripts/app-web-publish.sh
+#   tar -czf - -C dist . | ssh deploy@<vm> bash /opt/deliverei/infra/vm/scripts/app-web-publish.sh
 #
 # Grava em $APP_WEB_DIR/releases/<data>, troca o link `current` de uma vez (o Caddy serve /srv/app-web/current) e
 # mantém as 3 últimas versões. Voltar à anterior: `bash app-web-publish.sh --rollback`.

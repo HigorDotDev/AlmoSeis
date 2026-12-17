@@ -11,7 +11,7 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const store = await loadStoreForPage(slug);
-  if (store === 'error') return { title: 'AlmoSeis' };
+  if (store === 'error') return { title: 'Deliverei' };
   const title = ogTitle(store);
   const description = describeMenu(store);
   const image = ogImage(store);

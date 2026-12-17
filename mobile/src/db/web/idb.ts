@@ -5,7 +5,7 @@
  * Toda escrita resolve só no `complete` da transação: quando a promessa volta, o dado está gravado. É o que
  * permite à pendência ser "gravada e confirmada antes do envio" (ADR-0010, ADR-0053 §5.4).
  */
-export const IDB_NAME = 'almoseis';
+export const IDB_NAME = 'deliverei';
 export const IDB_VERSION = 1;
 
 export const STORE = {

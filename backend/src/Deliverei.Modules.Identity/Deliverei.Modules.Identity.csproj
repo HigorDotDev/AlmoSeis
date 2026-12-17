@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    <PackageReference Include="Microsoft.Extensions.Identity.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Deliverei.SharedKernel\Deliverei.SharedKernel.csproj" />
+    <ProjectReference Include="..\Deliverei.Infrastructure\Deliverei.Infrastructure.csproj" />
+    <ProjectReference Include="..\Deliverei.Modules.Billing\Deliverei.Modules.Billing.csproj" />
+  </ItemGroup>
+</Project>

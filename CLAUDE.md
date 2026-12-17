@@ -1,4 +1,6 @@
-# AlmoSeis — Contexto do Projeto
+# Deliverei — Contexto do Projeto
+
+O produto se chamava **AlmoSeis** até 2026-12-17 (ADR-0061); o repositório e a pasta local ainda têm esse nome.
 
 SaaS B2B2E mobile para gestão de pequenos restaurantes e marmitarias. Cobre pedidos de **marmita**, **PF** e **quilo**, cardápios diários e semanais, painel de produção da cozinha, pagamentos manuais (dinheiro/Pix/cartão), fechamento de caixa com conciliação e fiado. Assinatura mensal por estabelecimento com 7 dias grátis. Meta do MVP: piloto com 10 estabelecimentos reais. Épico completo em `docs/01-epico-ep001.md`.
 
@@ -24,7 +26,8 @@ ADRs com status `Proposto` já orientam a implementação, mas precisam ser revi
 | `docs/10-ux.md` | UX/UI: inventário das telas, diagnóstico de usabilidade, proposta de design system e telas (desenho no Figma) |
 | `docs/11-epico-ep002.md` | Épico EP-002: página de pedidos pela web (página pública por slug, aceite, taxa por distância, push, acompanhamento; Fase 2 pagamento online com split; Fase 3 marketplace) e questões em aberto |
 | `docs/12-epico-ep003.md` | Épico EP-003: tipo de estabelecimento (comportamentos `RESTAURANT`/`SNACK_BAR`, rótulos, módulos), abas por comportamento, cardápio fixo da lanchonete (pratos, bebidas, combos, adicionais, pausa), preço de site, modalidade à la carte, delivery por telefone, fatias e questões em aberto |
-| `docs/adr/` | Decisões ADR-0001 a ADR-0060 (ADR-0044 a ADR-0053 são do EP-002 e ADR-0054 a ADR-0059 do EP-003, todos `Proposto`; ADR-0060, `Proposto`, é a infra enxuta do piloto, que suspende o ADR-0037) |
+| `docs/adr/` | Decisões ADR-0001 a ADR-0061 (ADR-0044 a ADR-0053 são do EP-002 e ADR-0054 a ADR-0059 do EP-003, todos `Proposto`; ADR-0060, `Proposto`, é a infra enxuta do piloto, que suspende o ADR-0037; ADR-0061, `Proposto`, é a troca de nome para Deliverei e a marca) |
+| `docs/brand/` | Logomarca, símbolo, ícone do app e favicon em SVG (ADR-0061) |
 
 ## Decisões que mais pegam de surpresa
 
@@ -67,7 +70,7 @@ Toda funcionalidade segue esta ordem:
 ## Estrutura do repositório (alvo)
 
 ```
-AlmoSeis/
+Deliverei/
   docs/                 # épico, padrões, agentes, ADRs
   backend/              # solution .NET 10 (ADR-0029)
   mobile/               # app Expo
@@ -80,5 +83,5 @@ AlmoSeis/
 ## Convenções gerais
 
 - Código em inglês. Interface em pt-BR. Banco em `snake_case`. JSON em `camelCase`, enums `UPPER_SNAKE`.
-- Namespace raiz `AlmoSeis.*` (o épico usava `Restaurant.*`).
+- Namespace raiz `Deliverei.*` (o épico usava `Restaurant.*`).
 - Toda decisão nova relevante vira ADR (`docs/02-padroes.md` §2.7).

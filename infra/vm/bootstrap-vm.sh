@@ -2,12 +2,12 @@
 # Preparação de uma VM nova (ADR-0060, infra/README.md §3). Ubuntu 24.04 (Oracle Cloud Ampere A1 ou VPS do plano B).
 # Roda UMA vez, como root, a partir de uma cópia da pasta infra/:
 #
-#   scp -r infra ubuntu@<ip>:/tmp/almoseis-infra
-#   ssh ubuntu@<ip> 'sudo DEPLOY_SSH_PUBKEY="ssh-ed25519 AAAA... github-deploy" SWAP_SIZE=4G bash /tmp/almoseis-infra/vm/bootstrap-vm.sh'
+#   scp -r infra ubuntu@<ip>:/tmp/deliverei-infra
+#   ssh ubuntu@<ip> 'sudo DEPLOY_SSH_PUBKEY="ssh-ed25519 AAAA... github-deploy" SWAP_SIZE=4G bash /tmp/deliverei-infra/vm/bootstrap-vm.sh'
 #
 # Faz: pacotes e atualizações automáticas de segurança, fuso, swap, Docker + compose, rotação de log do Docker,
 # usuário `deploy` (só chave SSH, no grupo docker), SSH sem senha, fail2ban, firewall (80/443 + SSH),
-# /opt/almoseis, cron do backup e logrotate.
+# /opt/deliverei, cron do backup e logrotate.
 #
 # Variáveis:
 #   DEPLOY_SSH_PUBKEY   chave pública do GitHub Actions (obrigatória). Mais chaves: DEPLOY_SSH_PUBKEY_EXTRA
@@ -40,7 +40,7 @@ APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 APT::Periodic::AutocleanInterval "7";
 EOF
-cat > /etc/apt/apt.conf.d/52almoseis-unattended <<EOF
+cat > /etc/apt/apt.conf.d/52deliverei-unattended <<EOF
 // Só o repositório de segurança da distribuição (o padrão do Ubuntu). Docker fica de fora: atualizar à mão.
 Unattended-Upgrade::Remove-Unused-Dependencies "true";
 Unattended-Upgrade::Automatic-Reboot "true";
@@ -57,7 +57,7 @@ if ! swapon --show | grep -q /swapfile; then
   swapon /swapfile
   grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
-cat > /etc/sysctl.d/90-almoseis.conf <<'EOF'
+cat > /etc/sysctl.d/90-deliverei.conf <<'EOF'
 vm.swappiness = 10
 vm.overcommit_memory = 0
 net.core.somaxconn = 1024
@@ -114,7 +114,7 @@ systemctl restart docker
 
 step "usuário deploy"
 if ! id deploy >/dev/null 2>&1; then
-  adduser --disabled-password --gecos "AlmoSeis deploy" deploy
+  adduser --disabled-password --gecos "Deliverei deploy" deploy
 fi
 # Grupo docker = poder de root na VM. É o que o deploy precisa; a chave fica só no GitHub Environment.
 usermod -aG docker deploy
@@ -125,7 +125,7 @@ chown deploy:deploy /home/deploy/.ssh/authorized_keys
 chmod 600 /home/deploy/.ssh/authorized_keys
 
 step "SSH só por chave (porta 22; no Ubuntu 24.04 a porta vem do ssh.socket)"
-cat > /etc/ssh/sshd_config.d/99-almoseis.conf <<EOF
+cat > /etc/ssh/sshd_config.d/99-deliverei.conf <<EOF
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin no
@@ -136,7 +136,7 @@ sshd -t
 systemctl reload ssh 2>/dev/null || systemctl reload sshd
 
 step "fail2ban (sshd)"
-cat > /etc/fail2ban/jail.d/almoseis.conf <<EOF
+cat > /etc/fail2ban/jail.d/deliverei.conf <<EOF
 [sshd]
 enabled = true
 port = ssh
@@ -146,25 +146,25 @@ EOF
 systemctl enable --now fail2ban
 systemctl restart fail2ban
 
-step "/opt/almoseis"
-install -d -m 750 -o deploy -g deploy /opt/almoseis /opt/almoseis/infra
-install -d -m 750 -o deploy -g deploy /var/log/almoseis
+step "/opt/deliverei"
+install -d -m 750 -o deploy -g deploy /opt/deliverei /opt/deliverei/infra
+install -d -m 750 -o deploy -g deploy /var/log/deliverei
 # Cópia inicial da infra (o deploy.yml a substitui a cada deploy).
-cp -r "$SRC_INFRA/vm" "$SRC_INFRA/db" /opt/almoseis/infra/
-chown -R deploy:deploy /opt/almoseis/infra
-if [ ! -f /opt/almoseis/.env ]; then
-  install -m 600 -o deploy -g deploy "$SRC_INFRA/vm/.env.example" /opt/almoseis/.env
-  echo "    /opt/almoseis/.env criado a partir do .env.example: PREENCHA antes do primeiro deploy."
+cp -r "$SRC_INFRA/vm" "$SRC_INFRA/db" /opt/deliverei/infra/
+chown -R deploy:deploy /opt/deliverei/infra
+if [ ! -f /opt/deliverei/.env ]; then
+  install -m 600 -o deploy -g deploy "$SRC_INFRA/vm/.env.example" /opt/deliverei/.env
+  echo "    /opt/deliverei/.env criado a partir do .env.example: PREENCHA antes do primeiro deploy."
 fi
-chmod 600 /opt/almoseis/.env
+chmod 600 /opt/deliverei/.env
 
 step "cron do backup e logrotate"
-install -m 644 "$SRC_INFRA/vm/backup/almoseis-backup.cron" /etc/cron.d/almoseis
-install -m 644 "$SRC_INFRA/vm/backup/almoseis.logrotate" /etc/logrotate.d/almoseis
+install -m 644 "$SRC_INFRA/vm/backup/deliverei-backup.cron" /etc/cron.d/deliverei
+install -m 644 "$SRC_INFRA/vm/backup/deliverei.logrotate" /etc/logrotate.d/deliverei
 systemctl enable --now cron
 
 echo
 echo "Pronto. Próximos passos (infra/README.md §4):"
-echo "  1. preencher /opt/almoseis/.env (como deploy: sudo -u deploy nano /opt/almoseis/.env)"
+echo "  1. preencher /opt/deliverei/.env (como deploy: sudo -u deploy nano /opt/deliverei/.env)"
 echo "  2. rodar o workflow deploy.yml (ou deploy.sh à mão)"
-echo "  3. conferir: sudo -u deploy bash /opt/almoseis/infra/vm/scripts/dc.sh ps"
+echo "  3. conferir: sudo -u deploy bash /opt/deliverei/infra/vm/scripts/dc.sh ps"

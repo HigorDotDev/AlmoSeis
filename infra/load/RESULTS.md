@@ -11,10 +11,10 @@
 |---|---|
 | Data | 2026-11-27, commit `ac0d7b1` (API com as métricas do outbox e o `/health/ready` degradado) |
 | Máquina | notebook do dev: Intel Core i7-13620H (10 núcleos / 16 threads), 16 GB de RAM, Windows 11 + Docker Desktop 29.9 (WSL2, 12 CPUs e ~9,7 GB visíveis para o Docker) |
-| Compose | `infra/vm/docker-compose.yml` (o mesmo da VM) + `infra/load/docker-compose.load.yml`, projeto `almoseis-loadtest`, imagens construídas do `git archive HEAD` (`run.sh build`) |
+| Compose | `infra/vm/docker-compose.yml` (o mesmo da VM) + `infra/load/docker-compose.load.yml`, projeto `deliverei-loadtest`, imagens construídas do `git archive HEAD` (`run.sh build`) |
 | "VM" simulada | **2 vCPUs** compartilhadas por `caddy`, `api`, `web` e `postgres` (`cpuset 0,1`, como numa VM de verdade) e **~3,75 GB** (API 1 GB, PostgreSQL 2 GB com `shared_buffers` 512 MB, página 512 MB, Caddy 256 MB) — mais apertado que a VM de produção (3 OCPU / 18 GB) e próximo da de homologação |
 | API | `ASPNETCORE_ENVIRONMENT=Staging`, log `Information` (como produção), limites por IP **ligados** (ADR-0041), Turnstile **desligado** (`Turnstile__Enabled=false`, o modo de teste aceito pela validação: a chave de teste do Cloudflare só vale em Development e chamaria a internet), `Push__Provider=Fake`, `Maps__Provider=None`, `Email__Provider=None`, sem OTLP, pool do banco 40 |
-| PostgreSQL | imagem `almoseis-postgres` (16 + WAL-G) com `WALG_ENABLED=false` (sem bucket: o envio do WAL ao R2 não entra na medida) |
+| PostgreSQL | imagem `deliverei-postgres` (16 + WAL-G) com `WALG_ENABLED=false` (sem bucket: o envio do WAL ao R2 não entra na medida) |
 | k6 | `grafana/k6` v2.4.0 em contêiner **na rede do compose**, nas CPUs 4–11 (fora da "VM"), falando direto com `api:8080` e `web:3000` |
 
 **Por que direto na API, sem o Caddy:** a sub-rede do compose é o único proxy confiável da API (`ForwardedHeaders:KnownNetworks`), então o k6 manda `X-Forwarded-For` e cada aparelho e cada cliente da página tem o seu IP, como na vida real, **com os limites por IP ligados**. Pelo Caddy, todo o tráfego sairia de um IP só e esbarraria no limite de login (10/min). O Caddy sem TLS gasta ~0% de CPU nas medidas; com TLS de verdade ele custa um pouco mais (estimado em poucos % de 1 vCPU nessa vazão).
@@ -25,7 +25,7 @@
 
 Sem o autocadastro (exige CPF/CNPJ; o teste não gera documento de ninguém):
 
-- **SQL, com os papéis da aplicação e a RLS ligada** (ADR-0026): `almoseis_app_login` (o login da API) com `app.tenant_id`/`app.user_id` na transação, como o `SignUpHandler`, grava `users`, `tenants` (documento = marcador inválido `99000000000NN`), `tenant_behaviors`, `tenant_labels`, `tenant_sync_counters`, `tenant_settings`, `tenant_employees` (+ papéis), `storefront_settings` e `store_slugs`; `almoseis_platform_login` grava a assinatura `ACTIVE` (quem muda o estado da assinatura é a plataforma, ADR-0017). Nenhum superusuário nem `BYPASSRLS`. As migrations rodaram com `almoseis_migrator_login` (`run.sh up`).
+- **SQL, com os papéis da aplicação e a RLS ligada** (ADR-0026): `deliverei_app_login` (o login da API) com `app.tenant_id`/`app.user_id` na transação, como o `SignUpHandler`, grava `users`, `tenants` (documento = marcador inválido `99000000000NN`), `tenant_behaviors`, `tenant_labels`, `tenant_sync_counters`, `tenant_settings`, `tenant_employees` (+ papéis), `storefront_settings` e `store_slugs`; `deliverei_platform_login` grava a assinatura `ACTIVE` (quem muda o estado da assinatura é a plataforma, ADR-0017). Nenhum superusuário nem `BYPASSRLS`. As migrations rodaram com `deliverei_migrator_login` (`run.sh up`).
 - **Senhas** geradas (20 caracteres aleatórios) com o **mesmo hasher da API** (`PasswordHasher<T>` do ASP.NET Core Identity), gravadas **só** em `infra/load/.out/seed.json` (no `.gitignore`).
 - **Pela API, como o dono faria no app** (auditoria, feed e outbox pelo caminho normal): tamanhos de marmita, produtos, cardápios do dia `MARMITA` e `PF` (restaurante), cardápio fixo com categorias, pratos (com e sem tamanho), bebidas com sabores, combo e grupo de adicionais (lanchonete), página de pedidos ativa (só retirada) e expediente aberto.
 - **30 estabelecimentos:** 18 restaurantes (rótulos `MARMITARIA`, `RESTAURANT`, `SELF_SERVICE`; 3 ou 4 aparelhos: dono, cozinha, caixa, atendente) e 12 lanchonetes (`BURGER_JOINT`, `PASTEL_SHOP`, `SNACK_BAR`, `ACAI_SHOP`; 2 ou 3 aparelhos). **93 aparelhos.** A semente leva ~3 min (o login da fase HTTP passa pelo Caddy e respeita o limite de 10/min por IP).
@@ -51,7 +51,7 @@ O estresse (`LOAD_MULTIPLIER=3`) multiplica **tudo por estabelecimento**: 3× pe
 - **Pedido do app** (`app_orders`): marmita (50% no restaurante; 40% entrega com forma prevista), PF (25%, mesa), quilo (25%, pesagem), à la carte (lanchonete: 50% comanda, 30% entrega por telefone com taxa e troco, 20% retirada), com combos, sabores e adicionais de grupo. `Idempotency-Key` em toda escrita crítica (2% reenviam a mesma chave e conferem o `Idempotent-Replayed`), `If-Match` com a versão; em `409 VersionConflict` o fluxo recarrega e tenta de novo, como o app. 30% incluem item ou pesagem; recebimento em 1 ou 2 pagamentos (5% ficam no fiado); entrega/retirada marcadas (`completeProduction`).
 - **Página pública:** visitas (SSR da página `web:3000/{slug}` + `GET /public/stores/{slug}`) e pedidos de retirada (`POST /public/stores/{slug}/orders` com `expectedTotal` calculado do cardápio público e `X-Turnstile-Token`, depois o acompanhamento 2×), cada cliente com IP e telefone próprios.
 
-**Limites (thresholds):** p95 < 500 ms nas escritas, p95 < 300 ms nas leituras, `http_req_failed` < 0,5% (só os status esperados de cada chamada contam como sucesso; `409 VersionConflict` tratado como no app). Coleta: `docker stats` a cada ~3 s, amostra do outbox a cada 5 s e, no fim, os percentis de `processed_at − occurred_at` dos eventos de tempo real no banco (papel `almoseis_platform_login`).
+**Limites (thresholds):** p95 < 500 ms nas escritas, p95 < 300 ms nas leituras, `http_req_failed` < 0,5% (só os status esperados de cada chamada contam como sucesso; `409 VersionConflict` tratado como no app). Coleta: `docker stats` a cada ~3 s, amostra do outbox a cada 5 s e, no fim, os percentis de `processed_at − occurred_at` dos eventos de tempo real no banco (papel `deliverei_platform_login`).
 
 ## 2. Resultados
 
@@ -169,7 +169,7 @@ Aqui a "VM" encosta no teto em picos curtos (96%): é onde aparecem as caudas de
 ## 5. Como repetir
 
 ```bash
-bash infra/load/run.sh build            # imagens do HEAD (almoseis-loadtest/*:local)
+bash infra/load/run.sh build            # imagens do HEAD (deliverei-loadtest/*:local)
 bash infra/load/run.sh up               # .out/vm.env com segredos aleatórios de teste; postgres, migrations, api, web, caddy
 bash infra/load/run.sh seed             # 30 estabelecimentos → .out/seed.json (credenciais de teste, fora do git)
 TENANTS=4 SLOT_SECONDS=20 PEAK_SLOT_SECONDS=30 bash infra/load/run.sh run warmup 1   # aquece o JIT (~4 min)

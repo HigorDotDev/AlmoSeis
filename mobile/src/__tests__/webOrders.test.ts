@@ -98,9 +98,9 @@ describe('textos', () => {
   });
 
   it('título da aba conta os novos do site (ADR-0053 §7.4)', () => {
-    expect(formatTabTitle(0)).toBe('AlmoSeis');
-    expect(formatTabTitle(1)).toBe('(1) Novo do site · AlmoSeis');
-    expect(formatTabTitle(2)).toBe('(2) Novos do site · AlmoSeis');
+    expect(formatTabTitle(0)).toBe('Deliverei');
+    expect(formatTabTitle(1)).toBe('(1) Novo do site · Deliverei');
+    expect(formatTabTitle(2)).toBe('(2) Novos do site · Deliverei');
   });
 
   it('fechamento avisa a recusa automática e as entregas sem marcação (itens 13 e 20)', () => {

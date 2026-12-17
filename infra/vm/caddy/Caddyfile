@@ -1,7 +1,7 @@
 # Caddy da VM (ADR-0060, docs/09-devops.md §9.3): TLS automático (Let's Encrypt) e proxy para a API e a página.
 # Domínios vêm do .env:
-#   API_DOMAIN=api.almoseis.app            WEB_DOMAIN=almoseis.app            (produção)
-#   API_DOMAIN=api-homolog.almoseis.app    WEB_DOMAIN=homolog.almoseis.app    (homologação)
+#   API_DOMAIN=api.deliverei.app            WEB_DOMAIN=deliverei.app            (produção)
+#   API_DOMAIN=api-homolog.deliverei.app    WEB_DOMAIN=homolog.deliverei.app    (homologação)
 # Teste local sem TLS: API_DOMAIN=http://api.localhost e WEB_DOMAIN=http://web.localhost (o esquema http:// desliga o
 # certificado). CADDY_GLOBAL_OPTIONS aceita uma opção global extra, ex.: `local_certs` (CA interna) ou
 # `acme_ca https://acme-staging-v02.api.letsencrypt.org/directory` (staging do Let's Encrypt no primeiro teste).
@@ -9,7 +9,7 @@
 #
 # O app do restaurante no navegador (app.{dominio}) fica, no desenho definitivo, no Cloudflare Pages. O site
 # {$APP_DOMAIN} abaixo é a ALTERNATIVA ao Pages (homologação provisória, infra/README.md): serve o export estático do
-# Expo de APP_WEB_DIR (padrão /opt/almoseis/app-web, link `current`), com os cabeçalhos de infra/pages/_headers.
+# Expo de APP_WEB_DIR (padrão /opt/deliverei/app-web, link `current`), com os cabeçalhos de infra/pages/_headers.
 # Sem APP_DOMAIN no .env, o site fica num nome que não resolve (http://app-web.invalid): nada é servido nem emitido.
 #
 # Sem log de acesso, de propósito: a URL do acompanhamento leva o token do pedido (ADR-0047) e o ADR-0024 proíbe

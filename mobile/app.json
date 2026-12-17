@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "AlmoSeis",
-    "slug": "almoseis",
-    "scheme": "almoseis",
+    "name": "Deliverei",
+    "slug": "deliverei",
+    "scheme": "deliverei",
     "version": "1.0.0",
     "runtimeVersion": {
       "policy": "fingerprint"
@@ -12,15 +12,15 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.almoseis",
+      "bundleIdentifier": "app.deliverei",
       "associatedDomains": [
-        "applinks:almoseis.app"
+        "applinks:deliverei.app"
       ]
     },
     "android": {
-      "package": "app.almoseis",
+      "package": "app.deliverei",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0B0B0C",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -33,7 +33,7 @@
           "data": [
             {
               "scheme": "https",
-              "host": "almoseis.app",
+              "host": "deliverei.app",
               "pathPrefix": "/convite"
             }
           ],
@@ -47,8 +47,8 @@
     "web": {
       "output": "single",
       "bundler": "metro",
-      "name": "AlmoSeis",
-      "shortName": "AlmoSeis",
+      "name": "Deliverei",
+      "shortName": "Deliverei",
       "lang": "pt-BR",
       "description": "Pedidos, cozinha e caixa do restaurante.",
       "themeColor": "#B23C0B",
@@ -64,7 +64,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/android-icon-monochrome.png",
+          "icon": "./assets/notification-icon.png",
           "color": "#B23C0B",
           "sounds": [
             "./assets/sounds/web_order.wav"
@@ -75,12 +75,25 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "O AlmoSeis usa suas fotos para a imagem dos pratos e bebidas.",
-          "cameraPermission": "O AlmoSeis usa a câmera para fotografar os pratos e bebidas."
+          "photosPermission": "O Deliverei usa suas fotos para a imagem dos pratos e bebidas.",
+          "cameraPermission": "O Deliverei usa a câmera para fotografar os pratos e bebidas."
         }
       ],
       "expo-font",
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#F6F5F2",
+          "dark": {
+            "image": "./assets/splash-icon-dark.png",
+            "backgroundColor": "#141311"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

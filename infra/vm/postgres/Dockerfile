@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
-# PostgreSQL 16 + WAL-G (ADR-0060, docs/09-devops.md §9.7). Imagem publicada como ghcr.io/<owner>/almoseis-postgres.
+# PostgreSQL 16 + WAL-G (ADR-0060, docs/09-devops.md §9.7). Imagem publicada como ghcr.io/<owner>/deliverei-postgres.
 #
-#   docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/<owner>/almoseis-postgres:16-walg-3.0.10 infra/vm/postgres
+#   docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/<owner>/deliverei-postgres:16-walg-3.0.10 infra/vm/postgres
 #
 # O binário do WAL-G é baixado com checksum fixo por arquitetura (o ADD falha se o arquivo mudar). Para subir a versão:
 # trocar a versão nas duas URLs e as duas somas (arquivo .tar.gz.sha256 de cada release em github.com/wal-g/wal-g/releases).
@@ -25,8 +25,8 @@ FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS certs
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 
 FROM postgres:${PG_MAJOR}-bookworm
-# Label usado pelo prune do deploy.sh (só imagens do AlmoSeis).
-LABEL app=almoseis
+# Label usado pelo prune do deploy.sh (só imagens do Deliverei).
+LABEL app=deliverei
 COPY --from=certs /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 RUN --mount=type=bind,from=walg,source=/walg.tar.gz,target=/tmp/walg.tar.gz \
     tar -xzf /tmp/walg.tar.gz -C /usr/local/bin \

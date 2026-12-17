@@ -11,7 +11,7 @@
  */
 import { isApiError } from '@/api/errors';
 
-export const PENDING_LOGOUT_KEY = 'almoseis.pendingLogout';
+export const PENDING_LOGOUT_KEY = 'deliverei.pendingLogout';
 
 /** Espera entre as tentativas em segundo plano (a última se repete). */
 export const LOGOUT_RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 30_000, 60_000];

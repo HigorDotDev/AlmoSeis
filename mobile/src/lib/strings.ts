@@ -115,7 +115,7 @@ export const errorMessages: Record<string, string> = {
   LastOwner: 'O estabelecimento precisa de pelo menos um proprietário ativo.',
   EmailAlreadyRegistered: 'Este e-mail já tem conta.',
   PhoneAlreadyRegistered: 'Este telefone já está cadastrado.',
-  TrialAlreadyClaimed: 'Este documento ou telefone já usou o período de teste. Fale com o suporte do AlmoSeis.',
+  TrialAlreadyClaimed: 'Este documento ou telefone já usou o período de teste. Fale com o suporte do Deliverei.',
   MenuAlreadyExists: 'Já existe um cardápio para esse dia.',
   OperationInProgress: 'Essa operação ainda está sendo processada. Aguarde um instante.',
   IdempotencyKeyReused: 'Essa operação já foi enviada com outros dados.',

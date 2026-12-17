@@ -40,7 +40,7 @@ def summarize(label):
     per_ts = defaultdict(float)
     with open(path, encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            name = row["container"].replace("almoseis-loadtest-", "").replace("-1", "")
+            name = row["container"].replace("deliverei-loadtest-", "").replace("-1", "")
             c = float(row["cpu_pct"].rstrip("%") or 0)
             cpu[name].append(c)
             mem[name].append(mib(row["mem_usage"]))

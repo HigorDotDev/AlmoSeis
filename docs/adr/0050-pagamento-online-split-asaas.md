@@ -41,14 +41,14 @@ Levantamento de 2026-11-21, na documentação oficial (`docs.asaas.com/docs/spli
 
 **Quem vende e quem recebe**
 
-1. **A cobrança é emitida pela subconta do restaurante.** O restaurante é o vendedor e o dinheiro da venda não passa pela conta da AlmoSeis. A **comissão** da AlmoSeis vai por split para a carteira da AlmoSeis (conta-mãe). Recomendação; a alternativa está abaixo.
+1. **A cobrança é emitida pela subconta do restaurante.** O restaurante é o vendedor e o dinheiro da venda não passa pela conta da Deliverei. A **comissão** da Deliverei vai por split para a carteira da Deliverei (conta-mãe). Recomendação; a alternativa está abaixo.
 2. Cada restaurante que liga o pagamento online ganha um **recebedor** (`OnlinePaymentRecipient [T]`): `Provider` (`ASAAS`), `ProviderAccountId`, `WalletId`, `Status` (`NOT_CONFIGURED`, `PENDING_ONBOARDING`, `ACTIVE`, `REJECTED`, `BLOCKED`), datas e motivo. A situação vem **só de webhook ou de consulta ao provedor**, nunca do app.
 3. Ligar exige `payments.online.manage` (só o proprietário, ADR-0046). O app coleta os dados que o provedor pede, cria o recebedor e mostra a situação. O KYC (documentos, e-mail de ativação) é feito **com o provedor**, fora do app.
 4. A página só oferece "Pagar agora" quando o recebedor está `ACTIVE`, o restaurante ligou a opção, e a janela de horário está configurada (*a confirmar*, ADR-0044). "Pagar na entrega/retirada" continua disponível, salvo se o restaurante desligar.
 
 **Porta de integração**
 
-5. Módulo novo `AlmoSeis.Modules.OnlinePayments` (ADR-0029), com a porta **`IOrderPaymentGateway`**, separada do `ISubscriptionBillingGateway` do Billing (ADR-0017). Operações:
+5. Módulo novo `Deliverei.Modules.OnlinePayments` (ADR-0029), com a porta **`IOrderPaymentGateway`**, separada do `ISubscriptionBillingGateway` do Billing (ADR-0017). Operações:
    - recebedor: `CreateRecipient`, `GetRecipient`;
    - cobrança: `CreateCharge` (pedido, valor, método `PIX` ou `CARD`, regras de split, vencimento, referência externa = `OrderId`), `GetCharge`, `CancelCharge`;
    - estorno: `RefundCharge` (sempre o valor integral);
@@ -56,7 +56,7 @@ Levantamento de 2026-11-21, na documentação oficial (`docs.asaas.com/docs/spli
 
    O domínio não conhece nada do Asaas. O adaptador `AsaasOrderPaymentGateway` traduz.
 6. **Webhooks:** rota própria `POST /webhooks/order-payments/asaas`, diferente do webhook da assinatura, com token próprio. Cada evento é gravado em `OrderPaymentWebhookEvent` (plataforma, único por id do evento do provedor), respondido com `200` antes de processar e processado de forma assíncrona e idempotente (mesmo padrão do ADR-0017). O tenant é resolvido pela cobrança (`ProviderChargeId` → `OnlineCharge`), com `ITenantContext.Source = GATEWAY_WEBHOOK` (ADR-0045). Cai na política `webhook` do ADR-0041.
-7. **Cartão:** a AlmoSeis nunca recebe número de cartão. A página usa o **checkout hospedado do provedor** (link da fatura) e volta para o acompanhamento. Pix: QR code e "copia e cola" mostrados na própria página.
+7. **Cartão:** a Deliverei nunca recebe número de cartão. A página usa o **checkout hospedado do provedor** (link da fatura) e volta para o acompanhamento. Pix: QR code e "copia e cola" mostrados na própria página.
 
 **Segredos por tenant**
 
@@ -83,11 +83,11 @@ Levantamento de 2026-11-21, na documentação oficial (`docs.asaas.com/docs/spli
     | Valor cobrado do cliente | R$ 45,60 | R$ 45,60 |
     | Taxa Pix do Asaas (R$ 1,08, a confirmar) | − R$ 1,08 | − R$ 1,08 |
     | `netValue` | R$ 44,52 | R$ 44,52 |
-    | Comissão AlmoSeis (split) | − R$ 0,89 | − R$ 0,99 |
+    | Comissão Deliverei (split) | − R$ 0,89 | − R$ 0,99 |
     | **Restaurante recebe** | **R$ 43,63** | **R$ 43,53** |
 
     No crédito à vista (R$ 0,49 + 2,99%): taxa ≈ R$ 1,85, `netValue` R$ 43,75, comissão de 2% = R$ 0,88, restaurante R$ 42,87.
-19. Nesse desenho, **a taxa do Asaas é absorvida pelo restaurante** (sai do saldo da subconta emissora). Repassar ao cliente (taxa de serviço) ou absorver pela AlmoSeis são decisões de negócio em aberto. Qualquer acréscimo cobrado do cliente teria de aparecer separado no total, como a taxa de entrega.
+19. Nesse desenho, **a taxa do Asaas é absorvida pelo restaurante** (sai do saldo da subconta emissora). Repassar ao cliente (taxa de serviço) ou absorver pela Deliverei são decisões de negócio em aberto. Qualquer acréscimo cobrado do cliente teria de aparecer separado no total, como a taxa de entrega.
     *(Complementado por ADR-0057 em 2026-11-22: o dono do produto decidiu que **não há taxa de serviço separada**. O estabelecimento pode **embutir** a taxa da transação e o custo do serviço no **preço de site**, que vale para todo pedido do site, qualquer que seja a forma de pagamento. A taxa do Asaas continua saindo do saldo da subconta. A plataforma cobrará do estabelecimento um **percentual sobre as vendas do site, descontada a taxa do Asaas**. O percentual, a base, a forma de cobrança e a relação com o split do item 17 ficam em aberto (EP-003 Q-310). A frase anterior sobre acréscimo separado no total deixa de valer.)*
 
 **Fechamento** (complementa o ADR-0013)
@@ -110,7 +110,7 @@ Levantamento de 2026-11-21, na documentação oficial (`docs.asaas.com/docs/spli
 
 21. Cancelar um pedido pago online continua exigindo **estornar antes** (ADR-0022). `POST /payments/{id}/reverse` (`payments.reverse`, `Idempotency-Key`) num pagamento `ONLINE` chama `RefundCharge` no provedor.
 22. O estorno online é assíncrono: o `PaymentReversal` nasce com `Status = PENDING` no expediente aberto, e o `Payment` fica `REVERSAL_PENDING` (continua válido para o saldo). Com o webhook de estorno confirmado → `PaymentReversal.Status = CONFIRMED`, `Payment.Status = REVERSED`, o pedido destrava (ADR-0022, item 4) e pode ser cancelado. Falha (por exemplo, saldo insuficiente na subconta) → `FAILED`, `Payment` volta a `CONFIRMED` e o proprietário recebe alerta.
-23. O estorno estorna também a comissão do split (comportamento do Asaas). Se a AlmoSeis deve ou não ficar com alguma parte num estorno é questão em aberto.
+23. O estorno estorna também a comissão do split (comportamento do Asaas). Se a Deliverei deve ou não ficar com alguma parte num estorno é questão em aberto.
 24. **Chargeback** (contestação de cartão): registrado como evento do pedido e mostrado ao proprietário. O tratamento financeiro depende da resposta do Asaas sobre chargeback com split (*a confirmar*; a documentação de 2026-11-21 só lista os eventos).
 
 **Achados da documentação do Asaas (2026-11-21)** (complementam os itens 5, 6, 8, 12, 15 e 17; *a validar no sandbox*)
@@ -122,10 +122,10 @@ Levantamento de 2026-11-21, na documentação oficial (`docs.asaas.com/docs/spli
     - no **cartão**, preferir comissão **percentual** (o fixo é validado pela maior taxa na antecipação automática).
 27. **Divergência mesmo assim** (`SPLIT_BLOCKED`): alerta para a plataforma (ADR-0041), não para o restaurante. A correção do `split` em até 2 dias úteis é manual pelo admin (ADR-0025) nesta fase. `SPLIT_BLOCK_FINISHED` sem correção → comissão registrada como **não recebida** na `OnlineCharge`; o pagamento do pedido não muda.
 28. **O adaptador nunca apaga o split por engano:** toda chamada de atualização de cobrança omite o campo `split`, salvo a correção explícita do item 27; enviar `null` ou `[]` é proibido no adaptador e coberto por teste. A cobrança **não é excluída** no Asaas: no Pix expirado (item 12) e no fechamento (item 15), deixar vencer pelo prazo ou cancelar sem excluir (*confirmar no sandbox qual operação o Asaas oferece que não apague o split*). Se chegar um pagamento cuja cobrança está sem split, vale o item 14 e a comissão é registrada como não recebida.
-29. **Segurança dos saques da subconta** (a `apiKey` de cada restaurante está com a AlmoSeis, item 8):
+29. **Segurança dos saques da subconta** (a `apiKey` de cada restaurante está com a Deliverei, item 8):
     - **whitelist de IPs** da API do Asaas com o IP de saída da API (Container Apps); a `apiKey` sozinha, se vazar, não basta;
-    - **webhook de validação de saque** na conta-mãe (herdado pelas subcontas), com token próprio: **aprova os repasses de split** e recusa transferências e saques **pedidos pela API**, porque a AlmoSeis nunca saca pelo restaurante (ele saca pelo próprio painel do Asaas). Recusar o split cancela a comissão sem aviso por webhook (levantamento acima). Antes de ligar, ler a página do mecanismo e testar no sandbox se saque pelo painel também passa pela validação (opção "Validar também saques via interface").
-30. **Mapeamento dos eventos** (`ParseWebhook`): `PAYMENT_RECEIVED`/`PAYMENT_CONFIRMED` → `CHARGE_PAID`; `PAYMENT_OVERDUE` → `CHARGE_EXPIRED`; `PAYMENT_REFUND_IN_PROGRESS` → `REFUND_IN_PROGRESS` (o estorno continua `PENDING`); `PAYMENT_REFUNDED` → `CHARGE_REFUNDED`; `PAYMENT_REFUND_DENIED` → `REFUND_FAILED` (motivo em `denialReason`); `PAYMENT_PARTIALLY_REFUNDED` → alerta, porque a AlmoSeis só estorna o integral (item 5); `PAYMENT_SPLIT_DONE` → `SPLIT_SETTLED` (um por split, `additionalInfo.splitId`); `PAYMENT_SPLIT_CANCELLED` → `SPLIT_CANCELLED`; `PAYMENT_SPLIT_DIVERGENCE_BLOCK`/`_FINISHED` → `SPLIT_BLOCKED`/`SPLIT_BLOCK_FINISHED`; `PAYMENT_CHARGEBACK_REQUESTED` → `CHARGEBACK_OPENED`; `PAYMENT_CHARGEBACK_DISPUTE`/`PAYMENT_AWAITING_CHARGEBACK_REVERSAL` → `CHARGEBACK_UPDATED`. Evento desconhecido é gravado e ignorado. *Os nomes exatos de expiração e de situação da subconta ficam para a página de referência.*
+    - **webhook de validação de saque** na conta-mãe (herdado pelas subcontas), com token próprio: **aprova os repasses de split** e recusa transferências e saques **pedidos pela API**, porque a Deliverei nunca saca pelo restaurante (ele saca pelo próprio painel do Asaas). Recusar o split cancela a comissão sem aviso por webhook (levantamento acima). Antes de ligar, ler a página do mecanismo e testar no sandbox se saque pelo painel também passa pela validação (opção "Validar também saques via interface").
+30. **Mapeamento dos eventos** (`ParseWebhook`): `PAYMENT_RECEIVED`/`PAYMENT_CONFIRMED` → `CHARGE_PAID`; `PAYMENT_OVERDUE` → `CHARGE_EXPIRED`; `PAYMENT_REFUND_IN_PROGRESS` → `REFUND_IN_PROGRESS` (o estorno continua `PENDING`); `PAYMENT_REFUNDED` → `CHARGE_REFUNDED`; `PAYMENT_REFUND_DENIED` → `REFUND_FAILED` (motivo em `denialReason`); `PAYMENT_PARTIALLY_REFUNDED` → alerta, porque a Deliverei só estorna o integral (item 5); `PAYMENT_SPLIT_DONE` → `SPLIT_SETTLED` (um por split, `additionalInfo.splitId`); `PAYMENT_SPLIT_CANCELLED` → `SPLIT_CANCELLED`; `PAYMENT_SPLIT_DIVERGENCE_BLOCK`/`_FINISHED` → `SPLIT_BLOCKED`/`SPLIT_BLOCK_FINISHED`; `PAYMENT_CHARGEBACK_REQUESTED` → `CHARGEBACK_OPENED`; `PAYMENT_CHARGEBACK_DISPUTE`/`PAYMENT_AWAITING_CHARGEBACK_REVERSAL` → `CHARGEBACK_UPDATED`. Evento desconhecido é gravado e ignorado. *Os nomes exatos de expiração e de situação da subconta ficam para a página de referência.*
 31. **Conciliação da comissão:** como não há listagem de splits, a situação de cada split vem do webhook e, na falta dele, de `GetCharge` (o split vem no objeto da cobrança). Um job diário confere as `OnlineCharge` pagas há mais de 2 dias úteis sem `SPLIT_SETTLED`.
 32. **Notificações do Asaas desligadas:** o cliente da página é criado no Asaas com as notificações de cobrança desligadas. Quem fala com o cliente é a página de acompanhamento (ADR-0047), e não repassamos ao Asaas contato além do exigido (ADR-0052).
 33. **Onboarding da subconta:** `CreateRecipient` envia `incomeValue` (pergunta ao proprietário em faixas) e lê a `apiKey` direto para o Key Vault, na mesma operação, porque ela não é mostrada de novo. Se a gravação no Key Vault falhar, a subconta fica `BLOCKED` e o caminho é gerar nova chave pela conta-mãe (receita "Gerenciar chaves de API de subcontas"). A situação vem de `GET /v3/myAccount/documents`: grupo com `onboardingUrl` → o app mostra o link do Asaas; grupo **sem** link exige envio de documento pela API, **fora desta fase** (o app orienta o proprietário a concluir pelo painel do Asaas) (*a confirmar com o Asaas se isso ocorre em subconta*).
@@ -133,9 +133,9 @@ Levantamento de 2026-11-21, na documentação oficial (`docs.asaas.com/docs/spli
 
 ## Alternativas consideradas
 
-- **Cobrança emitida pela conta da AlmoSeis, com repasse ao restaurante:** uma conta só e onboarding mais simples, mas a AlmoSeis passa a receber o valor cheio de vendas de terceiros. Isso a aproxima de **subcredenciadora** (regulação do Banco Central), a torna responsável por chargeback e devolução perante o consumidor e mistura o dinheiro do restaurante no caixa da AlmoSeis. Descartada.
-- **Restaurante com conta própria no provedor, sem subconta (só `walletId` no split):** a AlmoSeis não teria a `apiKey` e não poderia emitir a cobrança em nome do restaurante.
-- **Gateway único para assinatura e pedidos (`ISubscriptionBillingGateway` estendido):** mistura a cobrança da AlmoSeis (ela é a vendedora) com a cobrança do restaurante (ele é o vendedor). Contratos, webhooks e segredos diferentes.
+- **Cobrança emitida pela conta da Deliverei, com repasse ao restaurante:** uma conta só e onboarding mais simples, mas a Deliverei passa a receber o valor cheio de vendas de terceiros. Isso a aproxima de **subcredenciadora** (regulação do Banco Central), a torna responsável por chargeback e devolução perante o consumidor e mistura o dinheiro do restaurante no caixa da Deliverei. Descartada.
+- **Restaurante com conta própria no provedor, sem subconta (só `walletId` no split):** a Deliverei não teria a `apiKey` e não poderia emitir a cobrança em nome do restaurante.
+- **Gateway único para assinatura e pedidos (`ISubscriptionBillingGateway` estendido):** mistura a cobrança da Deliverei (ela é a vendedora) com a cobrança do restaurante (ele é o vendedor). Contratos, webhooks e segredos diferentes.
 - **Guardar a `apiKey` cifrada no banco desde o início:** viável, mas exige gestão de chave de envelope. Para dezenas de tenants, o Key Vault direto é mais simples.
 - **Checkout de cartão transparente (cartão digitado na página):** amplia o escopo PCI. O checkout hospedado basta.
 

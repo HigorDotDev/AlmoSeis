@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { errorMessage } from '@/api/errors';
 import { FormTextField } from '@/components/form';
-import { Banner, Button, Screen, Text } from '@/components/ui';
+import { Banner, Button, Logo, Screen, Text } from '@/components/ui';
 import { normalizeLogin } from '@/lib/phone';
 import { useSession } from '@/stores/session';
 
@@ -33,7 +33,7 @@ export default function LoginScreen() {
 
   return (
     <Screen style={{ paddingTop: 64 }}>
-      <Text variant="big">AlmoSeis</Text>
+      <Logo />
       <Text muted>Pedidos, cozinha e caixa do seu restaurante.</Text>
       {reason && reasons[reason] ? <Banner tone="info" text={reasons[reason]!} /> : null}
       <FormTextField control={control} name="login" label="Telefone ou e-mail" autoCapitalize="none" keyboardType="email-address" autoComplete="username" />

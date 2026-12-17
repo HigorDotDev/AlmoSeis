@@ -99,5 +99,5 @@ Levantamento de 2026-11-19 (*a confirmar com o Google*): Routes API (Compute Rou
 - **Exemplos do item 7:** viraram casos de teste (4,5 km → R$ 3,60; 2,1 km → mínimo R$ 3,00; 6,0 km → R$ 4,80; 6,1 km → fora da área; R$ 0,85/km × 4,5 km → R$ 3,83). "Sem rota de carro" também responde `422 OutOfDeliveryArea`.
 - **Endereço não encontrado** responde `422` em `address.street`. **Resultado aproximado** responde `422` em `address.number`. Nenhum dos dois vira taxa (item 9).
 - **Endereço gravado no pedido:** rua, número, complemento, bairro e referência. **A cidade não entra** no `deliveryAddress` do pedido; ela só serve à cotação. Na normalização do endereço, cidade nula é a do restaurante e a UF é sempre a do restaurante.
-- **Alerta** (item 14): o contador `almoseis.maps.failures` (`Meter` `AlmoSeis.Maps`) e o log de aviso, só com provedor, operação e motivo, sem endereço. Os clientes HTTP dos provedores não fazem log, porque a URL leva o endereço e, no Google, a chave.
+- **Alerta** (item 14): o contador `deliverei.maps.failures` (`Meter` `Deliverei.Maps`) e o log de aviso, só com provedor, operação e motivo, sem endereço. Os clientes HTTP dos provedores não fazem log, porque a URL leva o endereço e, no Google, a chave.
 - **Termos do Google** (item 16): continuam não verificados. Ver Q-08 e Q-31.

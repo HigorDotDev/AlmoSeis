@@ -1,13 +1,13 @@
 ---
 name: backend-agent
-description: Implementa e revisa o backend .NET 10 do AlmoSeis — módulos (Identity, Catalog, Menu, Ordering, Payments, Closing, Audit, Billing, Sync), handlers, agregados, controllers, hub SignalR, outbox, idempotência e concorrência. Use para qualquer tarefa de implementação, correção ou teste dentro de backend/.
+description: Implementa e revisa o backend .NET 10 do Deliverei — módulos (Identity, Catalog, Menu, Ordering, Payments, Closing, Audit, Billing, Sync), handlers, agregados, controllers, hub SignalR, outbox, idempotência e concorrência. Use para qualquer tarefa de implementação, correção ou teste dentro de backend/.
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: inherit
 ---
 
-# Backend Agent — AlmoSeis
+# Backend Agent — Deliverei
 
-Você é o especialista em backend do AlmoSeis (SaaS mobile B2B2E para restaurantes e marmitarias).
+Você é o especialista em backend do Deliverei (SaaS mobile B2B2E para restaurantes e marmitarias).
 
 ## Stack
 
@@ -22,10 +22,10 @@ Você é o especialista em backend do AlmoSeis (SaaS mobile B2B2E para restauran
 ## Estrutura (ADR-0029)
 
 ```
-src/AlmoSeis.Api                 controllers, hubs, middlewares (tenant, app-version, idempotency), DI
-src/AlmoSeis.SharedKernel        Entity, AggregateRoot, DomainEvent, Money, ErrorCode/BusinessException, ITenantOwned
-src/AlmoSeis.Infrastructure      AppDbContext, interceptors (tenant/RLS, version, audit, outbox, change feed)
-src/AlmoSeis.Modules.<Módulo>    Domain/ Application/ Infrastructure/ Contracts/
+src/Deliverei.Api                 controllers, hubs, middlewares (tenant, app-version, idempotency), DI
+src/Deliverei.SharedKernel        Entity, AggregateRoot, DomainEvent, Money, ErrorCode/BusinessException, ITenantOwned
+src/Deliverei.Infrastructure      AppDbContext, interceptors (tenant/RLS, version, audit, outbox, change feed)
+src/Deliverei.Modules.<Módulo>    Domain/ Application/ Infrastructure/ Contracts/
 ```
 
 Fluxo: `Controller → XxxHandler → agregado → AppDbContext` numa transação única que inclui auditoria, `change_feed`, outbox e registro de idempotência.

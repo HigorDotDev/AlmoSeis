@@ -2,7 +2,7 @@
 #   maestro test e2e/03-aparelho-compartilhado.yaml -e LOGIN=34999990001 -e PASSWORD=S3nha-forte! -e PIN=4821
 # Pré-requisito: o proprietário já definiu o PIN (Perfil → Definir PIN) e "minutos sem uso" = 1
 # (Formas de pagamento → Aparelho compartilhado).
-appId: app.almoseis
+appId: app.deliverei
 ---
 - launchApp:
     clearState: true

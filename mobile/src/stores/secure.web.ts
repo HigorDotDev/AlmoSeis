@@ -3,7 +3,7 @@
  * - access token: só em memória, nesta aba (o refresh fica no cookie `HttpOnly`);
  * - `installationId`: não é segredo, `localStorage`;
  * - aparelho compartilhado: só os dados não secretos (id, nomes); o `deviceSecret` fica no cookie
- *   `__Secure-almoseis-ds`. Guardados no IndexedDB (`meta`).
+ *   `__Secure-deliverei-ds`. Guardados no IndexedDB (`meta`).
  */
 import type { Tokens } from '@/api/types';
 import { metaRepo } from '@/db/metaRepo';
@@ -13,9 +13,9 @@ import type { SharedDeviceCredentials } from './secure.types';
 export type { SharedDeviceCredentials } from './secure.types';
 
 const KEYS = {
-  installationId: 'almoseis.installationId',
-  sharedDevice: 'almoseis.sharedDevice',
-  lastTenantId: 'almoseis.lastTenantId',
+  installationId: 'deliverei.installationId',
+  sharedDevice: 'deliverei.sharedDevice',
+  lastTenantId: 'deliverei.lastTenantId',
 } as const;
 
 let memoryTokens: Tokens | null = null;

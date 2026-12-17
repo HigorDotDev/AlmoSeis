@@ -44,6 +44,6 @@ export const usePreferences = create<PreferencesState>()(
       setWebOrdersPush: (webOrdersPush) => set({ webOrdersPush }),
       dismissPushPrompt: () => set({ pushPromptDismissed: true }),
     }),
-    { name: 'almoseis.preferences', storage: createJSONStorage(() => preferencesStorage) },
+    { name: 'deliverei.preferences', storage: createJSONStorage(() => preferencesStorage) },
   ),
 );

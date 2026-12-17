@@ -2,10 +2,10 @@
 # Imagem da página pública (ADR-0051, ADR-0060, docs/09-devops.md §9.4). Contexto de build: a pasta web/.
 #
 #   docker buildx build --platform linux/amd64,linux/arm64 \
-#     --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.almoseis.app \
-#     --build-arg NEXT_PUBLIC_SITE_URL=https://almoseis.app \
+#     --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.deliverei.app \
+#     --build-arg NEXT_PUBLIC_SITE_URL=https://deliverei.app \
 #     --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=0x... \
-#     -t ghcr.io/<owner>/almoseis-web:<sha>-prod web
+#     -t ghcr.io/<owner>/deliverei-web:<sha>-prod web
 #
 # As variáveis NEXT_PUBLIC_* entram no JavaScript durante o `next build`, então a imagem é POR AMBIENTE
 # (tag `<sha>-homolog` / `<sha>-prod`). As variáveis só do servidor (API_BASE_URL, WEB_RENDERER_KEY) vêm do
@@ -35,8 +35,8 @@ RUN npm run build \
 
 # ---------------------------------------------------------------------------------------------------------------------
 FROM node:${NODE_VERSION}-alpine AS runtime
-# Label usado pelo prune do deploy.sh (só imagens do AlmoSeis).
-LABEL app=almoseis
+# Label usado pelo prune do deploy.sh (só imagens do Deliverei).
+LABEL app=deliverei
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

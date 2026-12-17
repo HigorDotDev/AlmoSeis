@@ -2,16 +2,16 @@
 # Teste de carga do pico do almoço na "VM" local (infra/load/RESULTS.md, docs/09-devops.md §9.11).
 #
 # Sobe o compose da VM (infra/vm/docker-compose.yml) com o override de limites (docker-compose.load.yml) num projeto
-# PRÓPRIO (almoseis-loadtest: contêineres, rede e volumes com esse prefixo e o label almoseis.loadtest=true), sem
-# tocar no compose da raiz (almoseis-db-1 / almoseis_pgdata) nem em nada fora do teste.
+# PRÓPRIO (deliverei-loadtest: contêineres, rede e volumes com esse prefixo e o label deliverei.loadtest=true), sem
+# tocar no compose da raiz (deliverei-db-1 / deliverei_pgdata) nem em nada fora do teste.
 #
-#   bash infra/load/run.sh build            # imagens do commit atual (git archive HEAD), tag almoseis-loadtest/*:local
+#   bash infra/load/run.sh build            # imagens do commit atual (git archive HEAD), tag deliverei-loadtest/*:local
 #   bash infra/load/run.sh up               # gera .out/vm.env (segredos aleatórios de teste), sobe, roda as migrations
 #   bash infra/load/run.sh seed             # semente: 30 estabelecimentos (infra/load/seed), saída em .out/seed.json
 #   bash infra/load/run.sh run normal 1     # cenário normal (k6 em contêiner na rede do compose) + docker stats + outbox
 #   bash infra/load/run.sh run stress3x 3   # estresse 3×
-#   bash infra/load/run.sh down             # remove contêineres, rede e volumes do projeto almoseis-loadtest
-#   bash infra/load/run.sh clean            # down + imagens almoseis.loadtest=true + imagem do k6 (se não existia antes)
+#   bash infra/load/run.sh down             # remove contêineres, rede e volumes do projeto deliverei-loadtest
+#   bash infra/load/run.sh clean            # down + imagens deliverei.loadtest=true + imagem do k6 (se não existia antes)
 #
 # Variáveis: LOAD_CPUSET (CPUs da "VM", padrão 0,1), LOAD_K6_CPUSET (CPUs do k6, padrão 4-11), TENANTS (30),
 # K6_IMAGE (grafana/k6:latest), SLOT_SECONDS/PEAK_SLOT_SECONDS (compressão, 120/180).
@@ -22,7 +22,7 @@ export MSYS_NO_PATHCONV=1
 LOAD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$LOAD_DIR/../.." && pwd)"
 OUT="$LOAD_DIR/.out"
-PROJECT=almoseis-loadtest
+PROJECT=deliverei-loadtest
 ENV_FILE="$OUT/vm.env"
 IMAGES_FILE="$OUT/images.env"
 K6_IMAGE="${K6_IMAGE:-grafana/k6:latest}"
@@ -44,11 +44,11 @@ cmd_build() {
   local src; src="$(mktemp -d)"
   log "exportando HEAD ($(git -C "$REPO" rev-parse --short HEAD)) para $src"
   git -C "$REPO" archive HEAD backend infra web | tar -x -C "$src"
-  docker build -q --label almoseis.loadtest=true -t almoseis-loadtest/postgres:local "$src/infra/vm/postgres"
-  docker build -q --label almoseis.loadtest=true --target api -t almoseis-loadtest/api:local "$src/backend"
-  docker build -q --label almoseis.loadtest=true --target migrator -t almoseis-loadtest/migrator:local "$src/backend"
-  docker build -q --label almoseis.loadtest=true --build-arg NEXT_PUBLIC_API_BASE_URL=http://api.localhost:8088 \
-    --build-arg NEXT_PUBLIC_SITE_URL=http://web.localhost:8088 -t almoseis-loadtest/web:local "$src/web"
+  docker build -q --label deliverei.loadtest=true -t deliverei-loadtest/postgres:local "$src/infra/vm/postgres"
+  docker build -q --label deliverei.loadtest=true --target api -t deliverei-loadtest/api:local "$src/backend"
+  docker build -q --label deliverei.loadtest=true --target migrator -t deliverei-loadtest/migrator:local "$src/backend"
+  docker build -q --label deliverei.loadtest=true --build-arg NEXT_PUBLIC_API_BASE_URL=http://api.localhost:8088 \
+    --build-arg NEXT_PUBLIC_SITE_URL=http://web.localhost:8088 -t deliverei-loadtest/web:local "$src/web"
   rm -rf "$src"
 }
 
@@ -75,9 +75,9 @@ API_MEM_LIMIT=1g
 WEB_MEM_LIMIT=512m
 CADDY_MEM_LIMIT=256m
 POSTGRES_SUPERUSER_PASSWORD=$(hex)
-ALMOSEIS_MIGRATOR_DB_PASSWORD=$(hex)
-ALMOSEIS_APP_DB_PASSWORD=$(hex)
-ALMOSEIS_PLATFORM_DB_PASSWORD=$(hex)
+DELIVEREI_MIGRATOR_DB_PASSWORD=$(hex)
+DELIVEREI_APP_DB_PASSWORD=$(hex)
+DELIVEREI_PLATFORM_DB_PASSWORD=$(hex)
 DB_APP_POOL_SIZE=40
 DB_PLATFORM_POOL_SIZE=10
 PG_SHARED_BUFFERS=512MB
@@ -116,10 +116,10 @@ Email__From=loadtest@example.invalid
 Otel__Endpoint=
 EOF
   cat > "$IMAGES_FILE" <<EOF
-API_IMAGE=almoseis-loadtest/api:local
-WEB_IMAGE=almoseis-loadtest/web:local
-MIGRATOR_IMAGE=almoseis-loadtest/migrator:local
-POSTGRES_IMAGE=almoseis-loadtest/postgres:local
+API_IMAGE=deliverei-loadtest/api:local
+WEB_IMAGE=deliverei-loadtest/web:local
+MIGRATOR_IMAGE=deliverei-loadtest/migrator:local
+POSTGRES_IMAGE=deliverei-loadtest/postgres:local
 EOF
 }
 
@@ -127,7 +127,7 @@ cmd_up() {
   write_env
   log "postgres"
   dc up -d --wait --wait-timeout 180 postgres
-  log "migrations (almoseis_migrator_login)"
+  log "migrations (deliverei_migrator_login)"
   dc --profile tools run --rm migrator
   log "api, web e caddy"
   dc up -d --wait --wait-timeout 240 api web caddy
@@ -136,15 +136,15 @@ cmd_up() {
 
 cmd_seed() {
   local port; port="$(envval PG_LOCAL_PORT)"
-  local app="Host=127.0.0.1;Port=$port;Database=almoseis;Username=almoseis_app_login;Password=$(envval ALMOSEIS_APP_DB_PASSWORD)"
-  local platform="Host=127.0.0.1;Port=$port;Database=almoseis;Username=almoseis_platform_login;Password=$(envval ALMOSEIS_PLATFORM_DB_PASSWORD)"
+  local app="Host=127.0.0.1;Port=$port;Database=deliverei;Username=deliverei_app_login;Password=$(envval DELIVEREI_APP_DB_PASSWORD)"
+  local platform="Host=127.0.0.1;Port=$port;Database=deliverei;Username=deliverei_platform_login;Password=$(envval DELIVEREI_PLATFORM_DB_PASSWORD)"
   dotnet run --project "$(winpath "$LOAD_DIR/seed")" -c Release -- --app-conn "$app" --platform-conn "$platform" \
     --api "http://127.0.0.1:$(envval HTTP_PORT)" --api-host api.localhost --tenants "$TENANTS" --out "$(winpath "$OUT/seed.json")"
 }
 
 psql_platform() {
-  docker exec -e PGPASSWORD="$(envval ALMOSEIS_PLATFORM_DB_PASSWORD)" "$PROJECT-postgres-1" \
-    psql -h 127.0.0.1 -U almoseis_platform_login -d almoseis -At -F ',' -c "$1"
+  docker exec -e PGPASSWORD="$(envval DELIVEREI_PLATFORM_DB_PASSWORD)" "$PROJECT-postgres-1" \
+    psql -h 127.0.0.1 -U deliverei_platform_login -d deliverei -At -F ',' -c "$1"
 }
 
 cmd_run() {
@@ -170,7 +170,7 @@ cmd_run() {
   trap 'kill $stats_pid $outbox_pid 2>/dev/null || true' RETURN
 
   log "k6 $label (multiplicador $mult) em $K6_IMAGE, CPUs $LOAD_K6_CPUSET; VM em $LOAD_CPUSET"
-  docker run --rm --name "$PROJECT-k6" --label almoseis.loadtest=true --network "${PROJECT}_default" \
+  docker run --rm --name "$PROJECT-k6" --label deliverei.loadtest=true --network "${PROJECT}_default" \
     --cpuset-cpus "$LOAD_K6_CPUSET" -v "$(winpath "$LOAD_DIR"):/load" \
     -e LOAD_MULTIPLIER="$mult" -e RUN_LABEL="$label" -e TENANTS="$TENANTS" \
     -e SLOT_SECONDS="${SLOT_SECONDS:-120}" -e PEAK_SLOT_SECONDS="${PEAK_SLOT_SECONDS:-180}" \
@@ -200,7 +200,7 @@ cmd_down() {
 
 cmd_clean() {
   cmd_down || true
-  local ids; ids="$(docker images -q --filter label=almoseis.loadtest=true | sort -u)"
+  local ids; ids="$(docker images -q --filter label=deliverei.loadtest=true | sort -u)"
   [ -n "$ids" ] && docker image rm -f $ids || true
   if [ "${REMOVE_K6_IMAGE:-true}" = true ]; then docker image rm "$K6_IMAGE" 2>/dev/null || true; fi
   rm -f "$ENV_FILE" "$IMAGES_FILE"

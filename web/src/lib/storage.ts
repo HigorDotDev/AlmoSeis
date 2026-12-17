@@ -5,7 +5,7 @@ import type { DeliveryAddressInput, ExpectedPaymentMethod } from './api/types';
  * Tudo o que a página guarda fica **só** no `localStorage` deste navegador (ADR-0052 item 6), por restaurante.
  * Nunca vai para o servidor fora do próprio pedido. "Esquecer meus dados" apaga tudo.
  */
-const PREFIX = 'almoseis:';
+const PREFIX = 'deliverei:';
 const key = (kind: string, slug: string) => `${PREFIX}${kind}:${slug}`;
 
 function read<T>(k: string): T | null {

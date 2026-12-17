@@ -1,5 +1,5 @@
 {
-  "name": "almoseis-mobile",
+  "name": "deliverei-mobile",
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
@@ -27,6 +27,7 @@
     "expo-notifications": "~58.1.9",
     "expo-router": "~58.0.27",
     "expo-secure-store": "~58.0.2",
+    "expo-splash-screen": "~58.0.15",
     "expo-sqlite": "~58.0.14",
     "expo-status-bar": "~58.0.4",
     "qrcode-generator": "^2.0.4",

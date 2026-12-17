@@ -12,8 +12,8 @@ A plataforma trata dados de três grupos: proprietários e funcionários (usuár
 ## Decisão
 
 1. **Papéis:**
-   - Para os dados de **consumidores finais**, o estabelecimento é **controlador** e a AlmoSeis é **operadora**. Isso fica formalizado num contrato de tratamento de dados aceito no cadastro.
-   - Para os dados de **usuários** (login, perfis, auditoria de ações), a AlmoSeis é controladora.
+   - Para os dados de **consumidores finais**, o estabelecimento é **controlador** e a Deliverei é **operadora**. Isso fica formalizado num contrato de tratamento de dados aceito no cadastro.
+   - Para os dados de **usuários** (login, perfis, auditoria de ações), a Deliverei é controladora.
 2. **Minimização:**
    - `Customer` guarda só nome, telefone, endereço e observação.
    - **Auditoria e logs não gravam telefone nem endereço.** Referenciam `CustomerId`.

@@ -214,7 +214,7 @@ export default function SignupScreen() {
 
       {step === 2 ? (
         <>
-          <Text>Você terá 7 dias para usar o AlmoSeis com todas as funções. Ao continuar, você aceita os Termos de Uso e a Política de Privacidade.</Text>
+          <Text>Você terá 7 dias para usar o Deliverei com todas as funções. Ao continuar, você aceita os Termos de Uso e a Política de Privacidade.</Text>
           <Row style={{ justifyContent: 'space-between' }}>
             <Text style={{ flex: 1 }}>Li e aceito os termos</Text>
             <Switch value={accepted} onValueChange={setAccepted} accessibilityLabel="Aceito os termos" />

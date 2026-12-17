@@ -1,6 +1,6 @@
 /**
  * Web (ADR-0053 §3.8, 06 §6.3 "App no navegador"): o `deviceSecret` está no cookie `HttpOnly`
- * `__Secure-almoseis-ds` e só é enviado para rotas sob `/api/v1/auth`. Por isso a lista de funcionários usa
+ * `__Secure-deliverei-ds` e só é enviado para rotas sob `/api/v1/auth`. Por isso a lista de funcionários usa
  * `GET /auth/shared-device/employees` (installationId na query, tenant no `X-Tenant-Id`) e o `pin-login` vai
  * sem `X-Device-Secret`. `credentials: 'include'` vem do `transport.web.ts` (todas as rotas `/auth/*`).
  */

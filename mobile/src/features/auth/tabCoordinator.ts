@@ -9,8 +9,8 @@
  */
 import type { Tokens } from '@/api/types';
 
-export const REFRESH_LOCK_NAME = 'almoseis.auth.refresh';
-export const SESSION_CHANNEL_NAME = 'almoseis.session';
+export const REFRESH_LOCK_NAME = 'deliverei.auth.refresh';
+export const SESSION_CHANNEL_NAME = 'deliverei.session';
 /** Access token que vence em menos que isso não é reaproveitado. */
 const MIN_REMAINING_MS = 30_000;
 

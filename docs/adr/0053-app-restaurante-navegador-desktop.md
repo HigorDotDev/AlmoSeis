@@ -36,7 +36,7 @@ Sem esta decisão, cada agente adaptaria o app à web do seu jeito: tokens em `l
 
 | Item | Decisão |
 |---|---|
-| Endereço | `app.{dominio}` em produção e `app-homolog.{dominio}` em homologação. Com o domínio atual do `09-devops.md`, ficam `app.almoseis.app` e `app-homolog.almoseis.app`. O domínio final depende da Q-07 do EP-002 |
+| Endereço | `app.{dominio}` em produção e `app-homolog.{dominio}` em homologação. Com o domínio atual do `09-devops.md`, ficam `app.deliverei.app` e `app-homolog.deliverei.app`. O domínio final depende da Q-07 do EP-002 |
 | API | `api.{dominio}` / `api-homolog.{dominio}`, como já previsto. O app web e a API são **origens diferentes do mesmo *site*** (mesmo domínio registrável), o que permite cookie `SameSite=Strict` (§3) |
 | Hospedagem | Recomendação: **Azure Static Web Apps**, com arquivos estáticos e sem servidor. O build é só HTML, JS e assets, sem dados nem renderização no servidor. Por isso a limitação do SWA para Next.js citada no ADR-0051 não se aplica aqui. Alternativa: Container App com nginx no mesmo Environment da API (ADR-0037), ao custo de 1 réplica. O plano (Free ou Standard) fica na Q-22 |
 | DNS | No Cloudflare, como no ADR-0051 |
@@ -51,7 +51,7 @@ O mobile continua **exatamente** como está: tokens e `deviceSecret` no SecureSt
 1. **Identificação da plataforma:** o app web envia o header que já existe, `X-App-Platform: WEB` (ADR-0035). Não cria um header novo. A API só usa o fluxo de cookie quando `X-App-Platform = WEB`. Nas outras plataformas, ignora cookies de sessão.
 2. **Access token só em memória**, na aba. Ao recarregar a página ou abrir outra aba, o app pede um novo pelo `/auth/refresh`.
 3. **Refresh token em cookie**, nunca no corpo da resposta para a web:
-   - nome `__Secure-almoseis-rt`, `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`, sem `Domain` (cookie só do host da API, que separa homologação de produção), `Max-Age` igual à validade do refresh (30 dias, rotativo, ADR-0027);
+   - nome `__Secure-deliverei-rt`, `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`, sem `Domain` (cookie só do host da API, que separa homologação de produção), `Max-Age` igual à validade do refresh (30 dias, rotativo, ADR-0027);
    - é emitido por `login`, `signup`, `pin-login`, `switch-tenant`, aceite de convite e `refresh`. Na web, o campo `refreshToken` do objeto `Tokens` vem `null` e o resto não muda;
    - `/auth/refresh` e `/auth/logout` leem o refresh do cookie quando a plataforma é `WEB`. Um `refreshToken` no corpo vindo da web é recusado (`422`);
    - o refresh token continua ligado ao `installationId`, com rotação e revogação da família no reuso, como no ADR-0027;
@@ -65,7 +65,7 @@ O mobile continua **exatamente** como está: tokens e `deviceSecret` no SecureSt
 6. **Várias abas:** a renovação é feita por uma aba de cada vez (Web Locks API, `navigator.locks`). Quem obtém o lock e vê que outra aba acabou de renovar reaproveita o resultado, avisado pelo `BroadcastChannel`. Sem isso, duas abas renovando juntas apresentariam o mesmo refresh e o servidor revogaria a família inteira (ADR-0027).
 7. **`installationId`:** não é segredo. Fica em `localStorage`, gerado uma vez com `crypto.randomUUID()`. Se o navegador for limpo, nasce outro: a pessoa entra de novo e o aparelho compartilhado é registrado de novo.
 8. **Aparelho compartilhado com PIN: suportado na web.** Recomendação do agente, a confirmar na Q-24. O computador do balcão é justamente o aparelho que vários funcionários usam. Sem PIN, a equipe volta a usar uma conta só, que é o problema que o ADR-0027 resolve.
-   - O `deviceSecret` vai em um cookie separado, `__Secure-almoseis-ds`, `HttpOnly; Secure; SameSite=Strict`, sem `Domain`, emitido por `POST /devices/shared` quando a plataforma é `WEB` (e **fora** do corpo da resposta).
+   - O `deviceSecret` vai em um cookie separado, `__Secure-deliverei-ds`, `HttpOnly; Secure; SameSite=Strict`, sem `Domain`, emitido por `POST /devices/shared` quando a plataforma é `WEB` (e **fora** do corpo da resposta).
    - Os dois usos do segredo (lista de funcionários e `pin-login`) ficam sob o mesmo prefixo, para que o `Path` do cookie seja restrito. Na web, a lista de funcionários é `GET /api/v1/auth/shared-device/employees?installationId=…`, com a mesma resposta da rota atual (06 §6.3).
    - Na web o segredo vem **só** do cookie: `X-Device-Secret` é ignorado e não está na lista de headers do CORS.
    - "Deixar de usar como compartilhado" chama `DELETE /api/v1/auth/shared-device`, que só apaga o cookie (o JavaScript não apaga cookie `HttpOnly`). Revogar no servidor continua pela rota de revogação do aparelho.
@@ -106,7 +106,7 @@ O mobile continua **exatamente** como está: tokens e `deviceSecret` no SecureSt
 2. Na web não há loja nem EAS Update: cada deploy já entrega a versão nova a quem abre ou recarrega a página. Só uma aba aberta há muito tempo fica com o código antigo.
 3. **`426 AppVersionUnsupported` na web:**
    - o app grava os rascunhos pendentes de *debounce* e recarrega a página (`location.reload()`) **uma vez**, com uma marca na `sessionStorage` para evitar laço;
-   - se depois de recarregar ainda receber `426` (o deploy do app web está atrasado em relação à API), mostra a tela bloqueante "Estamos atualizando o AlmoSeis. Tente de novo em alguns minutos", com o botão "Recarregar" e sem link de loja.
+   - se depois de recarregar ainda receber `426` (o deploy do app web está atrasado em relação à API), mostra a tela bloqueante "Estamos atualizando o Deliverei. Tente de novo em alguns minutos", com o botão "Recarregar" e sem link de loja.
 4. Ordem de deploy: a API sai compatível com o app web em produção; o app web sai depois; só então a versão mínima de `WEB` sobe.
 
 ### 7. Conexão, tempo real e alertas no desktop (complementa os ADRs 0036 e 0049)
@@ -115,7 +115,7 @@ O mobile continua **exatamente** como está: tokens e `deviceSecret` no SecureSt
    - A API fecha a conexão do hub quando o access token vence (`CloseOnAuthenticationExpiration`). O app renova o token antes de reconectar e, se a reconexão automática desistir, tenta de novo com espera. Sem isso, uma aba aberta por dias ficaria conectada com o token vencido.
 2. **Som:** o navegador só toca áudio depois de uma interação na página. A cada carregamento, enquanto o som estiver bloqueado, o app mostra a faixa **"Som desativado neste navegador — Ativar som"**, e um clique libera o áudio. Depois disso, o som toca mesmo com a aba oculta. Valem os mesmos sons e regras: pedido novo na cozinha (ADR-0036) e o som próprio dos pedidos do site (ADR-0049, item 9).
 3. **Tela ligada:** na aba Pedidos, a Wake Lock API (pela implementação web do `expo-keep-awake` ou por um `.web.ts`), readquirida ao voltar a aba para a frente. Fora do Chrome e do Edge, segue sem ela.
-4. **Com a aba oculta:** o título da aba mostra o contador ("(2) Novos do site · AlmoSeis"). Recomendação P1: notificação **local** do navegador (Notifications API, sem servidor de push) para pedido do site aguardando aceite, com a aba aberta. Segue o mesmo conteúdo mínimo do ADR-0049 (sem nome, telefone, endereço nem valor) e a permissão é pedida no mesmo momento do ADR-0049, item 6.
+4. **Com a aba oculta:** o título da aba mostra o contador ("(2) Novos do site · Deliverei"). Recomendação P1: notificação **local** do navegador (Notifications API, sem servidor de push) para pedido do site aguardando aceite, com a aba aberta. Segue o mesmo conteúdo mínimo do ADR-0049 (sem nome, telefone, endereço nem valor) e a permissão é pedida no mesmo momento do ADR-0049, item 6.
 5. **Web Push (VAPID) com o navegador fechado: fica para depois** (P2, Q-26). Motivos:
    - no Windows, o push só chega se o processo do navegador continuar rodando em segundo plano, o que nem sempre acontece;
    - exige *service worker*, chaves VAPID e um segundo caminho de envio no módulo Notifications, porque o push da Expo não atende a web;
@@ -175,7 +175,7 @@ O ADR-0017 vale igual na web. O app no navegador **não mostra preço, botão ne
   - **segundo plano:** não há alerta com o navegador fechado, e a aba pode ser suspensa. Mitigação: SignalR com a aba oculta, título com contador, notificação local, orientação de onboarding e expiração visível do pedido do site (§7). Web Push depois;
   - **aparelho de entrada:** não se aplica, porque o alvo é um computador. O build web não tem a meta de tamanho da página pública (RNF-201).
 - **Sem uso offline ao recarregar:** sem *service worker* com cache, um F5 com a internet caída não abre o app. Com a aba já aberta, o comportamento é o do celular (cache e rascunhos, ADR-0010). Revisitar se o piloto mostrar o problema (Q-27).
-- **Dados no navegador (ADR-0024):** o cache persistido inclui nomes e telefones de clientes do fiado. No computador do balcão, qualquer pessoa ou extensão com acesso ao perfil do navegador consegue lê-los. Mitigação: sair da conta apaga os dados do tenant; o onboarding orienta usar um perfil de navegador só para o AlmoSeis, instalado como PWA, e sem extensões.
+- **Dados no navegador (ADR-0024):** o cache persistido inclui nomes e telefones de clientes do fiado. No computador do balcão, qualquer pessoa ou extensão com acesso ao perfil do navegador consegue lê-los. Mitigação: sair da conta apaga os dados do tenant; o onboarding orienta usar um perfil de navegador só para o Deliverei, instalado como PWA, e sem extensões.
 - **Login pessoal no computador compartilhado:** um proprietário que entra pela própria conta e não sai deixa o acesso dele aberto por até 30 dias. Mitigação: orientar o modo compartilhado com PIN no balcão (Q-25).
 - Trabalho novo:
   - API: CORS, cookies, CSRF, `WEB` em `X-App-Platform`, `MinSupportedAppVersion` e `SharedDevice.platform`, e a rota do aparelho compartilhado sob `/auth`;
@@ -192,5 +192,5 @@ O ADR-0017 vale igual na web. O app no navegador **não mostra preço, botão ne
 
 ## Complementado por ADR-0060 (2026-11-27)
 
-- **§2 (onde é servido):** no piloto, o build estático vai para o **Cloudflare Pages** (projetos `almoseis-app` e `almoseis-app-homolog`, plano gratuito), no lugar do Azure Static Web Apps, em `app.{dominio}` e `app-homolog.{dominio}`. Os cabeçalhos (CSP com a API e as imagens do ambiente, `noindex`, `no-cache` no HTML e cache longo nos arquivos com hash) ficam em `infra/pages/_headers`.
+- **§2 (onde é servido):** no piloto, o build estático vai para o **Cloudflare Pages** (projetos `deliverei-app` e `deliverei-app-homolog`, plano gratuito), no lugar do Azure Static Web Apps, em `app.{dominio}` e `app-homolog.{dominio}`. Os cabeçalhos (CSP com a API e as imagens do ambiente, `noindex`, `no-cache` no HTML e cache longo nos arquivos com hash) ficam em `infra/pages/_headers`.
 - **§2 (deploy) e §6.4 (ordem):** o workflow é o `app-web-pages.yml` (no lugar do `mobile-web.yml`). Na tag `v*` ele roda **depois** do deploy da API, dentro do `deploy.yml`, e a versão mínima de `WEB` só sobe depois.

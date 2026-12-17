@@ -152,7 +152,7 @@ export function InviteScreen() {
   const created = invite.data;
 
   const share = (inv: Invitation) =>
-    void Share.share({ message: `Você foi convidado para usar o AlmoSeis em ${tenantName}. Baixe o app e use o código ${inv.code} ou abra ${inv.link}` });
+    void Share.share({ message: `Você foi convidado para usar o Deliverei em ${tenantName}. Baixe o app e use o código ${inv.code} ou abra ${inv.link}` });
 
   return (
     <Screen>

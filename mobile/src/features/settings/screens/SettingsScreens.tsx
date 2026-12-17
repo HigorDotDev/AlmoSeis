@@ -286,7 +286,7 @@ export function AuditScreen() {
         return (
           <Card key={l.id}>
             <Text>
-              {l.actor?.displayName ?? (l.origin === 'PLATFORM_ADMIN' ? 'Suporte AlmoSeis' : l.origin === 'WEB' ? 'Cliente' : 'Sistema')} {operationText[l.operationType] ?? l.operationType}
+              {l.actor?.displayName ?? (l.origin === 'PLATFORM_ADMIN' ? 'Suporte Deliverei' : l.origin === 'WEB' ? 'Cliente' : 'Sistema')} {operationText[l.operationType] ?? l.operationType}
               {amount ? ` ${formatBRL(amount)}` : ''}
             </Text>
             <Text variant="small" muted>

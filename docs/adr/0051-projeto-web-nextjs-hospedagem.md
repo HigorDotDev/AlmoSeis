@@ -32,7 +32,7 @@ O repositório já tem `backend/` (.NET), `mobile/` (Expo, TypeScript) e `infra/
 4. Mesma família de bibliotecas do app quando fizer sentido: TanStack Query, React Hook Form + Zod. Sem biblioteca de componentes pesada. O design segue `docs/10-ux.md` (o `ux-agent` define as telas da página).
    - *(2026-11-20:)* **TanStack Query, React Hook Form e Zod não foram usados.** As dependências de produção são só `next`, `react`, `react-dom` e `server-only`, para manter o bundle leve (item 5). Os poucos fetches usam um cliente próprio e hooks simples, e a validação é feita à mão. O servidor revalida tudo.
 5. **Metas** (RNF-201): JavaScript inicial ≤ 150 KB comprimido na rota `/{slug}`; LCP ≤ 2,5 s em 4G num Android de entrada; funciona sem fontes externas; acessibilidade WCAG 2.1 AA.
-6. **Hospedagem:** um segundo Container App, **`almoseis-web`**, no mesmo Container Apps Environment da API (Brazil South, ADR-0037), imagem no ghcr.io, **mínimo de 1 réplica** (o robô do WhatsApp desiste se a primeira resposta demorar, então não usamos scale-to-zero).
+6. **Hospedagem:** um segundo Container App, **`deliverei-web`**, no mesmo Container Apps Environment da API (Brazil South, ADR-0037), imagem no ghcr.io, **mínimo de 1 réplica** (o robô do WhatsApp desiste se a primeira resposta demorar, então não usamos scale-to-zero).
 7. **Cloudflare na frente** da página (DNS e CDN dos arquivos estáticos `/_next/static`, com cache longo), aproveitando a conta já usada para o R2 e o Turnstile. O HTML não é cacheado na borda.
 8. **Domínio:** lacuna. Estrutura proposta: `{dominio}` para a página e o marketplace, `api.{dominio}` para a API (já previsto em `docs/09-devops.md`) e `homolog.{dominio}` para homologação.
 9. **CI/CD:** workflow `web.yml` no GitHub Actions: lint, tipos, testes, build da imagem, deploy em homologação automático e em produção por aprovação (mesmo fluxo da API). Mudanças em `packages/shared` disparam os testes do app e da página.
@@ -57,13 +57,13 @@ O repositório já tem `backend/` (.NET), `mobile/` (Expo, TypeScript) e `infra/
 
 ## Implementação (2026-11-20)
 
-- **Dados do navegador por slug** (ADR-0052 item 6): carrinho, dados do cliente ("Lembrar meus dados") e pedidos recentes ficam no `localStorage`, com o prefixo `almoseis:` e uma chave por restaurante (slug). Os pedidos recentes são até 10 por restaurante, dentro da validade do acompanhamento. A tentativa de envio em andamento (`Idempotency-Key` + corpo) fica no `sessionStorage`, para o reenvio usar a mesma chave mesmo depois de recarregar a página. "Esquecer meus dados" apaga tudo com o prefixo, de todos os restaurantes. Nada vai para o servidor fora do envio.
+- **Dados do navegador por slug** (ADR-0052 item 6): carrinho, dados do cliente ("Lembrar meus dados") e pedidos recentes ficam no `localStorage`, com o prefixo `deliverei:` e uma chave por restaurante (slug). Os pedidos recentes são até 10 por restaurante, dentro da validade do acompanhamento. A tentativa de envio em andamento (`Idempotency-Key` + corpo) fica no `sessionStorage`, para o reenvio usar a mesma chave mesmo depois de recarregar a página. "Esquecer meus dados" apaga tudo com o prefixo, de todos os restaurantes. Nada vai para o servidor fora do envio.
 - **Rotas:** `/{slug}` (perfil e cardápio), `/{slug}/carrinho` (carrinho, entrega e envio) e `/{slug}/pedido/{token}` (acompanhamento). A raiz `/` é só um aviso sem indexação, reservada ao marketplace (ADR-0044 item 17).
 - **Hospedagem, Cloudflare, CI/CD e domínio** (itens 6 a 9): ainda não implementados. Não há Container App, Dockerfile nem workflow de `web/`. Continuam como decisão, e a Q-07 segue aberta.
 
 ## Complementado por ADR-0060 (2026-11-27)
 
-- **Item 6 (hospedagem):** no piloto, a página roda como contêiner `web` (imagem `almoseis-web`, Next.js *standalone*, por ambiente por causa das `NEXT_PUBLIC_*`) na VM de cada ambiente, atrás do Caddy, sempre ativa. O Container App `almoseis-web` fica para o alvo futuro.
+- **Item 6 (hospedagem):** no piloto, a página roda como contêiner `web` (imagem `deliverei-web`, Next.js *standalone*, por ambiente por causa das `NEXT_PUBLIC_*`) na VM de cada ambiente, atrás do Caddy, sempre ativa. O Container App `deliverei-web` fica para o alvo futuro.
 - **Item 7 (Cloudflare na frente):** no piloto, o DNS da página fica na Cloudflare em modo *DNS only*. O Caddy emite o certificado e vê o IP real do cliente. O proxy e o cache de borda de `/_next/static` ficam para depois.
 - **Item 9 (CI/CD):** `web-ci.yml` (tipos, testes, fumaça do build) e o deploy dentro do `deploy.yml`, junto com a API.
 - **Item 10:** métricas por OpenTelemetry só se `Otel:Endpoint` estiver configurado.

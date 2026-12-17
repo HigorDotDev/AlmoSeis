@@ -1,4 +1,4 @@
-# AlmoSeis — app mobile
+# Deliverei — app mobile
 
 App Expo (SDK 58, React Native 0.88, New Architecture, Hermes) descrito em `../docs/08-mobile.md`.
 

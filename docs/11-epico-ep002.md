@@ -2,7 +2,7 @@
 
 > **Nota de precedência (2026-11-19):** as decisões deste épico estão nos ADRs 0044–0053 (`docs/adr/README.md`), todos `Proposto`. **Onde houver diferença, o ADR prevalece.** O EP-002 substitui o esboço "Atendimento automatizado" do §15 do EP-001: o chatbot de WhatsApp deu lugar a uma página web que o restaurante envia pelo WhatsApp.
 
-**Produto:** AlmoSeis — página pública de pedidos por restaurante  
+**Produto:** Deliverei — página pública de pedidos por restaurante  
 **Versão:** 1.0 — Requisitos iniciais  
 **Status:** Planejamento  
 **Plataformas:** web (consumidor, navegador do celular); Android, iOS e navegador do desktop (restaurante, app existente, ADR-0053)  
@@ -206,7 +206,7 @@ O mesmo app do restaurante (`mobile/`, Expo Router) roda no navegador do computa
 - RN-216.8: Com a aba aberta, mesmo oculta, o app continua conectado e toca o som de pedido novo e de pedido do site. O som é liberado por um clique em "Ativar som" a cada abertura. O título da aba mostra quantos pedidos do site aguardam aceite.
 - RN-216.9: Na aba Pedidos, a tela fica ligada (Wake Lock).
 - RN-216.10: Sem push com o navegador fechado nesta fase (Web Push depois, Q-26).
-- RN-216.11: `426` na web recarrega a página uma vez. Se o erro persistir, mostra "Estamos atualizando o AlmoSeis", sem link de loja.
+- RN-216.11: `426` na web recarrega a página uma vez. Se o erro persistir, mostra "Estamos atualizando o Deliverei", sem link de loja.
 - RN-216.12: Como no celular, o app no navegador não mostra preço nem link de compra da assinatura (ADR-0017).
 - RN-216.13: Todas as ações funcionam com mouse e teclado físico (`Enter` confirma, `Esc` fecha, PIN e gramas pelo teclado). Atalhos de teclado ficam fora.
 
@@ -223,8 +223,8 @@ O mesmo app do restaurante (`mobile/`, Expo Router) roda no navegador do computa
 
 ## RF-211 — Pagamento online com split (Fase 2)
 
-- RN-211.1: "Pagar agora" por Pix (QR na página) ou cartão (checkout do provedor). A AlmoSeis nunca recebe dados de cartão (ADR-0050).
-- RN-211.2: A cobrança é emitida pela **subconta do restaurante**, com split da comissão para a AlmoSeis.
+- RN-211.1: "Pagar agora" por Pix (QR na página) ou cartão (checkout do provedor). A Deliverei nunca recebe dados de cartão (ADR-0050).
+- RN-211.2: A cobrança é emitida pela **subconta do restaurante**, com split da comissão para a Deliverei.
 - RN-211.3: Pagamento confirmado por webhook → pedido pago, aceito pelo sistema, numerado e enviado à cozinha.
 - RN-211.4: Pix com validade de 15 min (*a confirmar*). Pagamento que chega depois do prazo ou do fechamento é estornado automaticamente.
 - RN-211.5: O valor online é sempre o total. Sem pagamento parcial online.
@@ -235,7 +235,7 @@ O mesmo app do restaurante (`mobile/`, Expo Router) roda no navegador do computa
 |---|---:|
 | Pedido (2 marmitas M + refrigerante + entrega 4,5 km) | R$ 45,60 |
 | Taxa Pix do Asaas (a confirmar) | − R$ 1,08 |
-| Comissão AlmoSeis: 2% do líquido (ilustrativo) | − R$ 0,89 |
+| Comissão Deliverei: 2% do líquido (ilustrativo) | − R$ 0,89 |
 | **Restaurante recebe** | **R$ 43,63** |
 
 ---
@@ -356,7 +356,7 @@ Este épico **não** altera agora os documentos abaixo. Cada agente atualiza o s
 | `06-contratos-api.md` | `backend-agent` (contrato) | Rotas `/public/*` com exemplos JSON; `POST /orders/{id}/accept`, `/reject`, `PATCH /orders/{id}/fulfillment`; `/storefront`; `PUT /devices/push-token`; novos `errorCode`s (`StoreNotFound`, `StoreUnavailable`, `CartChanged`, `OutOfDeliveryArea`, `DeliveryQuoteChanged`, `TooManyPendingOrders`, `WebOrderExpired`, `OrderAlreadyDispatched`, `TrackingExpired`); permissões novas na §6.2; eventos novos na §6.14; Fase 2: recebedor, cobrança e webhook de pedidos |
 | `07-backend.md` | `backend-agent` | `ITenantContext.Source`, middleware das rotas públicas, `IPublicHandler` + teste de arquitetura, jobs de expiração e retenção, envio de push pelo outbox, `IGeocoder`/`IRouteDistanceProvider`, Fase 2 `IOrderPaymentGateway` |
 | `08-mobile.md` | `mobile-agent` | Faixa "Novos do site", aceite/recusa, selo "Site", status de atendimento, tela "Página de pedidos", mapa para confirmar o endereço, push (permissão, canal, som, registro do token), uso do `packages/shared` |
-| `09-devops.md` | `devops-agent` | Container App `almoseis-web`, workflow `web.yml`, DNS e CDN no Cloudflare, segredos novos, alertas de mapas e de push, credenciais FCM/APNs no EAS |
+| `09-devops.md` | `devops-agent` | Container App `deliverei-web`, workflow `web.yml`, DNS e CDN no Cloudflare, segredos novos, alertas de mapas e de push, credenciais FCM/APNs no EAS |
 | `10-ux.md` | `ux-agent` | Telas da página (perfil, cardápio, carrinho, endereço, confirmação, acompanhamento) e as novas telas do app |
 
 ### 6.1 Pelo ADR-0053 (app do restaurante no navegador)
@@ -365,11 +365,11 @@ Este épico **não** altera agora os documentos abaixo. Cada agente atualiza o s
 |---|---|---|
 | `04-modelo-dados.md` | `database-agent` | `SharedDevice.Platform` e a plataforma do refresh token (ou da instalação) com o valor `WEB`; `PushRegistration.Platform` prevê `WEB` só quando entrar o Web Push |
 | `05-ddl.md` | `database-agent` | `CHECK` dos campos de plataforma com `WEB` (`shared_device`, `refresh_token` ou equivalente). Sem tabela nova |
-| `06-contratos-api.md` | `backend-agent` (contrato) | `X-App-Platform: WEB`; `Tokens.refreshToken = null` na web + `Set-Cookie` de exemplo (`__Secure-almoseis-rt`, `Path=/api/v1/auth`); `/auth/refresh` e `/auth/logout` lendo o cookie (refresh no corpo vindo da web → `422`); `POST /devices/shared` sem `deviceSecret` no corpo e com o cookie `__Secure-almoseis-ds`; a rota da lista de funcionários do aparelho compartilhado sob `/auth` para a web; `403` por `Origin` não permitido (`errorCode` novo, por exemplo `OriginNotAllowed`); headers expostos pelo CORS (`ETag`, `Location`, `Retry-After`); `426` na web sem `storeUrl` |
+| `06-contratos-api.md` | `backend-agent` (contrato) | `X-App-Platform: WEB`; `Tokens.refreshToken = null` na web + `Set-Cookie` de exemplo (`__Secure-deliverei-rt`, `Path=/api/v1/auth`); `/auth/refresh` e `/auth/logout` lendo o cookie (refresh no corpo vindo da web → `422`); `POST /devices/shared` sem `deviceSecret` no corpo e com o cookie `__Secure-deliverei-ds`; a rota da lista de funcionários do aparelho compartilhado sob `/auth` para a web; `403` por `Origin` não permitido (`errorCode` novo, por exemplo `OriginNotAllowed`); headers expostos pelo CORS (`ETag`, `Location`, `Retry-After`); `426` na web sem `storeUrl` |
 | `07-backend.md` | `backend-agent` | Políticas CORS (app do restaurante com credenciais × página pública sem credenciais) por configuração; conferência de `Origin` no hub do SignalR; serviço de emissão e leitura de cookies de sessão por plataforma; filtro anti-CSRF nas rotas com cookie; `MinSupportedAppVersion` para `WEB`; o log nunca grava o header `Cookie`; testes de segurança listados no ADR-0053 |
 | `08-mobile.md` | `mobile-agent` | Alvo web no §8.1 (`react-native-web`, `metro.config.js` com `wasm`, `web.output: "single"`, manifesto PWA); `secure.web.ts` (access token em memória, `installationId` em `localStorage`); repositório local `.web.ts` sobre IndexedDB e o persister do TanStack Query; Web Locks + `BroadcastChannel` para refresh e logout entre abas; `fetch` com `credentials: 'include'` só na web; SignalR conectado com a aba oculta; faixa "Ativar som", Wake Lock, título da aba com contador; abas superiores sem `react-native-pager-view`; teclado físico no PIN e no quilo; `426` → recarregar; E2E web (Playwright) |
 | `09-devops.md` | `devops-agent` | Static Web Apps (ou Container App com nginx) para `app.` e `app-homolog.`; DNS no Cloudflare; `staticwebapp.config.json` com CSP, cache e rota de volta para `index.html`; workflow `mobile-web.yml` (homolog automático, produção por aprovação, depois da API); `Cors:RestaurantAppOrigins` por ambiente; `MinSupportedAppVersion:WEB` |
-| `10-ux.md` | `ux-agent` | Layout de tablet nas larguras de desktop, estados de foco e *hover*, faixa "Ativar som", aviso de navegador não testado, tela "Estamos atualizando o AlmoSeis" |
+| `10-ux.md` | `ux-agent` | Layout de tablet nas larguras de desktop, estados de foco e *hover*, faixa "Ativar som", aviso de navegador não testado, tela "Estamos atualizando o Deliverei" |
 
 ---
 
@@ -471,7 +471,7 @@ Como proprietário, quero compartilhar o link no WhatsApp e imprimir um QR code 
 
 ### US-212 — Atender pelo computador do balcão
 
-Como atendente, quero usar o AlmoSeis no navegador do computador do balcão, com tela grande, mouse e teclado, para lançar pedidos e aceitar os do site sem largar o WhatsApp Web.
+Como atendente, quero usar o Deliverei no navegador do computador do balcão, com tela grande, mouse e teclado, para lançar pedidos e aceitar os do site sem largar o WhatsApp Web.
 
 ### US-213 — Trocar de funcionário no computador do balcão
 
@@ -531,12 +531,12 @@ Como caixa, quero ver o recebido online separado do dinheiro para que a conferê
 | R-206 | Limite do período de avaliação do Asaas (R$ 2.000 por subconta em 60 dias, cerca de 44 pedidos de R$ 45) | Piloto curto do pagamento online e adequação ao BaaS em paralelo (ADR-0050) |
 | R-207 | Asaas exigir CPF do pagador | Confirmar antes da Fase 2; pedir CPF só no "Pagar agora" |
 | R-208 | Chargeback com split sem regra clara | Confirmar com o Asaas antes de liberar cartão |
-| R-209 | Enquadramento regulatório se a AlmoSeis receber o valor cheio | Cobrança emitida pela subconta do restaurante (ADR-0050) |
+| R-209 | Enquadramento regulatório se a Deliverei receber o valor cheio | Cobrança emitida pela subconta do restaurante (ADR-0050) |
 | R-210 | Telefone de outra pessoa digitado no pedido | Vínculo com `Customer` sem alterar dados, aviso "telefone não verificado" (ADR-0044) |
 | R-211 | Lojas de apps questionarem a comissão exibida no app | Venda de bem físico; confirmar com as diretrizes, como no ADR-0017 |
 | R-212 | Aba do navegador suspensa (guias suspensas do Edge, Economia de memória do Chrome) ou navegador fechado: pedido do site expira sem ninguém ver | SignalR com a aba oculta, contador no título, notificação local (P1), onboarding com a exceção de suspensão, expiração visível; Web Push depois (ADR-0053) |
 | R-213 | Navegador limpo apaga rascunhos e pendências de resultado desconhecido | `navigator.storage.persist()`, PWA instalado, pendência conferível pelo histórico do pedido (ADR-0053) |
-| R-214 | Dados de clientes (fiado) no cache do navegador de um computador usado para outras coisas, inclusive por extensões | Sair apaga os dados do tenant; perfil de navegador só para o AlmoSeis, sem extensões; CSP restrita (ADR-0053) |
+| R-214 | Dados de clientes (fiado) no cache do navegador de um computador usado para outras coisas, inclusive por extensões | Sair apaga os dados do tenant; perfil de navegador só para o Deliverei, sem extensões; CSP restrita (ADR-0053) |
 | R-215 | Proprietário entra com a própria conta no computador do balcão e não sai (sessão de 30 dias com permissões de dono) | Modo compartilhado com PIN no balcão, orientado no onboarding (Q-25) |
 | R-216 | Bibliotecas do Expo sem suporte web completo (abas, tela ligada, áudio) | Arquivos `.web.ts` atrás da mesma interface; confirmar no spike antes de detalhar o `08` |
 
@@ -566,8 +566,8 @@ Precisam de decisão do usuário antes do código que depende delas ir para prod
 | # | Tipo | Questão | Recomendação atual | ADR |
 |---|---|---|---|---|
 | Q-01 | N | **Valor e forma da taxa da plataforma** nos pedidos pagos online: fixa, percentual sobre o líquido, ou as duas; com mínimo? | Sem recomendação de valor. O exemplo usa 2% ou R$ 0,99 só como ilustração | 0050 |
-| Q-02 | N | **Quem absorve a taxa do Asaas:** restaurante (padrão do desenho), cliente (taxa de serviço separada no total) ou AlmoSeis | Restaurante, que é o vendedor | 0050 |
-| Q-03 | N | **Comissão em estorno:** o Asaas devolve o split junto. A AlmoSeis aceita devolver a comissão sempre? | Sim, devolver (simples e justo com o restaurante) | 0050 |
+| Q-02 | N | **Quem absorve a taxa do Asaas:** restaurante (padrão do desenho), cliente (taxa de serviço separada no total) ou Deliverei | Restaurante, que é o vendedor | 0050 |
+| Q-03 | N | **Comissão em estorno:** o Asaas devolve o split junto. A Deliverei aceita devolver a comissão sempre? | Sim, devolver (simples e justo com o restaurante) | 0050 |
 | Q-04 | N | **Monetização dos pedidos "pagar na entrega/retirada"** | Em aberto por decisão do usuário ("veremos mais pra frente"). Por enquanto, sem cobrança | — |
 | Q-05 | N | **Raio máximo de entrega:** existe? opcional? qual padrão? | Opcional, sem padrão | 0048 |
 | Q-06 | N | **Prazo de aceite** e o lembrete | 10 min, lembrete aos 3 min | 0046 |
@@ -587,7 +587,7 @@ Precisam de decisão do usuário antes do código que depende delas ir para prod
 | Q-20 | T | **Comissão exibida no app** e as diretrizes das lojas | Exibir como informação contratual; confirmar | 0050 |
 | Q-21 | T | **Chargeback com split** no Asaas | Confirmar antes de liberar cartão *(2026-11-21: a documentação só lista os eventos; perguntar ao Asaas)* | 0050 |
 | Q-22 | T | **Hospedagem do app web do restaurante**: Azure Static Web Apps (Free ou Standard) ou Container App com nginx | Static Web Apps. Free em homologação; em produção, Free no piloto (sem SLA) e Standard se precisar de SLA | 0053 |
-| Q-23 | T | **Endereço do app web**: `app.{dominio}` e `app-homolog.{dominio}` (depende da Q-07) | `app.almoseis.app` e `app-homolog.almoseis.app`, seguindo o `api-homolog.` do `09-devops.md` | 0053 |
+| Q-23 | T | **Endereço do app web**: `app.{dominio}` e `app-homolog.{dominio}` (depende da Q-07) | `app.deliverei.app` e `app-homolog.deliverei.app`, seguindo o `api-homolog.` do `09-devops.md` | 0053 |
 | Q-24 | N | **Aparelho compartilhado com PIN no navegador** já no MVP web? | Sim. O computador do balcão é o caso típico de aparelho compartilhado; sem PIN, a equipe usa uma conta só | 0027, 0053 |
 | Q-25 | N | **Sessão pessoal no navegador**: refresh de 30 dias como no celular, ou mais curto (por exemplo, 12 h) fora do modo compartilhado? | 30 dias, como no celular, com o onboarding orientando o modo compartilhado no balcão | 0027, 0053 |
 | Q-26 | T | **Web Push (VAPID)** com o navegador fechado: quando? | Depois do piloto web (P2), só se houver pedidos do site expirando no desktop. Encaixa no ADR-0049 com `platform = WEB` | 0049, 0053 |

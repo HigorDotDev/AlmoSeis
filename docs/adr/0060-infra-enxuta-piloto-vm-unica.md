@@ -38,10 +38,10 @@ A Oracle Cloud oferece, no plano Always Free, 4 OCPU Ampere A1 (ARM64) e 24 GB d
 | Serviço | Imagem | Papel |
 |---|---|---|
 | `caddy` | `caddy:2.10-alpine` | TLS automático (Let's Encrypt) e proxy reverso para `api` e `web`. Única porta exposta: 80/443 |
-| `api` | `ghcr.io/<owner>/almoseis-api:<sha>` | API .NET 10 + SignalR em processo, 1 instância sempre ativa |
-| `web` | `ghcr.io/<owner>/almoseis-web:<sha>-<ambiente>` | Página pública Next.js (*standalone*) |
-| `postgres` | `ghcr.io/<owner>/almoseis-postgres:16-walg-<hash>` | PostgreSQL 16 + WAL-G, papéis de 05 §5.1, porta só no `127.0.0.1` da VM |
-| `migrator` (ferramenta) | `ghcr.io/<owner>/almoseis-migrator:<sha>` | *Bundle* das migrations (ADR-0042), rodado pelo deploy com `almoseis_migrator_login` |
+| `api` | `ghcr.io/<owner>/deliverei-api:<sha>` | API .NET 10 + SignalR em processo, 1 instância sempre ativa |
+| `web` | `ghcr.io/<owner>/deliverei-web:<sha>-<ambiente>` | Página pública Next.js (*standalone*) |
+| `postgres` | `ghcr.io/<owner>/deliverei-postgres:16-walg-<hash>` | PostgreSQL 16 + WAL-G, papéis de 05 §5.1, porta só no `127.0.0.1` da VM |
+| `migrator` (ferramenta) | `ghcr.io/<owner>/deliverei-migrator:<sha>` | *Bundle* das migrations (ADR-0042), rodado pelo deploy com `deliverei_migrator_login` |
 
 - Limites de memória por serviço, rotação de log do Docker (10 MB × 5), `no-new-privileges`, `cap_drop: ALL` na API, na página e no Caddy, e usuários não-root nas imagens próprias.
 - O único proxy confiável para `X-Forwarded-For` é a sub-rede do Compose (`ForwardedHeaders:KnownNetworks`), para o limite por IP (ADR-0041) ver o cliente real.
@@ -55,14 +55,14 @@ O build estático (`expo export --platform web`) vai para o **Cloudflare Pages**
 ### 4. Imagens e deploy
 
 - Imagens no **ghcr.io**, multi-arch, construídas no GitHub Actions. A API e o *bundle* por compilação cruzada (sem .NET emulado); a página na arquitetura do runner. As variáveis `NEXT_PUBLIC_*` entram no build, então a imagem da página é **por ambiente**.
-- **Deploy por SSH** (`.github/workflows/deploy.yml`): CI → imagens → envio de `infra/vm` e `infra/db` → `deploy.sh` na VM (pull, migrations com `almoseis_migrator`, `up`, *smoke* de `/health/ready` e da página pelo Caddy local; volta às imagens anteriores se o *smoke* falhar) → *smoke* externo → app web no Pages.
+- **Deploy por SSH** (`.github/workflows/deploy.yml`): CI → imagens → envio de `infra/vm` e `infra/db` → `deploy.sh` na VM (pull, migrations com `deliverei_migrator`, `up`, *smoke* de `/health/ready` e da página pelo Caddy local; volta às imagens anteriores se o *smoke* falhar) → *smoke* externo → app web no Pages.
 - Homologação automática a cada push na `main`; produção por tag `v*` com aprovação no GitHub Environment `production`.
 - O ghcr.io é acessado na VM com o `GITHUB_TOKEN` do job, que vence no fim do job. Nenhum token de longa duração fica na VM.
 
 ### 5. Segredos e configuração
 
 - **Sem Key Vault no piloto.** A API lê a configuração só de variáveis de ambiente (`Secao__Chave`), e `KeyVault:Uri` vazio desliga o cofre. Tabela completa em `docs/09-devops.md` §9.6.
-- Os segredos ficam em **`/opt/almoseis/.env` na VM, com permissão 600**, dono `deploy`, e nunca no repositório. Uma cópia fica no cofre de senhas do responsável técnico. Sem essa cópia, a perda da VM leva junto a chave de criptografia dos backups.
+- Os segredos ficam em **`/opt/deliverei/.env` na VM, com permissão 600**, dono `deploy`, e nunca no repositório. Uma cópia fica no cofre de senhas do responsável técnico. Sem essa cópia, a perda da VM leva junto a chave de criptografia dos backups.
 - GitHub Environment *secrets* só para o deploy (chave SSH e `known_hosts`). As senhas do banco e a connection string do migrator **não** passam pelo GitHub: o *migrator* roda na VM, com o `.env` dela.
 - `appsettings*.json` continuam só com *placeholders* (02 §2.5).
 
@@ -70,7 +70,7 @@ O build estático (`expo export --platform web`) vai para o **Cloudflare Pages**
 
 - PostgreSQL 16 com os papéis de 05 §5.1, criados no primeiro `initdb` por `infra/db/create-logins.sql`, com senhas do `.env`. Nenhum login é `SUPERUSER`, `CREATEROLE` nem `BYPASSRLS`.
 - **WAL-G** com *archive* contínuo de WAL (`archive_timeout = 60 s`, **RPO ~1 min**) e **base completa diária** às 03:30, retenção de **14 bases** (PITR de 14 dias, igual ao ADR-0037), **criptografia no cliente** (libsodium) e compressão brotli.
-- Destino: **Cloudflare R2**, um bucket por ambiente (`almoseis-pg-backup-homolog`, `almoseis-pg-backup-prod`), com token de API restrito ao bucket. O bucket fica **fora da Oracle**, para o backup sobreviver à perda da conta.
+- Destino: **Cloudflare R2**, um bucket por ambiente (`deliverei-pg-backup-homolog`, `deliverei-pg-backup-prod`), com token de API restrito ao bucket. O bucket fica **fora da Oracle**, para o backup sobreviver à perda da conta.
 - **RTO < 1 h:** `infra/vm/backup/restore.sh` restaura num volume novo (produção) ou num PostgreSQL à parte (ensaio). O ensaio é obrigatório antes do piloto e a cada trimestre, registrado em `infra/RESTORE-LOG.md`.
 
 ### 7. E-mail (altera o ADR-0040)
@@ -87,7 +87,7 @@ E-mail transacional por **SMTP** (Brevo no plano gratuito, ou Amazon SES em `sa-
 
 GitHub Actions; ghcr.io; Cloudflare R2 para as fotos de produto (bucket próprio, separado do backup); computação e banco no Brasil; PITR de 14 dias e ensaio de restauração; papéis de banco separados; API sempre ativa, sem *scale-to-zero*; 1 instância com SignalR em processo (Azure SignalR Service só com mais de uma réplica); OpenTelemetry (agora com exportador opcional); EAS para o app nativo; ambientes `local`, `homolog` e `prod`.
 
-**Suspensos no piloto:** Azure Container Apps, PostgreSQL Flexible Server, Key Vault, Application Insights, Bicep (`infra/bicep`), ACS (ADR-0040), Static Web Apps (ADR-0053 §2) e o Container App `almoseis-web` (ADR-0051 item 6). Ficam como **alvo futuro**, resumido em `docs/09-devops.md` §9.10.
+**Suspensos no piloto:** Azure Container Apps, PostgreSQL Flexible Server, Key Vault, Application Insights, Bicep (`infra/bicep`), ACS (ADR-0040), Static Web Apps (ADR-0053 §2) e o Container App `deliverei-web` (ADR-0051 item 6). Ficam como **alvo futuro**, resumido em `docs/09-devops.md` §9.10.
 
 ### 10. Gatilho de migração para infra gerenciada
 

@@ -8,11 +8,11 @@
 
 ## Contexto
 
-No app, quem digita os dados do cliente é o funcionário. Na página, é o próprio consumidor, num site com a marca da AlmoSeis no rodapé. O ADR-0024 já define que o restaurante é **controlador** dos dados dos consumidores e a AlmoSeis é **operadora**. Faltam: o aviso na página, o que guardar dos pedidos que não viraram venda, o que fica no navegador e o tratamento por terceiros (mapas, anti-robô, pagamento).
+No app, quem digita os dados do cliente é o funcionário. Na página, é o próprio consumidor, num site com a marca da Deliverei no rodapé. O ADR-0024 já define que o restaurante é **controlador** dos dados dos consumidores e a Deliverei é **operadora**. Faltam: o aviso na página, o que guardar dos pedidos que não viraram venda, o que fica no navegador e o tratamento por terceiros (mapas, anti-robô, pagamento).
 
 ## Decisão
 
-1. **Aviso de privacidade** antes do botão "Enviar pedido": "Seus dados são usados por **{restaurante}** para preparar e entregar o pedido. [Privacidade]". O link abre um texto curto que identifica o restaurante como controlador (nome e contato), a AlmoSeis como operadora, a finalidade (preparar, entregar e contatar sobre o pedido), os terceiros (mapas para calcular a entrega, Cloudflare contra robôs, provedor de pagamento na Fase 2) e como pedir exclusão (falando com o restaurante). Sem caixa de consentimento: a base legal é a execução do pedido. *Texto sujeito a revisão jurídica, como no ADR-0024.*
+1. **Aviso de privacidade** antes do botão "Enviar pedido": "Seus dados são usados por **{restaurante}** para preparar e entregar o pedido. [Privacidade]". O link abre um texto curto que identifica o restaurante como controlador (nome e contato), a Deliverei como operadora, a finalidade (preparar, entregar e contatar sobre o pedido), os terceiros (mapas para calcular a entrega, Cloudflare contra robôs, provedor de pagamento na Fase 2) e como pedir exclusão (falando com o restaurante). Sem caixa de consentimento: a base legal é a execução do pedido. *Texto sujeito a revisão jurídica, como no ADR-0024.*
 2. **Minimização:** a página pede só nome, telefone, endereço (só na entrega), observações e a forma de pagamento prevista. Nada de CPF, e-mail ou data de nascimento na Fase 1. O CPF na Fase 2 depende do Asaas (ADR-0050).
 3. **Pedidos que não viraram venda** (`REJECTED`, `EXPIRED`, `WITHDRAWN`): nome, telefone, endereço e observações do snapshot são **anonimizados após 7 dias**. Itens, valores e motivo ficam (métricas de recusa). *(Detalhado em 2026-11-20:)*
    - Um job de hora em hora acha os pedidos `WEB` nesses estados há 7 dias ou mais e anonimiza cada um no contexto do tenant, pelo agregado. A versão sobe e o feed leva a mudança aos aparelhos.
@@ -35,7 +35,7 @@ No app, quem digita os dados do cliente é o funcionário. Na página, é o pró
    - Os clientes HTTP dos provedores de mapas e da Expo não fazem log, porque a URL ou o corpo levam o endereço ou o token. O token de push aparece mascarado no log.
    - O `OrderCreated` do pedido do site sai com `label: null`.
 8. **Transferência internacional:** o geocodificador e o Turnstile processam dados fora do Brasil. Isso aparece no aviso e no contrato de tratamento. O provedor de mapas recebe só o endereço, nunca nome ou telefone.
-9. **Pedido de exclusão pelo consumidor:** feito ao restaurante, que usa a anonimização do ADR-0024. A AlmoSeis, como operadora, encaminha ao restaurante qualquer pedido que receber diretamente.
+9. **Pedido de exclusão pelo consumidor:** feito ao restaurante, que usa a anonimização do ADR-0024. A Deliverei, como operadora, encaminha ao restaurante qualquer pedido que receber diretamente.
 
 ## Alternativas consideradas
 
@@ -47,4 +47,4 @@ No app, quem digita os dados do cliente é o funcionário. Na página, é o pró
 
 - O job de retenção do ADR-0024 ganha as rotinas dos itens 3 e 5.
 - Os Termos e o contrato de tratamento passam a citar a página, os terceiros e o aviso.
-- Revisitar quando o marketplace (Fase 3) trouxer conta de consumidor: aí a AlmoSeis passa a ser controladora dos dados da conta.
+- Revisitar quando o marketplace (Fase 3) trouxer conta de consumidor: aí a Deliverei passa a ser controladora dos dados da conta.

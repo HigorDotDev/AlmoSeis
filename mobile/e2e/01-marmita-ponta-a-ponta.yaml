@@ -3,7 +3,7 @@
 #   maestro test e2e/01-marmita-ponta-a-ponta.yaml -e PHONE=34999990001 -e DOC=11222333000181
 # Pré-requisito do catálogo: tamanho "M", um prato principal, um acompanhamento e uma bebida cadastrados
 # (o fluxo usa os nomes PRATO, ACOMP e BEBIDA).
-appId: app.almoseis
+appId: app.deliverei
 env:
   PRATO: Frango grelhado
   ACOMP: Arroz
