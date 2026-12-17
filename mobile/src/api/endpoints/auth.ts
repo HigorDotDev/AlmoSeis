@@ -1,9 +1,16 @@
 import { apiRequest } from '../client';
-import type { DeviceEmployees, LoginBody, Me, Session, SignupBody, Tokens, Uuid } from '../types';
+import type { DeviceEmployees, LoginBody, Me, Session, SignupBody, SignupVerification, Tokens, Uuid } from '../types';
 
 /** 06 §6.3. */
 export const authApi = {
   signup: (body: SignupBody) => apiRequest<Session>('POST', '/auth/signup', { body, anonymous: true }),
+  /** ADR-0062: confere e-mail e celular e manda o primeiro código. */
+  startSignupVerification: (body: { email: string; phoneNumber: string }) =>
+    apiRequest<SignupVerification>('POST', '/auth/signup/verifications', { body, anonymous: true }),
+  confirmSignupCode: (verificationId: Uuid, code: string) =>
+    apiRequest<SignupVerification>('POST', `/auth/signup/verifications/${verificationId}/confirm`, { body: { code }, anonymous: true }),
+  resendSignupCode: (verificationId: Uuid) =>
+    apiRequest<SignupVerification>('POST', `/auth/signup/verifications/${verificationId}/resend`, { anonymous: true }),
   login: (body: LoginBody) => apiRequest<Session>('POST', '/auth/login', { body, anonymous: true }),
   /** Web (ADR-0053 §3.3): `refreshToken = null`, o refresh vai no cookie e não no corpo. */
   refresh: (refreshToken: string | null, installationId: string) =>

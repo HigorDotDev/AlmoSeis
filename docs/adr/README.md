@@ -133,6 +133,12 @@ Afetados (seção "Suspenso/Alterado/Complementado por ADR-0060" no próprio ADR
 |---|---|---|
 | [0061](0061-marca-deliverei.md) | A plataforma (antes AlmoSeis) passa a se chamar Deliverei: logomarca, ícone, identificadores do código, do app, do banco e da infra | Proposto |
 
+### Cadastro
+
+| ADR | Decisão | Status |
+|---|---|---|
+| [0062](0062-confirmacao-contatos-cadastro.md) | Autocadastro com e-mail obrigatório confirmado por código, celular com DDD real, contatos repetidos acusados no primeiro passo e código por WhatsApp pronto, desligado | Proposto |
+
 ## Impacto no modelo do épico (§6)
 
 O modelo consolidado, com todos os campos, invariantes e o mapeamento épico → modelo, está em [`docs/04-modelo-dados.md`](../04-modelo-dados.md).

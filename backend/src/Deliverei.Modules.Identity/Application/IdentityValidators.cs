@@ -1,11 +1,15 @@
+using System.Text.RegularExpressions;
 using Deliverei.Modules.Identity.Contracts;
+using Deliverei.SharedKernel.Domain;
 using FluentValidation;
 
 namespace Deliverei.Modules.Identity.Application;
 
 internal static class IdentityRules
 {
-    public const string PhonePattern = @"^\+[1-9][0-9]{7,14}$";
+    /// Parte local, arroba e domínio com ponto (o `EmailAddress()` do FluentValidation aceita "a@b").
+    public static bool IsEmail(string? value) =>
+        value is { Length: <= 254 } && Regex.IsMatch(value.Trim(), @"^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$", RegexOptions.None, TimeSpan.FromSeconds(1));
 
     public static IRuleBuilderOptions<T, string> StrongPassword<T>(this IRuleBuilder<T, string> rule) =>
         rule.NotEmpty().WithMessage("Informe a senha.")
@@ -28,11 +32,10 @@ internal sealed class SignUpCommandValidator : AbstractValidator<SignUpCommand>
         When(x => x.NewAccount is not null, () =>
         {
             RuleFor(x => x.NewAccount!.FullName).NotEmpty().MaximumLength(120);
-            RuleFor(x => x.NewAccount!.Email).NotEmpty().EmailAddress().MaximumLength(254)
+            RuleFor(x => x.NewAccount!.Email).Must(IdentityRules.IsEmail)
                 .WithMessage("O proprietário precisa de um e-mail válido (recuperação de senha).");
-            RuleFor(x => x.NewAccount!.PhoneNumber).Matches(IdentityRules.PhonePattern)
-                .When(x => x.NewAccount!.PhoneNumber is not null)
-                .WithMessage("Telefone no formato +5534999990001.");
+            RuleFor(x => x.NewAccount!.PhoneNumber).Must(BrazilianMobile.IsValid)
+                .WithMessage(BrazilianMobile.Message);
             RuleFor(x => x.NewAccount!.Password).StrongPassword();
         });
 
@@ -131,8 +134,10 @@ internal sealed class AcceptInvitationRequestValidator : AbstractValidator<Accep
             .WithMessage("Informe uma conta nova ou uma conta existente.").OverridePropertyName("newAccount");
         RuleFor(x => x.NewAccount!.FullName).NotEmpty().MaximumLength(120).When(x => x.NewAccount is not null).OverridePropertyName("newAccount.fullName");
         RuleFor(x => x.NewAccount!.Password).StrongPassword().When(x => x.NewAccount is not null).OverridePropertyName("newAccount.password");
-        RuleFor(x => x.NewAccount!.PhoneNumber).Matches(IdentityRules.PhonePattern).When(x => x.NewAccount?.PhoneNumber is not null)
+        RuleFor(x => x.NewAccount!.PhoneNumber).Must(BrazilianMobile.IsValid).WithMessage(BrazilianMobile.Message).When(x => x.NewAccount?.PhoneNumber is not null)
             .OverridePropertyName("newAccount.phoneNumber");
+        RuleFor(x => x.NewAccount!.Email).Must(IdentityRules.IsEmail).WithMessage("E-mail inválido.").When(x => x.NewAccount?.Email is not null)
+            .OverridePropertyName("newAccount.email");
         RuleFor(x => x.NewAccount!).Must(a => a.Email is not null || a.PhoneNumber is not null)
             .WithMessage("Informe e-mail ou telefone.").When(x => x.NewAccount is not null).OverridePropertyName("newAccount");
         RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(60);

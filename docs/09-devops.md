@@ -329,6 +329,10 @@ S = segredo. Obrig. = a API não sobe fora de Development sem o valor (validaç�
 | `Email__Smtp__Host`, `__Port` | | com `Smtp` | `smtp-relay.brevo.com`, `587` / `email-smtp.sa-east-1.amazonaws.com`, `587` | |
 | `Email__Smtp__UseStartTls` | | | `true` (`false` na 465 = TLS implícito) | |
 | `Email__Smtp__Username`, `__Password` | S | com usuário | login SMTP do Brevo / credencial SMTP do SES | |
+| `SignupVerification__EmailEnabled` | | | `true`; `false` só em homologação sem e-mail (senão a API não sobe) | ADR-0062 |
+| `WhatsApp__Provider` | | | `None` \| `Cloud` | ADR-0062 |
+| `WhatsApp__Cloud__PhoneNumberId`, `__TemplateName` | | com `Cloud` | painel da Meta | |
+| `WhatsApp__Cloud__AccessToken` | S | com `Cloud` | token permanente de usuário do sistema | |
 | `Otel__Endpoint` | | | vazio = sem exportação | OTLP (Grafana Cloud, Better Stack, Sentry OTLP) |
 | `Otel__Protocol` | | | `HttpProtobuf` \| `Grpc` | |
 | `Otel__Headers` | S | | `Authorization=Basic …` | |

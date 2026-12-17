@@ -5,9 +5,10 @@ import { z } from 'zod';
 
 import { errorMessage } from '@/api/errors';
 import { FormTextField } from '@/components/form';
-import { Banner, Button, Screen, Text } from '@/components/ui';
+import { Banner, Button, Text } from '@/components/ui';
 import { normalizeLogin } from '@/lib/phone';
 
+import { AuthScreen } from '../AuthScreen';
 import { useForgotPassword, useResetPassword } from '../hooks';
 
 /** 08 §8.7 `(auth)/forgot-password`: sempre a mesma resposta, exista ou não a conta (06 §6.3). */
@@ -18,7 +19,7 @@ export function ForgotPasswordScreen() {
     defaultValues: { email: '' },
   });
   return (
-    <Screen style={{ paddingTop: 48 }}>
+    <AuthScreen>
       <Text variant="title">Esqueci a senha</Text>
       <Text muted>Informe o e-mail da sua conta. Sem e-mail cadastrado, peça ao proprietário um código de redefinição.</Text>
       <FormTextField control={control} name="email" label="E-mail" keyboardType="email-address" autoCapitalize="none" />
@@ -27,7 +28,7 @@ export function ForgotPasswordScreen() {
       <Button title="Enviar link" onPress={handleSubmit((v) => forgot.mutate(v.email.trim()))} loading={forgot.isPending} />
       <Button title="Tenho um código do proprietário" variant="secondary" onPress={() => router.push('/reset-password')} />
       <Button title="Voltar" variant="ghost" onPress={() => router.back()} />
-    </Screen>
+    </AuthScreen>
   );
 }
 
@@ -57,15 +58,15 @@ export function ResetPasswordScreen() {
 
   if (reset.isSuccess) {
     return (
-      <Screen style={{ paddingTop: 48 }}>
+      <AuthScreen>
         <Banner tone="success" text="Senha alterada. Entre com a nova senha." />
         <Button title="Ir para o login" onPress={() => router.replace('/login')} />
-      </Screen>
+      </AuthScreen>
     );
   }
 
   return (
-    <Screen style={{ paddingTop: 48 }}>
+    <AuthScreen>
       <Text variant="title">Nova senha</Text>
       {emailToken ? null : (
         <>
@@ -77,6 +78,6 @@ export function ResetPasswordScreen() {
       {reset.error ? <Banner tone="danger" text={errorMessage(reset.error)} /> : null}
       <Button title="Salvar nova senha" onPress={submit} loading={reset.isPending} />
       <Button title="Voltar" variant="ghost" onPress={() => router.back()} />
-    </Screen>
+    </AuthScreen>
   );
 }

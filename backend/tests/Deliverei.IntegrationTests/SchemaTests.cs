@@ -27,7 +27,7 @@ public sealed class SchemaTests(PostgresFixture db)
         await using var reader = await command.ExecuteReaderAsync(Ct);
         await reader.ReadAsync(Ct);
 
-        reader.GetInt64(0).ShouldBe(57, "tabelas de 05-ddl.md");
+        reader.GetInt64(0).ShouldBe(58, "tabelas de 05-ddl.md");
         reader.GetInt64(1).ShouldBe(113, "políticas de RLS de 05 §5.12 e §5.17");
     }
 

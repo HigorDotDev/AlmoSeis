@@ -15,7 +15,7 @@ Usar o **rate limiter nativo do ASP.NET Core** (`Microsoft.AspNetCore.RateLimiti
 
 | Política | Endpoints | Limite |
 |---|---|---|
-| `auth` | `/auth/login`, `/auth/signup`, `/auth/refresh`, `/auth/password/*` | 10/min por IP **e** 5/min por `login` informado |
+| `auth` | `/auth/login`, `/auth/signup` (e `/auth/signup/verifications/*`, ADR-0062), `/auth/refresh`, `/auth/password/*` | 10/min por IP **e** 5/min por `login` informado |
 | `pin` | `/auth/pin-login`, `/devices/shared/*/employees` | 30/min por `installationId` |
 | `invitation` | `GET /invitations/{code}`, `POST /invitations/{code}/accept` | 10/min por IP, 50/dia por IP |
 | `webhook` | `/webhooks/asaas` | 120/min por IP |

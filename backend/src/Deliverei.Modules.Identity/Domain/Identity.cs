@@ -44,6 +44,13 @@ internal sealed class User : Entity
 
     public static string? NormalizeEmail(string? email) => email?.Trim().ToUpperInvariant();
 
+    /// Contatos confirmados por código antes do cadastro (ADR-0062).
+    public void ConfirmContacts(bool email, bool phone)
+    {
+        EmailConfirmed |= email;
+        PhoneNumberConfirmed |= phone;
+    }
+
     public void SetPasswordHash(string hash)
     {
         PasswordHash = hash;

@@ -156,6 +156,20 @@ export interface SignupBody {
   };
   acceptedTermsVersion: string;
   installationId: string;
+  /** Contatos confirmados (ADR-0062); `null` com conta existente. */
+  verificationId: Uuid | null;
+}
+
+/** 06 §6.3 `POST /auth/signup/verifications`. `nextStep` nulo: nada a confirmar, segue o cadastro. */
+export interface SignupVerification {
+  verificationId: Uuid;
+  nextStep: 'EMAIL' | 'WHATSAPP' | null;
+  destination: string | null;
+  delivered: boolean;
+  codeExpiresAt: string | null;
+  /** Nulo com `nextStep`: acabaram os reenvios. */
+  resendAvailableAt: string | null;
+  expiresAt: string;
 }
 
 export interface LoginBody {

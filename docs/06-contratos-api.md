@@ -121,6 +121,10 @@ Conflito de versão (`409`) traz o estado atual em `current` (ADR-0034):
 | 409 | `ClosingAlreadyFinalized` | finalizar expediente já fechado |
 | 409 | `EmailAlreadyRegistered` / `PhoneAlreadyRegistered` | autocadastro ou aceite com contato já usado (use `existingAccount`); `PhoneAlreadyRegistered` também em `POST`/`PATCH /customers` com telefone de outro cliente, com o cliente existente em `current` |
 | 409 | `TrialAlreadyClaimed` | documento ou telefone já usou teste grátis (ADR-0017) |
+| 409 | `SignupNotVerified` | autocadastro de conta nova sem contatos confirmados, ou verificação vencida, já usada ou de outros contatos (ADR-0062) |
+| 410 | `VerificationCodeExpired` | código do cadastro vencido ou com as 5 tentativas gastas: pedir outro |
+| 422 | `VerificationCodeInvalid` | código do cadastro errado. Extensão `attemptsLeft` |
+| 429 | `VerificationLimitReached` | reenvio antes de 60 s, 5 envios gastos no canal ou 5 verificações do mesmo contato em 1 hora |
 | 409 | `LastOwner` | remover ou desativar o último `OWNER` ativo |
 | 409 | `InvitationNotPending` | convite aceito, revogado ou expirado |
 | 409 | `MenuAlreadyExists` | já existe `DAILY` da data, ou modelo do mesmo dia da semana, para o `menuType` (extensão `existingMenuId`) |
@@ -295,6 +299,61 @@ Quando os módulos mudam (acréscimo pelo admin), o app recebe `TenantModulesCha
 
 Tenants que existiam antes do EP-003 são `RESTAURANT` com o rótulo `RESTAURANT` (migração 0008, Q-303). Um tenant sem nenhum comportamento gravado (criado pela API anterior durante o deploy) é tratado e respondido como esse mesmo caso.
 
+### `POST /auth/signup/verifications` — público
+
+Primeiro passo do cadastro de conta nova (ADR-0062): confere os contatos e manda o código do e-mail.
+
+```json
+{ "email": "ana@example.com", "phoneNumber": "+5534999990001" }
+```
+
+→ `201`:
+
+```json
+{
+  "verificationId": "5b0c0c9e-6a55-4f0e-9a0b-3f2f4f1f7a10",
+  "nextStep": "EMAIL",
+  "destination": "an***@example.com",
+  "delivered": true,
+  "codeExpiresAt": "2026-12-17T15:15:00Z",
+  "resendAvailableAt": "2026-12-17T15:01:00Z",
+  "expiresAt": "2026-12-17T16:00:00Z"
+}
+```
+
+- `nextStep`: `EMAIL`, `WHATSAPP` ou `null` (nada a confirmar; segue para `POST /auth/signup`). O `WHATSAPP` só aparece depois do e-mail confirmado e com `WhatsApp:Provider` ligado.
+- `delivered: false`: o provedor falhou; o app oferece o reenvio.
+- `resendAvailableAt: null` com `nextStep`: acabaram os reenvios.
+- E-mail ou celular com conta → `409 EmailAlreadyRegistered` / `409 PhoneAlreadyRegistered`, com `errors` trazendo **um ou os dois** campos:
+
+```json
+{
+  "type": "urn:deliverei:error:email-already-registered",
+  "title": "Este e-mail já está cadastrado.",
+  "status": 409,
+  "errorCode": "EmailAlreadyRegistered",
+  "traceId": "00-2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e-2b3c4d5e6f7a8b9c-01",
+  "errors": {
+    "email": ["Este e-mail já está cadastrado."],
+    "phoneNumber": ["Este telefone já está cadastrado."]
+  }
+}
+```
+
+Outros erros: `422 ValidationFailed` (`email`, `phoneNumber`: celular brasileiro com DDD que existe), `429 VerificationLimitReached`.
+
+### `POST /auth/signup/verifications/{verificationId}/confirm` — público
+
+```json
+{ "code": "012345" }
+```
+
+→ `200` com o mesmo corpo, já com o próximo passo (`nextStep: "WHATSAPP"` com o código novo enviado, ou `null`). Erros: `422 VerificationCodeInvalid` (`attemptsLeft`), `410 VerificationCodeExpired`, `409 SignupNotVerified` (verificação vencida ou inexistente), `422 ValidationFailed` (`code` sem 6 números).
+
+### `POST /auth/signup/verifications/{verificationId}/resend` — público
+
+Sem corpo. Manda um código novo do passo atual e invalida o anterior → `200` com o mesmo corpo. Erros: `429 VerificationLimitReached`, `409 SignupNotVerified`.
+
 ### `POST /auth/signup` — público
 
 Cria o usuário (ou usa um existente), o estabelecimento, a assinatura `TRIALING` e o vínculo `OWNER` (ADR-0018).
@@ -319,9 +378,12 @@ Cria o usuário (ou usa um existente), o estabelecimento, a assinatura `TRIALING
     "labels": ["MARMITARIA"]
   },
   "acceptedTermsVersion": "2026-10",
-  "installationId": "inst_8f3a2c1e9b7d4f60"
+  "installationId": "inst_8f3a2c1e9b7d4f60",
+  "verificationId": "5b0c0c9e-6a55-4f0e-9a0b-3f2f4f1f7a10"
 }
 ```
+
+`newAccount.email` e `newAccount.phoneNumber` são obrigatórios e precisam ser os confirmados em `verificationId` (ADR-0062). Com `existingAccount`, `verificationId` é `null`.
 
 Exatamente um entre `newAccount` e `existingAccount` (`{ "login": "ana@example.com", "password": "..." }`). → `201`, `Location: /api/v1/tenant`:
 
@@ -333,7 +395,7 @@ Exatamente um entre `newAccount` e `existingAccount` (`{ "login": "ana@example.c
 - `tenant.labels` (itens 8 e 9): um ou mais rótulos da lista fixa (§6.3 "Comportamentos, rótulos e módulos"), **todos do comportamento escolhido**, inclusive no restaurante (Q-302). Repetidos contam uma vez.
 - O `me` da resposta já traz `behaviors`, `labels` e `modules`.
 
-Erros: `409 EmailAlreadyRegistered`, `409 PhoneAlreadyRegistered`, `409 TrialAlreadyClaimed`, `401 InvalidCredentials` (existingAccount), `422 ValidationFailed` (inclusive `errors["tenant.behavior"]` ausente e `errors["tenant.labels"]` vazio ou com rótulo de outro comportamento), `400 MalformedRequest` (código de comportamento ou de rótulo fora da lista).
+Erros: `409 SignupNotVerified`, `409 EmailAlreadyRegistered`, `409 PhoneAlreadyRegistered` (os dois com `errors["newAccount.email"]`/`errors["newAccount.phoneNumber"]`), `409 TrialAlreadyClaimed`, `401 InvalidCredentials` (existingAccount), `422 ValidationFailed` (inclusive `errors["tenant.behavior"]` ausente e `errors["tenant.labels"]` vazio ou com rótulo de outro comportamento), `400 MalformedRequest` (código de comportamento ou de rótulo fora da lista).
 
 ```json
 {

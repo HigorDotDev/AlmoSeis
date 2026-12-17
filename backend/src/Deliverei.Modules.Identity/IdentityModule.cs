@@ -8,6 +8,7 @@ using Deliverei.SharedKernel.Security;
 using FluentValidation;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Deliverei.Modules.Identity;
 
@@ -32,6 +33,9 @@ public static class IdentityModule
         services.AddOptions<PasswordResetOptions>().BindConfiguration(PasswordResetOptions.Section);
         services.AddDataProtection();
         services.AddScoped<EmailResetTokens>();
+        services.AddOptions<SignupVerificationOptions>().BindConfiguration(SignupVerificationOptions.Section).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<SignupVerificationOptions>, SignupVerificationOptionsValidator>();
+        services.AddScoped<SignupCodes>();
 
         services.Scan(scan => scan
             .FromAssemblyOf<AuthSessionIssuer>()

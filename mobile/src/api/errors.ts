@@ -127,6 +127,11 @@ export function errorMessage(e: unknown): string {
       }
       return errorMessages.InvalidCredentials!;
     }
+    case 'VerificationCodeInvalid': {
+      const left = e.extensions.attemptsLeft;
+      if (left === 0) return 'Código incorreto. Peça um código novo.';
+      return typeof left === 'number' ? `Código incorreto. ${left === 1 ? 'Resta 1 tentativa' : `Restam ${left} tentativas`}.` : 'Código incorreto.';
+    }
     case 'PinLocked': {
       const lockedUntil = e.extensions.lockedUntil;
       if (typeof lockedUntil === 'string') {

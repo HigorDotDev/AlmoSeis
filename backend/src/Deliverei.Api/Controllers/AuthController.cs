@@ -21,6 +21,32 @@ public sealed class AuthController : ControllerBase
         CancellationToken cancellationToken) =>
         Created("/api/v1/tenant", await handler.HandleAsync(command, cancellationToken));
 
+    /// Passo 1 do autocadastro (ADR-0062): confere os contatos e manda o código.
+    [HttpPost("signup/verifications")]
+    [AllowAnonymous]
+    public async Task<ActionResult<SignupVerificationDto>> StartSignupVerification(
+        [FromBody] StartSignupVerificationCommand command,
+        [FromServices] ICommandHandler<StartSignupVerificationCommand, SignupVerificationDto> handler,
+        CancellationToken cancellationToken) =>
+        StatusCode(StatusCodes.Status201Created, await handler.HandleAsync(command, cancellationToken));
+
+    [HttpPost("signup/verifications/{verificationId:guid}/confirm")]
+    [AllowAnonymous]
+    public async Task<ActionResult<SignupVerificationDto>> ConfirmSignupCode(
+        Guid verificationId,
+        [FromBody] ConfirmSignupCodeRequest request,
+        [FromServices] ICommandHandler<ConfirmSignupCodeCommand, AuthOutcome<SignupVerificationDto>> handler,
+        CancellationToken cancellationToken) =>
+        Unwrap(await handler.HandleAsync(new ConfirmSignupCodeCommand(verificationId, request.Code!), cancellationToken));
+
+    [HttpPost("signup/verifications/{verificationId:guid}/resend")]
+    [AllowAnonymous]
+    public async Task<ActionResult<SignupVerificationDto>> ResendSignupCode(
+        Guid verificationId,
+        [FromServices] ICommandHandler<ResendSignupCodeCommand, SignupVerificationDto> handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(new ResendSignupCodeCommand(verificationId), cancellationToken));
+
     [HttpPost("login")]
     [AllowAnonymous]
     public async Task<ActionResult<AuthResultDto>> Login(

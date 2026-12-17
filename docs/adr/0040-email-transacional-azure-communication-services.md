@@ -25,7 +25,7 @@ Funcionários recuperam a senha por código emitido pelo proprietário (ADR-0018
 ## Consequências
 
 - O domínio precisa estar configurado antes do piloto.
-- Confirmação de e-mail no cadastro fica fora do MVP: `email_confirmed` existe, mas não bloqueia nada.
+- Confirmação de e-mail no cadastro fica fora do MVP: `email_confirmed` existe, mas não bloqueia nada. *(Alterado pelo ADR-0062 em 2026-12-17: o proprietário confirma o e-mail por código antes de criar a conta.)*
 
 ## Alterado por ADR-0060 (2026-11-27)
 

@@ -112,6 +112,7 @@ Push__Provider=Fake
 PasswordReset__LinkBaseUrl=http://web.localhost/redefinir-senha?token=
 Invitations__LinkBaseUrl=http://web.localhost/convite/
 Email__Provider=None
+SignupVerification__EmailEnabled=false
 Email__From=loadtest@example.invalid
 Otel__Endpoint=
 EOF

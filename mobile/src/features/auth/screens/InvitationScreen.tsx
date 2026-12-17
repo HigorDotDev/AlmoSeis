@@ -6,10 +6,11 @@ import { z } from 'zod';
 
 import { errorMessage, isApiError } from '@/api/errors';
 import { FormTextField } from '@/components/form';
-import { Banner, Button, Card, SegmentedControl, Screen, Skeleton, Text, TextField } from '@/components/ui';
-import { maskBR, normalizeLogin, toE164 } from '@/lib/phone';
+import { Banner, Button, Card, SegmentedControl, Skeleton, Text, TextField } from '@/components/ui';
+import { MOBILE_ERROR, maskBR, normalizeLogin, toMobileE164 } from '@/lib/phone';
 import { roleNames } from '@/lib/strings';
 
+import { AuthScreen } from '../AuthScreen';
 import { useAcceptInvitation, useInvitationPreview } from '../hooks';
 
 const loose = { fullName: z.string(), phone: z.string(), email: z.string(), password: z.string(), login: z.string(), existingPassword: z.string() };
@@ -18,7 +19,7 @@ const schemas = {
     ...loose,
     displayName: z.string().trim().min(2, 'Como você quer ser chamado.'),
     fullName: z.string().trim().min(3, 'Informe seu nome.'),
-    phone: z.string().refine((v) => toE164(v) !== null, 'Telefone com DDD.'),
+    phone: z.string().refine((v) => toMobileE164(v) !== null, MOBILE_ERROR),
     email: z.union([z.literal(''), z.email('E-mail inválido.')]),
     password: z.string().min(8, 'Pelo menos 8 caracteres.'),
   }),
@@ -52,7 +53,7 @@ export default function InvitationScreen() {
     accept.mutate(
       {
         displayName: v.displayName.trim(),
-        newAccount: mode === 'new' ? { fullName: v.fullName.trim(), email: v.email || null, phoneNumber: toE164(v.phone)!, password: v.password } : null,
+        newAccount: mode === 'new' ? { fullName: v.fullName.trim(), email: v.email || null, phoneNumber: toMobileE164(v.phone)!, password: v.password } : null,
         existingAccount: mode === 'existing' ? { login: normalizeLogin(v.login), password: v.existingPassword } : null,
       },
       { onSuccess: () => router.replace('/') },
@@ -60,7 +61,7 @@ export default function InvitationScreen() {
   );
 
   return (
-    <Screen style={{ paddingTop: 48 }}>
+    <AuthScreen>
       <Text variant="title">Convite</Text>
       {!code || preview.isError ? (
         <>
@@ -111,6 +112,6 @@ export default function InvitationScreen() {
         </>
       ) : null}
       <Button title="Voltar" variant="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/login'))} />
-    </Screen>
+    </AuthScreen>
   );
 }

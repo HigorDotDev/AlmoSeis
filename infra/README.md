@@ -273,7 +273,7 @@ feito). Acesso de administração com a chave do usuário `ubuntu`; operação c
 | Imagens | construídas **na VM** (ARM nativo) a partir de `git archive` enviado por SSH; tags locais sem registro (`deliverei-api:<sha>`, `deliverei-migrator:<sha>`, `deliverei-web:<sha>-homolog`, `deliverei-postgres:16-walg-<hash>`); `deploy.sh --skip-pull`. Nenhuma credencial do GitHub na VM | ghcr.io pelo `deploy.yml` (§6, §8) |
 | Backup | **nenhum**: `WALG_ENABLED=false` (o WAL é descartado; sem PITR). Os dados de homologação podem ser perdidos | WAL-G no R2 (§5, §8) e ensaio de restauração |
 | Turnstile | desligado (`Turnstile__Enabled=false`, página sem *site key*) | widget de homologação (§5) |
-| E-mail | `Email__Provider=None`: "esqueci a senha" só registra no log (o link **não** é enviado nem logado) | SMTP Brevo/SES (§1 item 10) |
+| E-mail | `Email__Provider=None`: "esqueci a senha" só registra no log (o link **não** é enviado nem logado). `SignupVerification__EmailEnabled=false`: o cadastro não pede o código do e-mail (ADR-0062) | SMTP Brevo/SES (§1 item 10) |
 | Fotos de produto | sem R2: envio de imagem desligado (`Storage__R2__*` vazio) | bucket `deliverei-images-homolog` |
 | Mapas e push | `Maps__Provider=Fake` (taxa por distância inventada), `Push__Provider=Fake` (só log) | `Osm`/`Google` e `Expo` |
 | Assinatura | Asaas vazio (sandbox, sem chave): nenhuma cobrança é criada | conta sandbox do Asaas |
@@ -354,7 +354,7 @@ A VM foi montada antes da troca de nome e **ainda usa os nomes antigos**: `/opt/
    e então a primeira base (`backup/walg-backup.sh`) e o ensaio (`backup/restore.sh test`, registro em `RESTORE-LOG.md`).
 3. **Pages** (§5): projeto `deliverei-app-homolog` + `app-homolog.{dominio}`; no `.env`, `APP_DOMAIN=` (vazio).
 4. **Turnstile** (§5): `Turnstile__Enabled=true` + `Turnstile__SecretKey`; *site key* na variável do GitHub.
-5. **SMTP** (§1 item 10): `Email__Provider=Smtp`, `Email__From`, `Email__Smtp__*`.
+5. **SMTP** (§1 item 10): `Email__Provider=Smtp`, `Email__From`, `Email__Smtp__*` e `SignupVerification__EmailEnabled=true`.
 6. **Asaas sandbox**: `Billing__Asaas__ApiKey` e `__WebhookToken`.
 7. **`.env` de domínio:** `API_DOMAIN`, `WEB_DOMAIN`, `ACME_EMAIL`, `Cors__*`, `PasswordReset__LinkBaseUrl`,
    `Invitations__LinkBaseUrl` com o domínio novo. Os segredos gerados (banco, JWT, `PublicPage__*`,

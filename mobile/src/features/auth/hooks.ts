@@ -34,6 +34,22 @@ export function useSignup() {
   });
 }
 
+export function useStartSignupVerification() {
+  return useMutation({
+    mutationFn: async (body: { email: string; phoneNumber: string }) => (await authApi.startSignupVerification(body)).data,
+  });
+}
+
+export function useConfirmSignupCode() {
+  return useMutation({
+    mutationFn: async ({ verificationId, code }: { verificationId: string; code: string }) => (await authApi.confirmSignupCode(verificationId, code)).data,
+  });
+}
+
+export function useResendSignupCode() {
+  return useMutation({ mutationFn: async (verificationId: string) => (await authApi.resendSignupCode(verificationId)).data });
+}
+
 export function useInvitationPreview(code: string | undefined) {
   return useQuery({
     queryKey: ['invitation', code],

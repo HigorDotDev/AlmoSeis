@@ -889,7 +889,7 @@ Quatro grupos de tabelas (04 §4.12):
 2. **Vínculo:** `tenant_employees` e `tenant_employee_roles` também liberam as linhas do próprio usuário (`app_user_id()`). Assim o login lista os estabelecimentos do usuário.
    Na ação do administrador da plataforma dentro de um tenant (acréscimo de comportamento, ADR-0025 complementado em 2026-11-23), a sessão leva `app.tenant_id` do tenant da rota e `app.user_id` **vazio**: com o id do administrador, estas políticas (e a de `tenants`) abririam os estabelecimentos em que ele seja funcionário. Nenhuma política deste grupo fica aberta por `app.user_id` nessa sessão; as do grupo 1 só olham `app.tenant_id`.
 3. **Convite:** `employee_invitations` também libera o convite `PENDING` cujo código está em `app.invitation_code`. O aceite define esse código, lê o convite, passa a usar o `tenant_id` dele e só então grava.
-4. **Sem RLS:** `users`, `refresh_tokens` (identidade), `trial_claims`, `billing_webhook_events` (plataforma). O acesso é controlado por grants (§5.13).
+4. **Sem RLS:** `users`, `refresh_tokens`, `signup_verifications` (identidade), `trial_claims`, `billing_webhook_events` (plataforma). O acesso é controlado por grants (§5.13).
 
 ```sql
 DO $$
@@ -2321,4 +2321,35 @@ ALTER TABLE audit_logs FORCE ROW LEVEL SECURITY;
 ALTER TABLE daily_closings DROP CONSTRAINT ck_daily_closings_site_sold;
 ALTER TABLE daily_closings ADD CONSTRAINT ck_daily_closings_site_sold CHECK (site_sold_total + site_delivery_fee_total <= total_sold);
 ALTER TABLE daily_closings ADD CONSTRAINT ck_daily_closings_site_delivery_fee CHECK (site_delivery_fee_total <= delivery_fees_total);
+```
+
+### 0013_SignupVerifications — 2026-12-17 (ADR-0062)
+
+Contatos em confirmação antes do autocadastro. **Sem RLS**, como `users` (§5.12, grupo 4): o estabelecimento ainda não existe. Só o módulo Identity usa a tabela, sempre pelo `id` aleatório. `protected_code` é o código cifrado pelo Data Protection, nunca em claro. As linhas vencidas há mais de um dia são apagadas a cada nova verificação. Só acrescenta: a API anterior não conhece a tabela.
+
+```sql
+CREATE TABLE signup_verifications (
+  id                  uuid         PRIMARY KEY,
+  email               varchar(254) NOT NULL,
+  normalized_email    varchar(254) NOT NULL,
+  phone_number        varchar(16)  NOT NULL CHECK (phone_number ~ '^\+[1-9][0-9]{7,14}$'),
+  email_required      boolean      NOT NULL,
+  phone_required      boolean      NOT NULL,
+  email_confirmed_at  timestamptz,
+  phone_confirmed_at  timestamptz,
+  protected_code      text,
+  code_expires_at     timestamptz,
+  code_attempts       integer      NOT NULL DEFAULT 0 CHECK (code_attempts BETWEEN 0 AND 5),
+  code_sends          integer      NOT NULL DEFAULT 0 CHECK (code_sends BETWEEN 0 AND 5),
+  last_sent_at        timestamptz,
+  created_at          timestamptz  NOT NULL,
+  expires_at          timestamptz  NOT NULL,
+  consumed_at         timestamptz,
+  CONSTRAINT ck_signup_verifications_code CHECK ((protected_code IS NULL) = (code_expires_at IS NULL))
+);
+CREATE INDEX ix_signup_verifications_email ON signup_verifications (normalized_email, created_at);
+CREATE INDEX ix_signup_verifications_phone ON signup_verifications (phone_number, created_at);
+CREATE INDEX ix_signup_verifications_expires_at ON signup_verifications (expires_at);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON signup_verifications TO deliverei_app;
 ```

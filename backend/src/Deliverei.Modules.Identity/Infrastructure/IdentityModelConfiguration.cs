@@ -24,6 +24,19 @@ internal sealed class IdentityModelConfiguration : IModuleModelConfiguration
             b.Property(x => x.ConcurrencyStamp).HasMaxLength(64);
         });
 
+        // 05 §5.17 0013 (ADR-0062).
+        modelBuilder.Entity<SignupVerification>(b =>
+        {
+            b.ToTable("signup_verifications");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Email).HasMaxLength(254);
+            b.Property(x => x.NormalizedEmail).HasMaxLength(254);
+            b.Property(x => x.PhoneNumber).HasMaxLength(16);
+            b.Ignore(x => x.NextChannel);
+            b.Ignore(x => x.ResendAvailableAt);
+        });
+
         modelBuilder.Entity<Tenant>(b =>
         {
             b.ToTable("tenants");

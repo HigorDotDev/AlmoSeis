@@ -5,20 +5,22 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Pressable, Switch, View } from 'react-native';
 import { z } from 'zod';
 
-import { errorMessage, isApiError } from '@/api/errors';
+import { type ApiError, errorMessage, isApiError } from '@/api/errors';
 import { FormTextField, serverFieldError } from '@/components/form';
-import type { EstablishmentBehavior, TenantLabel } from '@/api/types';
-import { Banner, Button, Chip, Row, Screen, SegmentedControl, Section, Text, TOUCH, radius, space, useColors } from '@/components/ui';
+import type { EstablishmentBehavior, SignupVerification, TenantLabel } from '@/api/types';
+import { Banner, Button, Chip, Row, SegmentedControl, Section, Text, TOUCH, radius, space, useColors } from '@/components/ui';
 import { TERMS_VERSION } from '@/config';
 import { BEHAVIORS, behaviorDescriptions, behaviorNames, keepLabelsOf, labelsError, labelsFor, toggleLabel } from '@/features/tenant/establishment';
-import { maskBR, maskDocument, normalizeLogin, toE164 } from '@/lib/phone';
+import { MOBILE_ERROR, maskBR, maskDocument, normalizeLogin, toMobileE164 } from '@/lib/phone';
 
-import { useSignup } from '../hooks';
+import { AuthScreen } from '../AuthScreen';
+import { VerificationStep } from '../VerificationStep';
+import { useSignup, useStartSignupVerification } from '../hooks';
 
 const accountNew = {
   fullName: z.string().trim().min(3, 'Informe seu nome.'),
-  phone: z.string().refine((v) => toE164(v) !== null, 'Telefone com DDD.'),
-  email: z.union([z.literal(''), z.email('E-mail inválido.')]),
+  phone: z.string().refine((v) => toMobileE164(v) !== null, MOBILE_ERROR),
+  email: z.string().trim().min(1, 'Informe o e-mail.').pipe(z.email('E-mail inválido.')),
   password: z.string().min(8, 'Pelo menos 8 caracteres.'),
 };
 const accountExisting = {
@@ -49,12 +51,26 @@ export function signupLabelsError(behavior: string, labels: readonly string[]): 
   return labelsError(labels as TenantLabel[], [behavior as EstablishmentBehavior]);
 }
 
-const steps = ['Você', 'Estabelecimento', 'Termos'] as const;
+type Step = 'you' | 'code' | 'tenant' | 'terms';
+const stepNames: Record<Step, string> = { you: 'Você', code: 'Confirmação', tenant: 'Estabelecimento', terms: 'Termos' };
+
+/** Erros do envio final que se resolvem num passo anterior: a tela volta para ele. */
+export function stepOfSignupError(e: unknown): Step | null {
+  if (!isApiError(e)) return null;
+  if (['EmailAlreadyRegistered', 'PhoneAlreadyRegistered', 'InvalidCredentials', 'SignupNotVerified'].includes(e.errorCode)) return 'you';
+  if (e.errorCode === 'TrialAlreadyClaimed') return 'tenant';
+  const fields = Object.keys(e.errors);
+  if (fields.some((f) => /^(newAccount|existingAccount)/i.test(f))) return 'you';
+  return fields.some((f) => /^tenant/i.test(f)) ? 'tenant' : null;
+}
 
 /** 08 §8.7 `(auth)/signup`. Nenhum preço aparece aqui (ADR-0017). */
 export default function SignupScreen() {
   const signup = useSignup();
-  const [step, setStep] = useState(0);
+  const start = useStartSignupVerification();
+  const [step, setStep] = useState<Step>('you');
+  /** Verificação em andamento e os contatos dela: voltar sem mudar nada não pede outro código. */
+  const [verified, setVerified] = useState<{ email: string; phone: string; askedCode: boolean; data: SignupVerification } | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [mode, setMode] = useState<'new' | 'existing'>('new');
   const modeRef = useRef(mode);
@@ -88,12 +104,50 @@ export default function SignupScreen() {
     return !message;
   };
 
+  const withCode = mode === 'new' && (verified?.askedCode ?? true);
+  const steps: Step[] = withCode ? ['you', 'code', 'tenant', 'terms'] : ['you', 'tenant', 'terms'];
+
+  const showContactErrors = (e: ApiError, prefix = '') => {
+    const email = e.fieldError(`${prefix}email`);
+    const phone = e.fieldError(`${prefix}phoneNumber`);
+    if (email) setError('email', { message: email });
+    if (phone) setError('phone', { message: phone });
+  };
+
   const next = async () => {
-    const fields: (keyof Form)[][] = [
-      mode === 'new' ? ['fullName', 'phone', 'email', 'password'] : ['existingLogin', 'existingPassword'],
-      ['tenantName', 'document', 'city', 'state', 'behavior', 'labels'],
-    ];
-    if ((await trigger(fields[step])) && (step !== 1 || labelsOk())) setStep(step + 1);
+    signup.reset();
+    if (step === 'tenant') {
+      if ((await trigger(['tenantName', 'document', 'city', 'state', 'behavior', 'labels'])) && labelsOk()) setStep('terms');
+      return;
+    }
+    start.reset();
+    if (!(await trigger(mode === 'new' ? ['fullName', 'phone', 'email', 'password'] : ['existingLogin', 'existingPassword']))) return;
+    if (mode === 'existing') return setStep('tenant');
+
+    // E-mail e celular repetidos aparecem aqui mesmo, nos campos (ADR-0062 item 3).
+    const email = getValues('email').trim();
+    const phone = toMobileE164(getValues('phone'))!;
+    if (verified && verified.email === email && verified.phone === phone && Date.parse(verified.data.expiresAt) > Date.now()) {
+      return setStep(verified.data.nextStep ? 'code' : 'tenant');
+    }
+    start.mutate(
+      { email, phoneNumber: phone },
+      {
+        onSuccess: (data) => {
+          setVerified({ email, phone, askedCode: data.nextStep !== null, data });
+          setStep(data.nextStep ? 'code' : 'tenant');
+        },
+        onError: (e) => {
+          if (isApiError(e)) showContactErrors(e);
+        },
+      },
+    );
+  };
+
+  const back = () => {
+    signup.reset();
+    if (step === 'you') return router.canGoBack() ? router.back() : router.replace('/login');
+    setStep(step === 'terms' ? 'tenant' : 'you');
   };
 
   const submit = handleSubmit((v) => {
@@ -101,7 +155,7 @@ export default function SignupScreen() {
     const digits = v.document.replace(/\D/g, '');
     signup.mutate(
       {
-        newAccount: mode === 'new' ? { fullName: v.fullName.trim(), email: v.email || null, phoneNumber: toE164(v.phone)!, password: v.password } : null,
+        newAccount: mode === 'new' ? { fullName: v.fullName.trim(), email: v.email.trim(), phoneNumber: toMobileE164(v.phone)!, password: v.password } : null,
         existingAccount: mode === 'existing' ? { login: normalizeLogin(v.existingLogin), password: v.existingPassword } : null,
         tenant: {
           name: v.tenantName.trim(),
@@ -114,22 +168,31 @@ export default function SignupScreen() {
           labels: v.labels as TenantLabel[],
         },
         acceptedTermsVersion: TERMS_VERSION,
+        verificationId: mode === 'new' ? (verified?.data.verificationId ?? null) : null,
       },
-      { onSuccess: () => router.replace('/') },
+      {
+        onSuccess: () => router.replace('/'),
+        onError: (e) => {
+          const target = stepOfSignupError(e);
+          if (isApiError(e)) showContactErrors(e, 'newAccount.');
+          if (isApiError(e, 'SignupNotVerified')) setVerified(null);
+          if (target) setStep(target);
+        },
+      },
     );
   });
 
-  const err = signup.error;
+  const err = signup.error ?? (step === 'you' ? start.error : null);
   const alreadyRegistered = isApiError(err, 'EmailAlreadyRegistered') || isApiError(err, 'PhoneAlreadyRegistered');
 
   return (
-    <Screen style={{ paddingTop: 48 }}>
+    <AuthScreen>
       <Text variant="title">Criar conta</Text>
       <Text muted>
-        Passo {step + 1} de 3 · {steps[step]}
+        Passo {steps.indexOf(step) + 1} de {steps.length} · {stepNames[step]}
       </Text>
 
-      {step === 0 ? (
+      {step === 'you' ? (
         <>
           <SegmentedControl
             value={mode}
@@ -142,8 +205,8 @@ export default function SignupScreen() {
           {mode === 'new' ? (
             <>
               <FormTextField control={control} name="fullName" label="Seu nome" autoCapitalize="words" />
-              <FormTextField control={control} name="phone" label="Celular com DDD" keyboardType="phone-pad" format={maskBR} serverError={serverFieldError(err, 'newAccount.phoneNumber')} />
-              <FormTextField control={control} name="email" label="E-mail (opcional, para recuperar a senha)" keyboardType="email-address" autoCapitalize="none" />
+              <FormTextField control={control} name="phone" label="Celular com DDD" keyboardType="phone-pad" format={maskBR} />
+              <FormTextField control={control} name="email" label="E-mail" keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
               <FormTextField control={control} name="password" label="Senha" secureTextEntry serverError={serverFieldError(err, 'newAccount.password')} />
             </>
           ) : (
@@ -155,7 +218,7 @@ export default function SignupScreen() {
         </>
       ) : null}
 
-      {step === 1 ? (
+      {step === 'tenant' ? (
         <>
           <FormTextField control={control} name="tenantName" label="Nome do estabelecimento" autoCapitalize="words" />
           <FormTextField control={control} name="document" label="CPF ou CNPJ" keyboardType="number-pad" format={maskDocument} serverError={serverFieldError(err, 'tenant.documentNumber')} />
@@ -212,7 +275,21 @@ export default function SignupScreen() {
         </>
       ) : null}
 
-      {step === 2 ? (
+      {step === 'code' && verified ? (
+        <VerificationStep
+          verification={verified.data}
+          onChange={(data) => {
+            setVerified({ ...verified, data });
+            if (!data.nextStep) setStep('tenant');
+          }}
+          onLost={() => {
+            setVerified(null);
+            setStep('you');
+          }}
+        />
+      ) : null}
+
+      {step === 'terms' ? (
         <>
           <Text>Você terá 7 dias para usar o Deliverei com todas as funções. Ao continuar, você aceita os Termos de Uso e a Política de Privacidade.</Text>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -232,10 +309,11 @@ export default function SignupScreen() {
                   label: 'Entrar com essa conta',
                   onPress: () => {
                     const v = getValues();
-                    setValue('existingLogin', v.email || v.phone);
+                    setValue('existingLogin', isApiError(err, 'PhoneAlreadyRegistered') ? v.phone : v.email);
                     setMode('existing');
-                    setStep(0);
+                    setStep('you');
                     signup.reset();
+                    start.reset();
                   },
                 }
               : undefined
@@ -243,9 +321,9 @@ export default function SignupScreen() {
         />
       ) : null}
 
-      {step < 2 ? <Button title="Continuar" onPress={() => void next()} /> : <Button title="Criar estabelecimento" onPress={submit} disabled={!accepted} loading={signup.isPending} />}
-      <Button title={step === 0 ? 'Voltar para o login' : 'Voltar'} variant="ghost" onPress={() => (step === 0 ? router.back() : setStep(step - 1))} />
-    </Screen>
+      {step === 'code' ? null : step !== 'terms' ? <Button title="Continuar" onPress={() => void next()} loading={start.isPending} /> : <Button title="Criar estabelecimento" onPress={submit} disabled={!accepted} loading={signup.isPending} />}
+      <Button title={step === 'you' ? 'Voltar para o login' : step === 'code' ? 'Trocar e-mail ou celular' : 'Voltar'} variant="ghost" onPress={back} />
+    </AuthScreen>
   );
 }
 

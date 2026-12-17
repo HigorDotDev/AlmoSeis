@@ -256,7 +256,11 @@ describe('cadastro com tipo e rótulos (06 §6.3 `POST /auth/signup`)', () => {
     await renderWith(<SignupScreen />);
     await fireEvent.changeText(screen.getByLabelText('Seu nome'), 'Beto Lima');
     await fireEvent.changeText(screen.getByLabelText('Celular com DDD'), '34999990002');
+    await fireEvent.changeText(screen.getByLabelText('E-mail'), 'beto@example.com');
     await fireEvent.changeText(screen.getByLabelText('Senha'), 'S3nha-forte!');
+    // Ambiente sem código: o servidor não pede confirmação (ADR-0062).
+    routes['POST /auth/signup/verifications'] = () =>
+      json(201, { verificationId: 'v1', nextStep: null, destination: null, delivered: true, codeExpiresAt: null, resendAvailableAt: null, expiresAt: '2099-01-01T00:00:00Z' });
     await fireEvent.press(screen.getByText('Continuar'));
     await screen.findByLabelText('Nome do estabelecimento');
     await fireEvent.changeText(screen.getByLabelText('Nome do estabelecimento'), 'Lanches do Beto');
@@ -299,6 +303,74 @@ describe('cadastro com tipo e rótulos (06 §6.3 `POST /auth/signup`)', () => {
     await waitFor(() => expect(mockSignup.mutate).toHaveBeenCalled());
     const body = mockSignup.mutate.mock.calls[0][0];
     expect(body.tenant).toMatchObject({ name: 'Lanches do Beto', documentType: 'CNPJ', behavior: 'SNACK_BAR', labels: ['BURGER_JOINT', 'ACAI_SHOP'] });
+    expect(body.newAccount).toMatchObject({ email: 'beto@example.com', phoneNumber: '+5534999990002' });
+    expect(body.verificationId).toBe('v1');
+  });
+});
+
+describe('contatos do cadastro (ADR-0062, 06 §6.3 `POST /auth/signup/verifications`)', () => {
+  const verification = (over: object = {}) => ({
+    verificationId: 'v1',
+    nextStep: 'EMAIL',
+    destination: 'be***@example.com',
+    delivered: true,
+    codeExpiresAt: '2099-01-01T00:00:00Z',
+    resendAvailableAt: '2099-01-01T00:00:00Z',
+    expiresAt: '2099-01-01T00:00:00Z',
+    ...over,
+  });
+
+  async function fillContacts(phone = '34999990002', email = 'beto@example.com') {
+    await renderWith(<SignupScreen />);
+    await fireEvent.changeText(screen.getByLabelText('Seu nome'), 'Beto Lima');
+    await fireEvent.changeText(screen.getByLabelText('Celular com DDD'), phone);
+    await fireEvent.changeText(screen.getByLabelText('E-mail'), email);
+    await fireEvent.changeText(screen.getByLabelText('Senha'), 'S3nha-forte!');
+    await fireEvent.press(screen.getByText('Continuar'));
+  }
+
+  it('e-mail vazio e celular falso param na primeira tela, sem chamar o servidor', async () => {
+    const start = jest.fn(() => json(201, verification()));
+    routes['POST /auth/signup/verifications'] = start;
+    await fillContacts('00000000000', '');
+    expect(await screen.findByText('Informe o e-mail.')).toBeTruthy();
+    expect(screen.getByText('Informe um celular válido com DDD.')).toBeTruthy();
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('e-mail e celular repetidos aparecem nos campos da primeira tela', async () => {
+    routes['POST /auth/signup/verifications'] = () =>
+      json(409, {
+        title: 'Este e-mail já está cadastrado.',
+        status: 409,
+        errorCode: 'EmailAlreadyRegistered',
+        errors: { email: ['Este e-mail já está cadastrado.'], phoneNumber: ['Este telefone já está cadastrado.'] },
+      });
+    await fillContacts();
+    expect(await screen.findByText('Este e-mail já está cadastrado.')).toBeTruthy();
+    expect(screen.getByText('Este telefone já está cadastrado.')).toBeTruthy();
+    expect(screen.getByText('Entrar com essa conta')).toBeTruthy();
+    expect(screen.queryByLabelText('Nome do estabelecimento')).toBeNull();
+  });
+
+  it('confirma o código do e-mail, depois o do WhatsApp, e só então segue', async () => {
+    routes['POST /auth/signup/verifications'] = () => json(201, verification());
+    const replies = [
+      () => json(422, { title: 'Código incorreto.', status: 422, errorCode: 'VerificationCodeInvalid', attemptsLeft: 4 }),
+      () => json(200, verification({ nextStep: 'WHATSAPP', destination: '(34) 9****-0002' })),
+      () => json(200, verification({ nextStep: null, destination: null })),
+    ];
+    routes['POST /auth/signup/verifications/v1/confirm'] = () => replies.shift()!();
+    await fillContacts();
+
+    expect(await screen.findByText('be***@example.com')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Código de 6 números'), '111111');
+    expect(await screen.findByText('Código incorreto. Restam 4 tentativas.')).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByLabelText('Código de 6 números'), '222222');
+    expect(await screen.findByText('(34) 9****-0002')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Código de 6 números'), '333333');
+    expect(await screen.findByLabelText('Nome do estabelecimento')).toBeTruthy();
   });
 });
 

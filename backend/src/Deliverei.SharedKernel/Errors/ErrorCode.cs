@@ -96,6 +96,12 @@ public static class ErrorCodes
     // ---------- Cardápio fixo (EP-003 fatia 2, ADR-0056 item 26) ----------
     public static readonly ErrorCode UsedInActiveCombos = new("UsedInActiveCombos", 409, "O item é usado em combos ativos.");
 
+    // ---------- Confirmação de contatos no autocadastro (ADR-0062) ----------
+    public static readonly ErrorCode VerificationCodeInvalid = new("VerificationCodeInvalid", 422, "Código incorreto.");
+    public static readonly ErrorCode VerificationCodeExpired = new("VerificationCodeExpired", 410, "Este código não vale mais. Peça outro.");
+    public static readonly ErrorCode SignupNotVerified = new("SignupNotVerified", 409, "Confirme seus contatos para criar a conta.");
+    public static readonly ErrorCode VerificationLimitReached = new("VerificationLimitReached", 429, "Muitos códigos pedidos para este contato. Tente de novo mais tarde.");
+
     public static IReadOnlyList<ErrorCode> All { get; } =
     [
         MalformedRequest, Unauthenticated, InvalidCredentials, InvalidRefreshToken, InvalidDeviceSecret,
@@ -110,5 +116,6 @@ public static class ErrorCodes
         AppVersionUnsupported, IdempotencyKeyRequired, IfMatchRequired, TooManyRequests,
         StoreNotFound, StoreUnavailable, CartChanged, DeliveryUnavailable, CaptchaFailed, TooManyPendingOrders, TrackingExpired,
         OutOfDeliveryArea, DeliveryQuoteChanged, PushTokenInUse, ModuleNotEnabled, UsedInActiveCombos,
+        VerificationCodeInvalid, VerificationCodeExpired, SignupNotVerified, VerificationLimitReached,
     ];
 }

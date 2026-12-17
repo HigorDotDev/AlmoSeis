@@ -25,7 +25,8 @@ public sealed record SignUpCommand(
     ExistingAccountInput? ExistingAccount,
     TenantInput Tenant,
     string AcceptedTermsVersion,
-    string InstallationId);
+    string InstallationId,
+    Guid? VerificationId = null);
 
 public sealed record LoginCommand(string Login, string Password, string InstallationId, Guid? PreferredTenantId);
 

@@ -405,7 +405,7 @@ public sealed class EstablishmentBehaviorFlowTests(PostgresFixture db) : IDispos
 
     private static object SignUpWith(string? behavior, string[] labels) => new
     {
-        newAccount = new { fullName = "Ana Souza", email = $"ana.{Guid.NewGuid():N}@example.com", phoneNumber = (string?)null, password = Password },
+        newAccount = new { fullName = "Ana Souza", email = $"ana.{Guid.NewGuid():N}@example.com", phoneNumber = ApiScenarios.RandomMobile(), password = Password },
         existingAccount = (object?)null,
         tenant = new
         {

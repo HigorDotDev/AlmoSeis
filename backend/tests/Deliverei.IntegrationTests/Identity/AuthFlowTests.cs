@@ -75,7 +75,7 @@ public sealed class AuthFlowTests(PostgresFixture db) : IDisposable
     public async Task Login_by_email_and_by_phone()
     {
         var email = $"login.{Guid.NewGuid():N}@example.com";
-        var phone = "+55349" + ApiScenarios.RandomDigits(8);
+        var phone = ApiScenarios.RandomMobile();
         await _api.SignUpAsync(ApiScenarios.SignUpBody(email: email, phone: phone));
 
         foreach (var login in new[] { email.ToUpperInvariant(), phone })

@@ -66,6 +66,8 @@ public sealed class ApiFactory(PostgresFixture db, Action<IServiceCollection>? s
             // Push (ADR-0049): sem rede; manutenção (recibos e limpeza) só por RunOnceAsync.
             ["Push:Provider"] = "Fake",
             ["Push:MaintenanceJobEnabled"] = "false",
+            // O cadastro dos cenários não passa pelos códigos; SignupVerificationFlowTests liga (ADR-0062).
+            ["SignupVerification:EmailEnabled"] = "false",
             // Fora de Development a API não sobe sem o diretório do anel de chaves (ADR-0060).
             ["DataProtection:KeysPath"] = DataProtectionKeysPath,
         }));
@@ -120,7 +122,7 @@ public static class ApiScenarios
             {
                 fullName = $"Ana Souza {n}",
                 email = email ?? $"ana.{unique}@example.com",
-                phoneNumber = phone,
+                phoneNumber = phone ?? RandomMobile(),
                 password = "S3nha-forte!",
             },
             existingAccount = (object?)null,
@@ -240,6 +242,13 @@ public static class ApiScenarios
             new { login = email, password = "S3nha-forte!", installationId, preferredTenantId = tenantId },
             TestContext.Current.CancellationToken);
         return (await login.ExpectAsync(HttpStatusCode.OK, factory)).AccessToken();
+    }
+
+    /// Celular que passa na regra do cadastro (ADR-0062 item 5).
+    public static string RandomMobile()
+    {
+        var digits = RandomDigits(7);
+        return $"+55349{digits}{(digits[0] - '0' + 1) % 10}"; // o último difere do primeiro: nunca tudo igual
     }
 
     public static string RandomDigits(int length) =>

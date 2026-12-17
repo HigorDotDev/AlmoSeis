@@ -8,6 +8,7 @@ using Deliverei.Infrastructure.Persistence;
 using Deliverei.Infrastructure.Realtime;
 using Deliverei.Infrastructure.Security;
 using Deliverei.Infrastructure.Tenancy;
+using Deliverei.Infrastructure.WhatsApp;
 using Deliverei.SharedKernel.Application;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -57,6 +58,15 @@ public static class DependencyInjection
             EmailProvider.Acs => sp.GetRequiredService<AcsEmailSender>(),
             _ => sp.GetRequiredService<LoggingEmailSender>(),
         });
+
+        // Código do cadastro por WhatsApp (ADR-0062): desligado (None) até existir a conta na Meta.
+        services.AddOptions<WhatsAppOptions>().Bind(configuration.GetSection(WhatsAppOptions.Section)).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<WhatsAppOptions>, WhatsAppOptionsValidator>();
+        services.AddSingleton<LoggingWhatsAppCodeSender>();
+        services.AddHttpClient<CloudWhatsAppCodeSender>();
+        services.TryAddTransient<IWhatsAppCodeSender>(sp => sp.GetRequiredService<IOptions<WhatsAppOptions>>().Value.Provider == WhatsAppProvider.Cloud
+            ? sp.GetRequiredService<CloudWhatsAppCodeSender>()
+            : sp.GetRequiredService<LoggingWhatsAppCodeSender>());
 
         // Anel de chaves do Data Protection em diretório persistente (DataProtection:KeysPath, ADR-0060).
         services.AddDelivereiDataProtection(configuration);

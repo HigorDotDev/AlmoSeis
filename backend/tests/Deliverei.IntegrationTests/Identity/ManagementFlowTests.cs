@@ -65,7 +65,7 @@ public sealed class ManagementFlowTests(PostgresFixture db) : IDisposable
         preview.GetProperty("tenantName").GetString().ShouldStartWith("Marmitaria");
         preview.GetProperty("invitedBy").GetString().ShouldNotBeNullOrEmpty();
 
-        var phone = "+55349" + ApiScenarios.RandomDigits(8);
+        var phone = ApiScenarios.RandomMobile();
         var accepted = await (await anonymous.PostAsJsonAsync($"/api/v1/invitations/{code}/accept", new
         {
             newAccount = new { fullName = "Bruno Lima", email = (string?)null, phoneNumber = phone, password = "Br-s3nha-123" },

@@ -24,6 +24,7 @@ internal sealed class SignUpHandler(
     IAuditWriter audit,
     AuthSessionIssuer sessions,
     IEnumerable<ITenantCreatedListener> listeners,
+    SignupCodes codes,
     IIdGenerator ids,
     TimeProvider time) : ICommandHandler<SignUpCommand, AuthResultDto>
 {
@@ -33,7 +34,7 @@ internal sealed class SignUpHandler(
         var user = command.ExistingAccount is { } existing
             ? await Credentials.VerifyAsync(db, passwords, existing.Login, existing.Password, now, cancellationToken)
                 ?? throw new BusinessException(ErrorCodes.InvalidCredentials)
-            : await Credentials.CreateUserAsync(db, passwords, ids, command.NewAccount!, now, cancellationToken);
+            : await CreateVerifiedUserAsync(command, now, cancellationToken);
 
         // O tenant nasce aqui: a sessão do banco passa a usá-lo antes de qualquer INSERT com RLS.
         var tenantId = ids.New();
@@ -69,6 +70,27 @@ internal sealed class SignUpHandler(
             labels = newTenant.EffectiveLabels.Select(EstablishmentLabels.ToApiName).ToList(),
         });
         return await sessions.IssueAsync(user, owner, command.InstallationId, null, null, cancellationToken);
+    }
+
+    /// ADR-0062: a conta nova só nasce com os contatos confirmados, e com os mesmos que foram confirmados.
+    private async Task<User> CreateVerifiedUserAsync(SignUpCommand command, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var account = command.NewAccount!;
+        var verification = command.VerificationId is { } id ? await codes.FindForUpdateAsync(id, cancellationToken) : null;
+        var covered = verification?.Covers(account.Email!, account.PhoneNumber!, now) == true;
+        if (!covered && (codes.EmailRequired || codes.PhoneRequired))
+        {
+            throw new BusinessException(ErrorCodes.SignupNotVerified);
+        }
+
+        var user = await Credentials.CreateUserAsync(db, passwords, ids, account, now, cancellationToken);
+        if (covered)
+        {
+            user.ConfirmContacts(verification!.EmailConfirmedAt is not null, verification.PhoneConfirmedAt is not null);
+            verification.Consume(now);
+        }
+
+        return user;
     }
 
     private static string[] ClaimSources(TenantInput tenantInput, User user) =>
@@ -326,21 +348,41 @@ internal static class Credentials
     public static async Task<User> CreateUserAsync(
         AppDbContext db, IPasswordHasher<User> passwords, IIdGenerator ids, NewAccountInput account, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var normalizedEmail = User.NormalizeEmail(account.Email);
-        if (normalizedEmail is not null && await db.Set<User>().AnyAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken))
-        {
-            throw new BusinessException(ErrorCodes.EmailAlreadyRegistered);
-        }
-
-        if (account.PhoneNumber is not null && await db.Set<User>().AnyAsync(u => u.PhoneNumber == account.PhoneNumber, cancellationToken))
-        {
-            throw new BusinessException(ErrorCodes.PhoneAlreadyRegistered);
-        }
+        await EnsureContactsFreeAsync(db, account.Email, account.PhoneNumber, "newAccount.", cancellationToken);
 
         var user = User.Create(ids.New(), account.FullName, account.Email, account.PhoneNumber, now);
         user.SetPasswordHash(passwords.HashPassword(user, account.Password));
         db.Add(user);
         return user;
+    }
+
+    /// Confere os dois contatos antes de responder: `errors` traz um ou os dois, e o `errorCode` é o do e-mail se ambos
+    /// já tiverem conta.
+    public static async Task EnsureContactsFreeAsync(
+        AppDbContext db, string? email, string? phoneNumber, string fieldPrefix, CancellationToken cancellationToken)
+    {
+        var normalizedEmail = User.NormalizeEmail(email);
+        var emailTaken = normalizedEmail is not null && await db.Set<User>().AnyAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
+        var phoneTaken = phoneNumber is not null && await db.Set<User>().AnyAsync(u => u.PhoneNumber == phoneNumber, cancellationToken);
+        if (!emailTaken && !phoneTaken)
+        {
+            return;
+        }
+
+        var errors = new Dictionary<string, string[]>();
+        if (emailTaken)
+        {
+            errors[$"{fieldPrefix}email"] = [ErrorCodes.EmailAlreadyRegistered.Title];
+        }
+
+        if (phoneTaken)
+        {
+            errors[$"{fieldPrefix}phoneNumber"] = [ErrorCodes.PhoneAlreadyRegistered.Title];
+        }
+
+        throw new BusinessException(
+            emailTaken ? ErrorCodes.EmailAlreadyRegistered : ErrorCodes.PhoneAlreadyRegistered,
+            extensions: new Dictionary<string, object?> { ["errors"] = errors });
     }
 
     public static Task<User?> FindByLoginAsync(AppDbContext db, string login, CancellationToken cancellationToken)

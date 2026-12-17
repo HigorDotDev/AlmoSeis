@@ -122,6 +122,11 @@ services:
       Email__Smtp__UseStartTls: ${Email__Smtp__UseStartTls:-true}
       Email__Smtp__Username: ${Email__Smtp__Username:-}
       Email__Smtp__Password: ${Email__Smtp__Password:-}
+      SignupVerification__EmailEnabled: ${SignupVerification__EmailEnabled:-true}
+      WhatsApp__Provider: ${WhatsApp__Provider:-None}
+      WhatsApp__Cloud__PhoneNumberId: ${WhatsApp__Cloud__PhoneNumberId:-}
+      WhatsApp__Cloud__AccessToken: ${WhatsApp__Cloud__AccessToken:-}
+      WhatsApp__Cloud__TemplateName: ${WhatsApp__Cloud__TemplateName:-}
       # Telemetria opcional por OTLP (Grafana Cloud, Better Stack, o endpoint OTLP do Sentry...). Vazio = desligada.
       Otel__Endpoint: ${Otel__Endpoint:-}
       Otel__Protocol: ${Otel__Protocol:-HttpProtobuf}

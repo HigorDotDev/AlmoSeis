@@ -1,14 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from 'expo-router';
 import { useForm } from 'react-hook-form';
+import { View } from 'react-native';
 import { z } from 'zod';
 
 import { errorMessage } from '@/api/errors';
 import { FormTextField } from '@/components/form';
-import { Banner, Button, Logo, Screen, Text } from '@/components/ui';
+import { Banner, Button, Logo, Text, space } from '@/components/ui';
 import { normalizeLogin } from '@/lib/phone';
 import { useSession } from '@/stores/session';
 
+import { AuthScreen } from '../AuthScreen';
 import { useLogin } from '../hooks';
 
 const schema = z.object({
@@ -32,9 +34,13 @@ export default function LoginScreen() {
   );
 
   return (
-    <Screen style={{ paddingTop: 64 }}>
-      <Logo />
-      <Text muted>Pedidos, cozinha e caixa do seu restaurante.</Text>
+    <AuthScreen centered>
+      <View style={{ alignItems: 'center', gap: space.md, marginBottom: space.lg }}>
+        <Logo width={260} />
+        <Text muted style={{ textAlign: 'center' }}>
+          Pedidos, cozinha e caixa do seu restaurante.
+        </Text>
+      </View>
       {reason && reasons[reason] ? <Banner tone="info" text={reasons[reason]!} /> : null}
       <FormTextField control={control} name="login" label="Telefone ou e-mail" autoCapitalize="none" keyboardType="email-address" autoComplete="username" />
       <FormTextField control={control} name="password" label="Senha" secureTextEntry autoComplete="current-password" onSubmitEditing={() => void submit()} />
@@ -43,6 +49,6 @@ export default function LoginScreen() {
       <Button title="Esqueci a senha" variant="ghost" onPress={() => router.push('/forgot-password')} />
       <Button title="Criar conta do estabelecimento" variant="secondary" onPress={() => router.push('/signup')} />
       <Button title="Tenho um código de convite" variant="secondary" onPress={() => router.push('/invitation/codigo')} />
-    </Screen>
+    </AuthScreen>
   );
 }

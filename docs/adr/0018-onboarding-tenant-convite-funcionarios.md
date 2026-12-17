@@ -25,3 +25,7 @@ O épico tem `POST /employees/invitations`, mas não define quem cria o estabele
 
 - Deep links precisam estar configurados (Expo Router + App Links/Universal Links).
 - A recuperação de senha de funcionário sem e-mail é feita pelo proprietário, que gera um código de redefinição pelo mesmo mecanismo de convite (ADR-0027).
+
+## Complementado por ADR-0062 (2026-12-17)
+
+O e-mail do proprietário é confirmado por código antes de a conta nascer, o celular precisa ter DDD real, e contato repetido é acusado no primeiro passo. No convite, o celular informado segue a mesma regra de formato.

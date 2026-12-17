@@ -24,7 +24,7 @@ Tipos usados nas tabelas: `Guid`, `string(n)`, `Money`, `int`, `bool`, `DateOnly
 
 | Módulo | Entidades |
 |---|---|
-| Identity | `User`, `Tenant`, `TenantSettings`, `TenantBehavior`, `TenantLabel`, `TenantEmployee`, `TenantEmployeeRole`, `EmployeeInvitation`, `SharedDevice`, `RefreshToken` |
+| Identity | `User`, `Tenant`, `TenantSettings`, `TenantBehavior`, `TenantLabel`, `TenantEmployee`, `TenantEmployeeRole`, `EmployeeInvitation`, `SharedDevice`, `RefreshToken`, `SignupVerification` |
 | Billing | `Subscription`, `TrialClaim`, `BillingWebhookEvent` |
 | Catalog | `Product`, `MarmitaSize`; cardápio fixo (EP-003): `DishCategory`, `Dish`, `DishSize`, `BeverageType`, `BeverageSize`, `BeverageFlavor`, `Combo`, `ComboComponent`, `AddonGroup`, `AddonOption`, `AddonGroupLink` (§4.5.1) |
 | Menu | `Menu`, `MenuItem` |
@@ -189,6 +189,10 @@ Aparelho registrado como compartilhado (ADR-0027).
 | SecretHash | string(64) | SHA-256 do `deviceSecret` entregue uma única vez no registro. O aparelho se autentica com ele para listar funcionários e fazer o login por PIN (`06-contratos-api.md` §6.3) |
 | RegisteredByEmployeeId, RegisteredAt | | |
 | RevokedAt | DateTimeOffset? | |
+
+### SignupVerification (identidade, sem RLS de tenant)
+
+Contatos em confirmação **antes** de existir usuário ou estabelecimento (ADR-0062). Campos: `Email`, `PhoneNumber`, quais precisam de código, quando cada um foi confirmado, o código em vigor (cifrado), tentativas, envios, `ExpiresAt` (1 hora) e `ConsumedAt`. O `Id` é aleatório e liga os passos do cadastro. Serve a um só cadastro, com os mesmos contatos, e é apagada um dia depois de vencer.
 
 ### RefreshToken (identidade, sem RLS de tenant)
 
@@ -666,7 +670,7 @@ O ajuste **não** altera o `DailyClosing` relacionado nem o caixa físico. Apare
 |---|---|---|
 | Tenant | todas as marcadas [T], mais `Tenant` (por `id`) e `Subscription` | `tenant_id = app.tenant_id` |
 | Vínculo | `TenantEmployee`, `TenantEmployeeRole` | `tenant_id = app.tenant_id` **OU** `user_id = app.user_id`. Permite listar os estabelecimentos do próprio usuário no login e na troca de tenant (ADR-0026, item 9) |
-| Identidade | `User`, `RefreshToken` | sem RLS de tenant; acesso só pelo módulo Identity |
+| Identidade | `User`, `RefreshToken`, `SignupVerification` | sem RLS de tenant; acesso só pelo módulo Identity |
 | Plataforma | `TrialClaim`, `BillingWebhookEvent` | sem RLS; acesso só pelos módulos Billing e Admin com o papel `deliverei_platform` |
 | Resolução pública | `StoreSlug` | leitura aberta ao papel da aplicação (o slug é público), escrita só no tenant da sessão (ADR-0045 itens 4 e 5) |
 | Resolução pelo hash | `OrderTrackingToken` | leitura e escrita só no tenant da sessão. Antes de o tenant existir, a rota de acompanhamento resolve **um** hash pela função `resolve_tracking_token` (`SECURITY DEFINER`, devolve só o tenant e o prazo; 05 §5.17 0007) |
