@@ -3,14 +3,19 @@
 #   tag v*        → produção (aprovação no GitHub Environment `production`)
 #   manual        → o ambiente escolhido
 #
-# CI (backend + web) → imagens multi-arch no ghcr.io → SSH na VM → deploy.sh (pull, migrations com
-# deliverei_migrator, up, smoke local) → smoke externo → app web do restaurante no Cloudflare Pages (depois da API,
-# ADR-0053 §6.4).
+# CI (backend + web) → imagens multi-arch no ghcr.io → SSH na VM → env-apply.sh (configuração do GitHub no .env) →
+# deploy.sh (pull, migrations com deliverei_migrator, up, smoke local) → smoke externo → app web do restaurante, no
+# Caddy da VM ou no Cloudflare Pages (depois da API, ADR-0053 §6.4).
 #
 # Configuração (infra/README.md §6):
-#   variáveis do repositório: DELIVEREI_DOMAIN (ex.: deliverei.app.br), TURNSTILE_SITE_KEY_HOMOLOG, TURNSTILE_SITE_KEY_PRODUCTION
-#   Environments homolog e production: variável DEPLOY_HOST (IP ou nome da VM);
-#     secrets DEPLOY_SSH_KEY (chave privada ed25519 do usuário deploy) e DEPLOY_SSH_KNOWN_HOSTS (ssh-keyscan da VM)
+#   variáveis do repositório: DELIVEREI_DOMAIN (ex.: deliverei.app.br) ou, sem domínio próprio, HOMOLOG_API_DOMAIN,
+#     HOMOLOG_WEB_DOMAIN e HOMOLOG_APP_DOMAIN (idem PRODUCTION_*); HOMOLOG_APP_WEB_HOSTING / PRODUCTION_APP_WEB_HOSTING
+#     (vm | pages); TURNSTILE_SITE_KEY_HOMOLOG, TURNSTILE_SITE_KEY_PRODUCTION. Detalhes em .github/scripts/env-hosts.sh.
+#   Environments homolog e production:
+#     variáveis DEPLOY_HOST (IP ou nome da VM) e VM_SETTINGS (linhas KEY=VALUE não secretas para o .env da VM);
+#     secrets DEPLOY_SSH_KEY (chave privada ed25519 do usuário deploy), DEPLOY_SSH_KNOWN_HOSTS (ssh-keyscan da VM) e
+#     os de terceiros que vão para o .env (lista no passo "Configuração do ambiente"). As senhas do banco, a chave do
+#     JWT e a do backup NUNCA vêm do GitHub: só existem no .env da VM (env-apply.sh recusa).
 name: deploy
 
 on:
@@ -24,6 +29,7 @@ on:
       - "infra/db/**"
       - "docs/05-ddl*"
       - ".github/workflows/deploy.yml"
+      - ".github/scripts/**"
   workflow_dispatch:
     inputs:
       environment:
@@ -47,32 +53,42 @@ jobs:
       owner: ${{ steps.m.outputs.owner }}
       api_url: ${{ steps.m.outputs.api_url }}
       site_url: ${{ steps.m.outputs.site_url }}
+      app_url: ${{ steps.m.outputs.app_url }}
+      api_domain: ${{ steps.m.outputs.api_domain }}
+      web_domain: ${{ steps.m.outputs.web_domain }}
+      app_domain: ${{ steps.m.outputs.app_domain }}
+      app_hosting: ${{ steps.m.outputs.app_hosting }}
       turnstile_site_key: ${{ steps.m.outputs.turnstile_site_key }}
       version_tag: ${{ steps.m.outputs.version_tag }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
       - id: m
         env:
           INPUT_ENV: ${{ inputs.environment }}
-          DOMAIN: ${{ vars.DELIVEREI_DOMAIN }}
+          DELIVEREI_DOMAIN: ${{ vars.DELIVEREI_DOMAIN }}
+          HOMOLOG_API_DOMAIN: ${{ vars.HOMOLOG_API_DOMAIN }}
+          HOMOLOG_WEB_DOMAIN: ${{ vars.HOMOLOG_WEB_DOMAIN }}
+          HOMOLOG_APP_DOMAIN: ${{ vars.HOMOLOG_APP_DOMAIN }}
+          HOMOLOG_APP_WEB_HOSTING: ${{ vars.HOMOLOG_APP_WEB_HOSTING }}
+          PRODUCTION_API_DOMAIN: ${{ vars.PRODUCTION_API_DOMAIN }}
+          PRODUCTION_WEB_DOMAIN: ${{ vars.PRODUCTION_WEB_DOMAIN }}
+          PRODUCTION_APP_DOMAIN: ${{ vars.PRODUCTION_APP_DOMAIN }}
+          PRODUCTION_APP_WEB_HOSTING: ${{ vars.PRODUCTION_APP_WEB_HOSTING }}
           TS_HOMOLOG: ${{ vars.TURNSTILE_SITE_KEY_HOMOLOG }}
           TS_PRODUCTION: ${{ vars.TURNSTILE_SITE_KEY_PRODUCTION }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then env="$INPUT_ENV";
           elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then env=production;
           else env=homolog; fi
-          [ -n "$DOMAIN" ] || { echo "::error::defina a variável de repositório DELIVEREI_DOMAIN"; exit 1; }
-          if [ "$env" = production ]; then
-            api="https://api.$DOMAIN"; site="https://$DOMAIN"; ts="$TS_PRODUCTION"
-          else
-            api="https://api-homolog.$DOMAIN"; site="https://homolog.$DOMAIN"; ts="$TS_HOMOLOG"
-          fi
+          bash .github/scripts/env-hosts.sh "$env"
+          if [ "$env" = production ]; then ts="$TS_PRODUCTION"; else ts="$TS_HOMOLOG"; fi
           version=""
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="${GITHUB_REF_NAME}"; fi
           {
             echo "environment=$env"
             echo "owner=${GITHUB_REPOSITORY_OWNER,,}"
-            echo "api_url=$api"
-            echo "site_url=$site"
             echo "turnstile_site_key=$ts"
             echo "version_tag=$version"
           } >> "$GITHUB_OUTPUT"
@@ -222,6 +238,66 @@ jobs:
         run: |
           tar -czf - infra/vm infra/db | ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" 'tar -xzf - -C /opt/deliverei'
 
+      # GitHub → .env da VM (env-apply.sh): endereços do ambiente, VM_SETTINGS e as chaves de terceiros. Secret vazio
+      # não apaga o valor da VM. Nada é impresso: só os nomes das chaves, no log da VM.
+      - name: Configuração do ambiente no .env da VM
+        env:
+          VM_SETTINGS: ${{ vars.VM_SETTINGS }}
+          API_DOMAIN: ${{ needs.meta.outputs.api_domain }}
+          WEB_DOMAIN: ${{ needs.meta.outputs.web_domain }}
+          APP_DOMAIN: ${{ needs.meta.outputs.app_domain }}
+          APP_HOSTING: ${{ needs.meta.outputs.app_hosting }}
+          SITE_URL: ${{ needs.meta.outputs.site_url }}
+          APP_URL: ${{ needs.meta.outputs.app_url }}
+          S_R2_ACCOUNT: ${{ secrets.Storage__R2__AccountId }}
+          S_R2_KEY: ${{ secrets.Storage__R2__AccessKeyId }}
+          S_R2_SECRET: ${{ secrets.Storage__R2__SecretAccessKey }}
+          S_R2_PUBLIC: ${{ secrets.Storage__R2__PublicBaseUrl }}
+          S_WALG_KEY: ${{ secrets.WALG_AWS_ACCESS_KEY_ID }}
+          S_WALG_SECRET: ${{ secrets.WALG_AWS_SECRET_ACCESS_KEY }}
+          S_MAPS_KEY: ${{ secrets.Maps__Google__ApiKey }}
+          S_SMTP_USER: ${{ secrets.Email__Smtp__Username }}
+          S_SMTP_PASSWORD: ${{ secrets.Email__Smtp__Password }}
+          S_EMAIL_FROM: ${{ secrets.Email__From }}
+          S_ASAAS_KEY: ${{ secrets.Billing__Asaas__ApiKey }}
+          S_ASAAS_WEBHOOK: ${{ secrets.Billing__Asaas__WebhookToken }}
+          S_TURNSTILE: ${{ secrets.Turnstile__SecretKey }}
+          S_EXPO_PUSH: ${{ secrets.Push__Expo__AccessToken }}
+          S_WHATSAPP_TOKEN: ${{ secrets.WhatsApp__Cloud__AccessToken }}
+          S_OTEL_HEADERS: ${{ secrets.Otel__Headers }}
+        run: |
+          put() { if [ -n "$2" ]; then printf '%s=%s\n' "$1" "$2"; fi; }
+          r2_public="${S_R2_PUBLIC%/}"
+          from="$S_EMAIL_FROM"
+          if [ -n "$from" ] && [[ "$from" != *"<"* ]]; then from="Deliverei <$from>"; fi
+          {
+            if [ -n "$VM_SETTINGS" ]; then printf '%s\n' "$VM_SETTINGS"; fi
+            printf 'API_DOMAIN=%s\nWEB_DOMAIN=%s\n' "$API_DOMAIN" "$WEB_DOMAIN"
+            if [ "$APP_HOSTING" = vm ]; then printf 'APP_DOMAIN=%s\n' "$APP_DOMAIN"; else printf 'APP_DOMAIN=\n'; fi
+            printf 'Cors__RestaurantAppOrigins__0=%s\nCors__PublicPageOrigins__0=%s\n' "$APP_URL" "$SITE_URL"
+            # Os links do e-mail abrem o app do restaurante no navegador (rotas do Expo), não a página pública.
+            printf 'PasswordReset__LinkBaseUrl=%s\n' "$APP_URL/reset-password?emailToken="
+            printf 'Invitations__LinkBaseUrl=%s\n' "$APP_URL/invitation/"
+            put Storage__R2__AccountId "$S_R2_ACCOUNT"
+            put Storage__R2__AccessKeyId "$S_R2_KEY"
+            put Storage__R2__SecretAccessKey "$S_R2_SECRET"
+            put Storage__R2__PublicBaseUrl "$r2_public"
+            put APP_IMG_ORIGIN "$r2_public"
+            put WALG_AWS_ENDPOINT "${S_R2_ACCOUNT:+https://$S_R2_ACCOUNT.r2.cloudflarestorage.com}"
+            put WALG_AWS_ACCESS_KEY_ID "$S_WALG_KEY"
+            put WALG_AWS_SECRET_ACCESS_KEY "$S_WALG_SECRET"
+            put Maps__Google__ApiKey "$S_MAPS_KEY"
+            put Email__Smtp__Username "$S_SMTP_USER"
+            put Email__Smtp__Password "$S_SMTP_PASSWORD"
+            put Email__From "$from"
+            put Billing__Asaas__ApiKey "$S_ASAAS_KEY"
+            put Billing__Asaas__WebhookToken "$S_ASAAS_WEBHOOK"
+            put Turnstile__SecretKey "$S_TURNSTILE"
+            put Push__Expo__AccessToken "$S_EXPO_PUSH"
+            put WhatsApp__Cloud__AccessToken "$S_WHATSAPP_TOKEN"
+            put Otel__Headers "$S_OTEL_HEADERS"
+          } | ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" bash /opt/deliverei/infra/vm/scripts/env-apply.sh
+
       # Login de curta duração: o GITHUB_TOKEN do job (packages:read) vence ao fim do job; nenhum PAT fica na VM.
       - name: Login do ghcr.io na VM
         env:
@@ -252,10 +328,11 @@ jobs:
           echo
           curl -fsS --retry 6 --retry-delay 10 --retry-all-errors --max-time 10 -o /dev/null -w '%{http_code}\n' "$SITE_URL/"
 
-  # App do restaurante no navegador: só depois da API nova no ar (ADR-0053 §6.4).
+  # App do restaurante no navegador: só depois da API nova no ar (ADR-0053 §6.4). Caddy da VM ou Cloudflare Pages,
+  # conforme *_APP_WEB_HOSTING.
   app-web:
     needs: [meta, deploy]
-    uses: ./.github/workflows/app-web-pages.yml
+    uses: ./.github/workflows/app-web.yml
     with:
       environment: ${{ needs.meta.outputs.environment }}
     secrets: inherit

@@ -1,7 +1,7 @@
 # Distribuição do app nativo pelo EAS (ADR-0035, docs/09-devops.md §9.4):
 #   push na main (mobile/**) → EAS Update no canal preview (homologação)
 #   tag mobile-v*            → EAS Build de produção + envio às lojas (Play: faixa interna; App Store: TestFlight)
-# Secret do repositório: EXPO_TOKEN. O app no navegador sai pelo app-web-pages.yml.
+# Secret do repositório: EXPO_TOKEN. O app no navegador sai pelo app-web.yml.
 name: mobile-release
 
 on:

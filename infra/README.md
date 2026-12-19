@@ -128,14 +128,23 @@ o GitHub (variável) e a *secret key* para o `.env` (`Turnstile__SecretKey`).
 
 | Environment | Proteção | Variáveis | Secrets |
 |---|---|---|---|
-| `homolog` | nenhuma (deploy automático da `main`) | `DEPLOY_HOST` = IP/nome da VM de homologação | `DEPLOY_SSH_KEY` = conteúdo de `~/.ssh/deliverei_deploy_homolog`; `DEPLOY_SSH_KNOWN_HOSTS` = saída de `ssh-keyscan -t ed25519 <IP_HOMOLOG>` |
-| `production` | **Required reviewers** (você) + *Deployment branches and tags*: só tags `v*` | `DEPLOY_HOST` = IP/nome da VM de produção | `DEPLOY_SSH_KEY` (chave de prod), `DEPLOY_SSH_KNOWN_HOSTS` |
+| `homolog` | nenhuma (deploy automático da `main`) | `DEPLOY_HOST` = IP/nome da VM de homologação; `VM_SETTINGS` (abaixo) | `DEPLOY_SSH_KEY` = conteúdo de `~/.ssh/deliverei_deploy_homolog`; `DEPLOY_SSH_KNOWN_HOSTS` = saída de `ssh-keyscan -t ed25519 <IP_HOMOLOG>`; chaves de terceiros (abaixo) |
+| `production` | **Required reviewers** (você) + *Deployment branches and tags*: só tags `v*` | `DEPLOY_HOST` = IP/nome da VM de produção; `VM_SETTINGS` | `DEPLOY_SSH_KEY` (chave de prod), `DEPLOY_SSH_KNOWN_HOSTS`; chaves de terceiros |
+
+**O que o deploy grava no `.env` da VM** (`infra/vm/scripts/env-apply.sh`, ADR-0060 §5). Secret vazio não apaga o valor que já está na VM.
+
+- Endereços do ambiente: `API_DOMAIN`, `WEB_DOMAIN`, `APP_DOMAIN` (só com o app web na VM), `Cors__RestaurantAppOrigins__0`, `Cors__PublicPageOrigins__0`, `PasswordReset__LinkBaseUrl` (`https://<app>/reset-password?emailToken=`) e `Invitations__LinkBaseUrl` (`https://<app>/invitation/`).
+- `VM_SETTINGS` (variável do Environment): linhas `KEY=VALUE` **não secretas**, uma por linha, ex.: `Maps__Provider=Google`, `WALG_ENABLED=true`, `WALG_S3_PREFIX=s3://deliverei-pg-backup-homolog/pg16`, `Storage__R2__Bucket=deliverei-images-homolog`, `Email__Smtp__Host=smtp-relay.brevo.com`.
+- Secrets do Environment, com o mesmo nome da variável do `.env`: `Storage__R2__AccountId`, `Storage__R2__AccessKeyId`, `Storage__R2__SecretAccessKey`, `Storage__R2__PublicBaseUrl` (também vira `APP_IMG_ORIGIN`; o Account ID também monta o `WALG_AWS_ENDPOINT`), `WALG_AWS_ACCESS_KEY_ID`, `WALG_AWS_SECRET_ACCESS_KEY`, `Maps__Google__ApiKey`, `Email__Smtp__Username`, `Email__Smtp__Password`, `Email__From` (só o e-mail vira `Deliverei <e-mail>`), `Billing__Asaas__ApiKey`, `Billing__Asaas__WebhookToken`, `Turnstile__SecretKey`, `Push__Expo__AccessToken`, `WhatsApp__Cloud__AccessToken`, `Otel__Headers`.
+- **Nunca pelo GitHub** (o script recusa): `POSTGRES_SUPERUSER_PASSWORD`, `DELIVEREI_*_DB_PASSWORD`, `Jwt__SigningKeyPem`, `WALG_LIBSODIUM_KEY`, `PublicPage__*Secret`/`RendererKey`, `Maps__AddressHashSecret`, `VOLUME_PREFIX`, `PGDATA_VOLUME`.
 
 *Settings → Secrets and variables → Actions* (repositório):
 
 | Tipo | Nome | Valor |
 |---|---|---|
 | variável | `DELIVEREI_DOMAIN` | `deliverei.app.br` (o domínio, sem `https://`) |
+| variável (opcional) | `HOMOLOG_API_DOMAIN`, `HOMOLOG_WEB_DOMAIN`, `HOMOLOG_APP_DOMAIN` (idem `PRODUCTION_*`) | sobrescrevem os nomes derivados de `DELIVEREI_DOMAIN`; sem domínio próprio, os do sslip.io (§13) |
+| variável (opcional) | `HOMOLOG_APP_WEB_HOSTING`, `PRODUCTION_APP_WEB_HOSTING` | `vm` (Caddy da VM) ou `pages` (padrão) |
 | variável | `TURNSTILE_SITE_KEY_HOMOLOG`, `TURNSTILE_SITE_KEY_PRODUCTION` | *site keys* do Turnstile |
 | variável (opcional) | `IMAGES_ORIGIN_HOMOLOG`, `IMAGES_ORIGIN_PRODUCTION` | `https://img-homolog.{dominio}`, `https://img.{dominio}` (padrão se ausentes) |
 | secret | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | token do Pages e Account ID |
@@ -269,7 +278,7 @@ feito). Acesso de administração com a chave do usuário `ubuntu`; operação c
 | Item | Provisório | Definitivo |
 |---|---|---|
 | Domínios | `*.137-131-158-90.sslip.io` (DNS público que devolve o IP do próprio nome), certificado real do Let's Encrypt | `api-homolog.{dominio}`, `homolog.{dominio}` (§4) |
-| App web | Caddy da VM (`APP_DOMAIN`, `scripts/app-web-publish.sh`), export feito na máquina do desenvolvedor | Cloudflare Pages pelo `app-web-pages.yml` (§5) |
+| App web | Caddy da VM (`APP_DOMAIN`, `scripts/app-web-publish.sh`); desde 2026-12-19 publicado pelo `app-web.yml` com `HOMOLOG_APP_WEB_HOSTING=vm` | Cloudflare Pages pelo `app-web.yml` (§5) |
 | Imagens | construídas **na VM** (ARM nativo) a partir de `git archive` enviado por SSH; tags locais sem registro (`deliverei-api:<sha>`, `deliverei-migrator:<sha>`, `deliverei-web:<sha>-homolog`, `deliverei-postgres:16-walg-<hash>`); `deploy.sh --skip-pull`. Nenhuma credencial do GitHub na VM | ghcr.io pelo `deploy.yml` (§6, §8) |
 | Backup | **nenhum**: `WALG_ENABLED=false` (o WAL é descartado; sem PITR). Os dados de homologação podem ser perdidos | WAL-G no R2 (§5, §8) e ensaio de restauração |
 | Turnstile | desligado (`Turnstile__Enabled=false`, página sem *site key*) | widget de homologação (§5) |
@@ -344,6 +353,17 @@ A VM foi montada antes da troca de nome e **ainda usa os nomes antigos**: `/opt/
    `infra/db/rename-from-almoseis.sql`. Se não houver, deixar o volume novo nascer vazio.
 5. Fotos: `Storage__R2__Bucket=deliverei-images-homolog` (bucket criado em 2026-12-17 no lugar de
    `almoseis-images-homolog`, que pode ser apagado).
+
+### Deploy pelo pipeline ainda sem domínio próprio (a partir de 2026-12-19)
+
+O `deploy.yml` aceita os nomes do sslip.io e publica o app web na VM. Configuração no GitHub:
+
+- Variáveis do repositório: `HOMOLOG_API_DOMAIN=api.137-131-158-90.sslip.io`, `HOMOLOG_WEB_DOMAIN=137-131-158-90.sslip.io`,
+  `HOMOLOG_APP_DOMAIN=app.137-131-158-90.sslip.io`, `HOMOLOG_APP_WEB_HOSTING=vm` (sem `DELIVEREI_DOMAIN`).
+- Environment `homolog`: variáveis `DEPLOY_HOST=137.131.158.90` e `VM_SETTINGS`; secrets `DEPLOY_SSH_KEY`,
+  `DEPLOY_SSH_KNOWN_HOSTS` e as chaves de terceiros (§6).
+- Antes do primeiro deploy pelo pipeline, a VM precisa estar com os nomes novos (seção anterior): o pipeline grava em
+  `/opt/deliverei`.
 
 ### Migrar para o fluxo definitivo (quando as contas existirem)
 

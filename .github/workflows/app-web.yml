@@ -1,0 +1,128 @@
+# App do restaurante no navegador (ADR-0053, ADR-0060): `expo export --platform web` → Caddy da VM ou Cloudflare Pages.
+#   - chamado pelo deploy.yml depois da API (homologação na main, produção na tag v*);
+#   - push na main só com mudança em mobile/ ou infra/pages/ → homologação;
+#   - manual → o ambiente escolhido (produção com aprovação do Environment).
+#
+# Onde publica: variável do repositório HOMOLOG_APP_WEB_HOSTING / PRODUCTION_APP_WEB_HOSTING (.github/scripts/env-hosts.sh):
+#   vm    → scripts/app-web-publish.sh na VM, por SSH (mesmos DEPLOY_HOST, DEPLOY_SSH_KEY e DEPLOY_SSH_KNOWN_HOSTS do
+#           deploy.yml); o Caddy serve em APP_DOMAIN com os cabeçalhos do Caddyfile. Sem domínio próprio, serve com
+#           sslip.io (homologação provisória).
+#   pages → Cloudflare Pages. Secrets CLOUDFLARE_API_TOKEN ("Cloudflare Pages: Edit") e CLOUDFLARE_ACCOUNT_ID; projetos
+#           deliverei-app-homolog e deliverei-app criados antes. Opcional IMAGES_ORIGIN_HOMOLOG /
+#           IMAGES_ORIGIN_PRODUCTION (origem pública das fotos) para a CSP do _headers.
+name: app-web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - "infra/pages/**"
+      - ".github/workflows/app-web.yml"
+      - ".github/scripts/**"
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Ambiente
+        type: choice
+        options: [homolog, production]
+        default: homolog
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: ${{ inputs.environment || 'homolog' }}
+    concurrency:
+      group: app-web-${{ inputs.environment || 'homolog' }}
+      cancel-in-progress: false
+    env:
+      ENVIRONMENT: ${{ inputs.environment || 'homolog' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Endereços do ambiente
+        id: urls
+        env:
+          DELIVEREI_DOMAIN: ${{ vars.DELIVEREI_DOMAIN }}
+          HOMOLOG_API_DOMAIN: ${{ vars.HOMOLOG_API_DOMAIN }}
+          HOMOLOG_WEB_DOMAIN: ${{ vars.HOMOLOG_WEB_DOMAIN }}
+          HOMOLOG_APP_DOMAIN: ${{ vars.HOMOLOG_APP_DOMAIN }}
+          HOMOLOG_APP_WEB_HOSTING: ${{ vars.HOMOLOG_APP_WEB_HOSTING }}
+          PRODUCTION_API_DOMAIN: ${{ vars.PRODUCTION_API_DOMAIN }}
+          PRODUCTION_WEB_DOMAIN: ${{ vars.PRODUCTION_WEB_DOMAIN }}
+          PRODUCTION_APP_DOMAIN: ${{ vars.PRODUCTION_APP_DOMAIN }}
+          PRODUCTION_APP_WEB_HOSTING: ${{ vars.PRODUCTION_APP_WEB_HOSTING }}
+          IMG_HOMOLOG: ${{ vars.IMAGES_ORIGIN_HOMOLOG }}
+          IMG_PRODUCTION: ${{ vars.IMAGES_ORIGIN_PRODUCTION }}
+        run: |
+          bash .github/scripts/env-hosts.sh "$ENVIRONMENT"
+          if [ "$ENVIRONMENT" = production ]; then
+            project=deliverei-app; img="${IMG_PRODUCTION:-${DELIVEREI_DOMAIN:+https://img.$DELIVEREI_DOMAIN}}"
+          else
+            project=deliverei-app-homolog; img="${IMG_HOMOLOG:-${DELIVEREI_DOMAIN:+https://img-homolog.$DELIVEREI_DOMAIN}}"
+          fi
+          { echo "project=$project"; echo "img_origin=$img"; } >> "$GITHUB_OUTPUT"
+
+      - name: Export web
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_WEB_API_BASE_URL: ${{ steps.urls.outputs.api_url }}
+          EXPO_PUBLIC_API_BASE_URL: ${{ steps.urls.outputs.api_url }}
+          EXPO_PUBLIC_PUBLIC_PAGE_BASE_URL: ${{ steps.urls.outputs.site_url }}
+        run: |
+          npm ci --no-audit --no-fund
+          npx expo export --platform web --output-dir dist
+
+      # --- Caddy da VM -------------------------------------------------------------------------------------------------
+      - name: Publica na VM
+        if: steps.urls.outputs.app_hosting == 'vm'
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+          APP_URL: ${{ steps.urls.outputs.app_url }}
+        run: |
+          [ -n "$DEPLOY_HOST" ] || { echo "::error::defina a variável DEPLOY_HOST no Environment $ENVIRONMENT"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          tar -czf - -C mobile/dist . | ssh -o BatchMode=yes "deploy@$DEPLOY_HOST" bash /opt/deliverei/infra/vm/scripts/app-web-publish.sh
+          curl -fsS --retry 6 --retry-delay 10 --retry-all-errors --max-time 10 -o /dev/null -w '%{http_code}\n' "$APP_URL/"
+
+      # --- Cloudflare Pages --------------------------------------------------------------------------------------------
+      # Cabeçalhos do Pages (ADR-0053 §2): CSP com a API e as imagens do ambiente, cache longo só nos arquivos com hash.
+      - name: _headers
+        if: steps.urls.outputs.app_hosting == 'pages'
+        env:
+          API_HOST: ${{ steps.urls.outputs.api_domain }}
+          IMG_ORIGIN: ${{ steps.urls.outputs.img_origin }}
+        run: |
+          sed -e "s|__API_HOST__|$API_HOST|g" -e "s|__IMG_ORIGIN__|$IMG_ORIGIN|g" infra/pages/_headers > mobile/dist/_headers
+          cat mobile/dist/_headers
+
+      - name: Publica no Cloudflare Pages
+        if: steps.urls.outputs.app_hosting == 'pages'
+        working-directory: mobile
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT: ${{ steps.urls.outputs.project }}
+        run: |
+          npx --yes wrangler@4 pages deploy dist --project-name "$PROJECT" --branch main \
+            --commit-hash "$GITHUB_SHA" --commit-dirty=true

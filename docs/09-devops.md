@@ -133,8 +133,8 @@ As imagens levam `LABEL app=deliverei`. O `deploy.sh` só faz *prune* de imagens
 | `backend-ci.yml` | PR (`backend/**`, `docs/05-ddl*`) e chamado pelo `deploy.yml` | `setup-dotnet` (pelo `global.json`) → restore (cache NuGet) → build Release (`TreatWarningsAsErrors`) → testes unitários (inclui `DdlMigrationSyncTests`) → arquitetura → integração (Testcontainers: `SchemaTests` + `05-ddl-smoke-test.sql`) → build das imagens `api` e `migrator` (amd64) |
 | `web-ci.yml` | PR (`web/**`) e chamado pelo `deploy.yml` | `npm ci` → `typecheck` → `npm test` → `test:smoke` (build de verdade) → confere `.next/standalone/server.js` |
 | `mobile-ci.yml` | PR (`mobile/**`) e chamado pelo `mobile-release.yml` | `npm ci` → `tsc --noEmit` → `expo lint` → `jest --ci` → `expo export --platform web` |
-| `deploy.yml` | push na `main` (homolog), tag `v*` (produção), manual | CI → `build-api`, `build-web`, `build-postgres` (multi-arch, push no ghcr) → `deploy` (Environment `homolog`/`production`) → `app-web` (Pages) |
-| `app-web-pages.yml` | push na `main` em `mobile/**` ou `infra/pages/**` (homolog), chamado pelo `deploy.yml`, manual | `expo export --platform web` com a URL da API do ambiente → `_headers` a partir de `infra/pages/_headers` → `wrangler pages deploy` |
+| `deploy.yml` | push na `main` (homolog), tag `v*` (produção), manual | CI → `build-api`, `build-web`, `build-postgres` (multi-arch, push no ghcr) → `deploy` (Environment `homolog`/`production`) → `app-web` |
+| `app-web.yml` | push na `main` em `mobile/**` ou `infra/pages/**` (homolog), chamado pelo `deploy.yml`, manual | `expo export --platform web` com a URL da API do ambiente → Caddy da VM (`scripts/app-web-publish.sh`, com `*_APP_WEB_HOSTING=vm`) ou Cloudflare Pages (`_headers` a partir de `infra/pages/_headers` → `wrangler pages deploy`) |
 | `mobile-release.yml` | push na `main` (`mobile/**`), tag `mobile-v*` | CI → `eas update --channel preview` (main) ou `eas build --profile production --platform all --auto-submit` (tag) |
 
 ### Fluxo do deploy (`deploy.yml` → `infra/vm/scripts/deploy.sh`)
@@ -144,6 +144,7 @@ CI backend + web
 → imagens: api, migrator (sha), web (sha-ambiente), postgres (hash) no ghcr.io
 → job deploy (Environment homolog | production; produção espera a aprovação):
     ssh deploy@VM: tar de infra/vm + infra/db → /opt/deliverei/infra
+    env-apply.sh: endereços, VM_SETTINGS e chaves de terceiros (secrets do Environment) → .env da VM
     docker login ghcr.io com o GITHUB_TOKEN do job (vence no fim do job)
     deploy.sh:
       grava images.env (guarda o anterior em images.env.prev)
@@ -155,7 +156,7 @@ CI backend + web
       prune das imagens app=deliverei com mais de 7 dias
     docker logout ghcr.io
 → smoke externo do runner (DNS + TLS): /health/ready e a página
-→ app-web-pages (depois da API, ADR-0053 §6.4)
+→ app-web: Caddy da VM ou Pages (depois da API, ADR-0053 §6.4)
 ```
 
 Rollback manual: `bash /opt/deliverei/infra/vm/scripts/rollback.sh` (troca `images.env` pelo `.prev`). As migrations **não** são desfeitas: rodam **antes** da API nova e precisam ser compatíveis com a versão anterior (*expand/contract*). Nunca remover nem renomear coluna na mesma release que deixa de usá-la.
@@ -224,7 +225,7 @@ Subir só a API sem a versão mínima deixa o app antigo funcionando até o prim
 
 | Gatilho | Ação |
 |---|---|
-| push na `main` (`mobile/**`) | `eas update --channel preview --non-interactive` (homolog) + `app-web-pages.yml` (app web de homologação) |
+| push na `main` (`mobile/**`) | `eas update --channel preview --non-interactive` (homolog) + `app-web.yml` (app web de homologação) |
 | tag `mobile-v*` | `eas build --profile production --platform all` + `--auto-submit` (Play Console: faixa interna; App Store: TestFlight) |
 
 O token do EAS (`EXPO_TOKEN`) fica nos secrets do repositório.

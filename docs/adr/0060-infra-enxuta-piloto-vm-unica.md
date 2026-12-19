@@ -63,7 +63,8 @@ O build estático (`expo export --platform web`) vai para o **Cloudflare Pages**
 
 - **Sem Key Vault no piloto.** A API lê a configuração só de variáveis de ambiente (`Secao__Chave`), e `KeyVault:Uri` vazio desliga o cofre. Tabela completa em `docs/09-devops.md` §9.6.
 - Os segredos ficam em **`/opt/deliverei/.env` na VM, com permissão 600**, dono `deploy`, e nunca no repositório. Uma cópia fica no cofre de senhas do responsável técnico. Sem essa cópia, a perda da VM leva junto a chave de criptografia dos backups.
-- GitHub Environment *secrets* só para o deploy (chave SSH e `known_hosts`). As senhas do banco e a connection string do migrator **não** passam pelo GitHub: o *migrator* roda na VM, com o `.env` dela.
+- GitHub Environment *secrets* para o deploy (chave SSH e `known_hosts`) e para as **chaves de terceiros** (R2, Google Maps, SMTP, Asaas, Turnstile, Expo, WhatsApp, OTLP). A cada deploy, o `scripts/env-apply.sh` grava no `.env` da VM essas chaves, os endereços do ambiente e a variável `VM_SETTINGS` (linhas `KEY=VALUE` não secretas). Assim, trocar uma chave é trocar o secret e rodar o deploy, sem editar a VM. *(Alterado em 2026-12-19: antes o GitHub só guardava a chave SSH.)*
+- As senhas do banco, a connection string do migrator, a chave do JWT, a `WALG_LIBSODIUM_KEY` e os segredos gerados da página e dos mapas **não** passam pelo GitHub: nascem e ficam só no `.env` da VM, e o `env-apply.sh` recusa essas chaves. O *migrator* roda na VM, com o `.env` dela.
 - `appsettings*.json` continuam só com *placeholders* (02 §2.5).
 
 ### 6. Banco, backup e restauração

@@ -31,7 +31,8 @@ dc() {
 envval() {
   local key="$1" file="${2:-$DELIVEREI_ENV_FILE}"
   [ -f "$file" ] || return 0
-  grep -E "^${key}=" "$file" | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'
+  # Chave ausente não é erro (o grep sem resultado derrubaria quem usa `set -eo pipefail`).
+  { grep -E "^${key}=" "$file" || true; } | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'
 }
 
 # Grava/atualiza KEY=VALUE num arquivo de variáveis (sem tocar no resto).
