@@ -20,7 +20,7 @@ public sealed class InvitationOptions
     public const string Section = "Invitations";
 
     /// O link do convite é este prefixo + código (06 §6.4).
-    public string LinkBaseUrl { get; set; } = "https://deliverei.app/convite/";
+    public string LinkBaseUrl { get; set; } = "https://deliverei.app.br/convite/";
 }
 
 // ---------- Estabelecimento ----------

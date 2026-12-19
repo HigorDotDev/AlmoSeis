@@ -141,7 +141,7 @@ public sealed class CatalogFlowTests(PostgresFixture db) : IDisposable
 
         var key = $"t/{owner.TenantId()}/p/{id}-20261027.jpg";
         var ok = await (await client.SendJsonAsync(HttpMethod.Patch, url, new { imageStorageKey = key }, ifMatch: 1)).ExpectAsync(HttpStatusCode.OK, _api);
-        ok.GetProperty("imageUrl").GetString().ShouldBe($"https://img.deliverei.app/{key}");
+        ok.GetProperty("imageUrl").GetString().ShouldBe($"https://img.deliverei.app.br/{key}");
     }
 
     [Fact]

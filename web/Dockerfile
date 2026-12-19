@@ -2,8 +2,8 @@
 # Imagem da página pública (ADR-0051, ADR-0060, docs/09-devops.md §9.4). Contexto de build: a pasta web/.
 #
 #   docker buildx build --platform linux/amd64,linux/arm64 \
-#     --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.deliverei.app \
-#     --build-arg NEXT_PUBLIC_SITE_URL=https://deliverei.app \
+#     --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.deliverei.app.br \
+#     --build-arg NEXT_PUBLIC_SITE_URL=https://deliverei.app.br \
 #     --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=0x... \
 #     -t ghcr.io/<owner>/deliverei-web:<sha>-prod web
 #

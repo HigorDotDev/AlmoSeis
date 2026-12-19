@@ -208,7 +208,7 @@ public sealed class PasswordResetOptions
     public const string Section = "PasswordReset";
 
     /// O link do e-mail é este prefixo + token.
-    public string LinkBaseUrl { get; set; } = "https://deliverei.app/redefinir-senha?token=";
+    public string LinkBaseUrl { get; set; } = "https://deliverei.app.br/redefinir-senha?token=";
 }
 
 /// Token do e-mail de "esqueci a senha" (ADR-0040): protegido pelo Data Protection, vale 30 min e é de uso único,

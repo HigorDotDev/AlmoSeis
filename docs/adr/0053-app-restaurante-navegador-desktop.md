@@ -36,7 +36,7 @@ Sem esta decisão, cada agente adaptaria o app à web do seu jeito: tokens em `l
 
 | Item | Decisão |
 |---|---|
-| Endereço | `app.{dominio}` em produção e `app-homolog.{dominio}` em homologação. Com o domínio atual do `09-devops.md`, ficam `app.deliverei.app` e `app-homolog.deliverei.app`. O domínio final depende da Q-07 do EP-002 |
+| Endereço | `app.{dominio}` em produção e `app-homolog.{dominio}` em homologação. Com o domínio atual do `09-devops.md`, ficam `app.deliverei.app.br` e `app-homolog.deliverei.app.br`. O domínio final depende da Q-07 do EP-002 |
 | API | `api.{dominio}` / `api-homolog.{dominio}`, como já previsto. O app web e a API são **origens diferentes do mesmo *site*** (mesmo domínio registrável), o que permite cookie `SameSite=Strict` (§3) |
 | Hospedagem | Recomendação: **Azure Static Web Apps**, com arquivos estáticos e sem servidor. O build é só HTML, JS e assets, sem dados nem renderização no servidor. Por isso a limitação do SWA para Next.js citada no ADR-0051 não se aplica aqui. Alternativa: Container App com nginx no mesmo Environment da API (ADR-0037), ao custo de 1 réplica. O plano (Free ou Standard) fica na Q-22 |
 | DNS | No Cloudflare, como no ADR-0051 |

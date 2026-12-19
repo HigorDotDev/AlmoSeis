@@ -228,7 +228,7 @@ Com `X-App-Platform: WEB`, `refreshToken` vem `null` e o refresh vai no cookie `
     "behaviors": ["RESTAURANT"],
     "labels": ["MARMITARIA"],
     "modules": ["MARMITA", "PF", "KILO", "DAILY_MENU"],
-    "profileImageUrl": "https://img.deliverei.app/t/0192d6a0-0000-7000-8000-000000000001/b/profile-20261217150000-a1b2c3.jpg",
+    "profileImageUrl": "https://img.deliverei.app.br/t/0192d6a0-0000-7000-8000-000000000001/b/profile-20261217150000-a1b2c3.jpg",
     "logoUrl": null
   },
   "employee": { "id": "0192d6a0-0000-7000-8000-000000000301", "displayName": "Ana", "roles": ["OWNER"], "hasPin": true },
@@ -480,7 +480,7 @@ O app anterior ao EP-003 não envia `behavior` e recebe `422`: a versão mínima
 Só para administradores de plataforma (`users.is_platform_admin`).
 
 ```json
-{ "login": "ops@deliverei.app", "password": "S3nha-forte!" }
+{ "login": "ops@deliverei.app.br", "password": "S3nha-forte!" }
 ```
 
 → `200`:
@@ -489,7 +489,7 @@ Só para administradores de plataforma (`users.is_platform_admin`).
 {
   "accessToken": "eyJhbGciOi...",
   "expiresAt": "2026-10-27T15:19:05Z",
-  "user": { "id": "0192d6a0-0000-7000-8000-000000000019", "fullName": "Operação Deliverei", "email": "ops@deliverei.app" }
+  "user": { "id": "0192d6a0-0000-7000-8000-000000000019", "fullName": "Operação Deliverei", "email": "ops@deliverei.app.br" }
 }
 ```
 
@@ -679,8 +679,8 @@ Nas respostas com `Tokens`, o campo `refreshToken` vem `null` e os demais campos
 
 ```text
 POST /api/v1/auth/login HTTP/1.1
-Host: api.deliverei.app
-Origin: https://app.deliverei.app
+Host: api.deliverei.app.br
+Origin: https://app.deliverei.app.br
 X-App-Version: 1.4.0
 X-App-Platform: WEB
 Content-Type: application/json
@@ -688,7 +688,7 @@ Content-Type: application/json
 { "login": "+5534999990001", "password": "S3nha-forte!", "installationId": "3f0c9a6e-1b2d-4c5e-8f7a-9b0c1d2e3f4a", "preferredTenantId": null }
 
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: https://app.deliverei.app
+Access-Control-Allow-Origin: https://app.deliverei.app.br
 Access-Control-Allow-Credentials: true
 Access-Control-Expose-Headers: ETag,Location,Retry-After,Idempotent-Replayed
 Vary: Origin
@@ -728,7 +728,7 @@ O `installationId` da web é um UUID gerado pelo navegador e guardado em `localS
 
 ```text
 POST /api/v1/auth/refresh HTTP/1.1
-Origin: https://app.deliverei.app
+Origin: https://app.deliverei.app.br
 X-App-Version: 1.4.0
 X-App-Platform: WEB
 Cookie: __Secure-deliverei-rt=rt_7Qm2xN0pLw8vB4kZ1sYdF6hJ3cT9eR5u
@@ -764,7 +764,7 @@ Corpo `{}` ou vazio. → `204` + `Set-Cookie: __Secure-deliverei-rt=; expires=Th
 
 | Item | Valor |
 |---|---|
-| Origens | `Cors:RestaurantAppOrigins` (lista por ambiente, sem curinga; a barra final é ignorada). Development: `http://localhost:8082`; homolog: `https://app-homolog.deliverei.app`; produção: `https://app.deliverei.app`. Lista vazia ou ausente → nenhuma origem recebe CORS. Cada origem é `https://host[:porta]`; `http://` só para `localhost` e `127.0.0.1` (qualquer porta). `*`, caminho, query ou `http://` em outro host impedem a API de subir |
+| Origens | `Cors:RestaurantAppOrigins` (lista por ambiente, sem curinga; a barra final é ignorada). Development: `http://localhost:8082`; homolog: `https://app-homolog.deliverei.app.br`; produção: `https://app.deliverei.app.br`. Lista vazia ou ausente → nenhuma origem recebe CORS. Cada origem é `https://host[:porta]`; `http://` só para `localhost` e `127.0.0.1` (qualquer porta). `*`, caminho, query ou `http://` em outro host impedem a API de subir |
 | Credenciais | `Access-Control-Allow-Credentials: true` |
 | Métodos | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
 | Headers permitidos | `Authorization`, `Content-Type`, `Idempotency-Key`, `If-Match`, `X-App-Version`, `X-App-Platform`, `X-Tenant-Id`. Sem `X-Device-Secret` (na web o segredo vem só do cookie) e sem os headers do *negotiate* do SignalR (`X-Requested-With`, `X-SignalR-User-Agent`): o app web conecta direto por WebSocket (`skipNegotiation`), que não tem *preflight* |
@@ -776,12 +776,12 @@ Corpo `{}` ou vazio. → `204` + `Set-Cookie: __Secure-deliverei-rt=; expires=Th
 
 ```text
 OPTIONS /api/v1/auth/refresh HTTP/1.1
-Origin: https://app.deliverei.app
+Origin: https://app.deliverei.app.br
 Access-Control-Request-Method: POST
 Access-Control-Request-Headers: content-type,x-app-platform,x-app-version
 
 HTTP/1.1 204 No Content
-Access-Control-Allow-Origin: https://app.deliverei.app
+Access-Control-Allow-Origin: https://app.deliverei.app.br
 Access-Control-Allow-Credentials: true
 Access-Control-Allow-Methods: POST
 Access-Control-Allow-Headers: content-type,x-app-platform,x-app-version
@@ -814,7 +814,7 @@ A página pública do EP-002 (`/public/*`) tem **outra** política, sem credenci
   "behaviors": ["RESTAURANT"],
   "labels": ["MARMITARIA"],
   "bannerUrl": null,
-  "profileImageUrl": "https://img.deliverei.app/t/0192d6a0-0000-7000-8000-000000000001/b/profile-20261217150000-a1b2c3.jpg",
+  "profileImageUrl": "https://img.deliverei.app.br/t/0192d6a0-0000-7000-8000-000000000001/b/profile-20261217150000-a1b2c3.jpg",
   "logoUrl": null,
   "createdAt": "2026-10-27T09:30:00Z"
 }
@@ -922,7 +922,7 @@ Os contatos (`contact`) aparecem só para `employees.manage`.
   "id": "0192d6a0-0000-7000-8000-000000000d01",
   "purpose": "INVITE",
   "code": "K7P3QZ",
-  "link": "https://deliverei.app/convite/K7P3QZ",
+  "link": "https://deliverei.app.br/convite/K7P3QZ",
   "roles": ["ATTENDANT"],
   "targetEmployee": null,
   "status": "PENDING",
@@ -987,7 +987,7 @@ Convite inexistente, expirado ou já usado → `404 NotFound` (não diferencia, 
   "category": "Carnes",
   "defaultPrice": "22.00",
   "requiresPreparation": true,
-  "imageUrl": "https://img.deliverei.app/t/0192d6a0-0000-7000-8000-000000000001/p/0192d6a0-0000-7000-8000-000000000101.jpg",
+  "imageUrl": "https://img.deliverei.app.br/t/0192d6a0-0000-7000-8000-000000000001/p/0192d6a0-0000-7000-8000-000000000101.jpg",
   "isActive": true,
   "isAvailable": true,
   "isVisibleOnPage": true,
@@ -3405,7 +3405,7 @@ Perfil, estado e cardápio do dia. Estado calculado a cada requisição (ADR-004
   "slug": "marmitaria-da-ana",
   "status": "OPEN",
   "name": "Marmitaria da Ana",
-  "bannerUrl": "https://img.deliverei.app/t/0192d6a0-0000-7000-8000-000000000001/b/banner-20261217150000-d4e5f6.jpg",
+  "bannerUrl": "https://img.deliverei.app.br/t/0192d6a0-0000-7000-8000-000000000001/b/banner-20261217150000-d4e5f6.jpg",
   "profileImageUrl": null,
   "sections": ["MARMITA"],
   "address": { "street": "Rua das Flores", "number": "123", "complement": null, "neighborhood": "Centro", "city": "Uberlândia", "state": "MG" },

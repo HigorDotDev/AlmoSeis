@@ -587,7 +587,7 @@ Precisam de decisão do usuário antes do código que depende delas ir para prod
 | Q-20 | T | **Comissão exibida no app** e as diretrizes das lojas | Exibir como informação contratual; confirmar | 0050 |
 | Q-21 | T | **Chargeback com split** no Asaas | Confirmar antes de liberar cartão *(2026-11-21: a documentação só lista os eventos; perguntar ao Asaas)* | 0050 |
 | Q-22 | T | **Hospedagem do app web do restaurante**: Azure Static Web Apps (Free ou Standard) ou Container App com nginx | Static Web Apps. Free em homologação; em produção, Free no piloto (sem SLA) e Standard se precisar de SLA | 0053 |
-| Q-23 | T | **Endereço do app web**: `app.{dominio}` e `app-homolog.{dominio}` (depende da Q-07) | `app.deliverei.app` e `app-homolog.deliverei.app`, seguindo o `api-homolog.` do `09-devops.md` | 0053 |
+| Q-23 | T | **Endereço do app web**: `app.{dominio}` e `app-homolog.{dominio}` (depende da Q-07) | `app.deliverei.app.br` e `app-homolog.deliverei.app.br`, seguindo o `api-homolog.` do `09-devops.md` | 0053 |
 | Q-24 | N | **Aparelho compartilhado com PIN no navegador** já no MVP web? | Sim. O computador do balcão é o caso típico de aparelho compartilhado; sem PIN, a equipe usa uma conta só | 0027, 0053 |
 | Q-25 | N | **Sessão pessoal no navegador**: refresh de 30 dias como no celular, ou mais curto (por exemplo, 12 h) fora do modo compartilhado? | 30 dias, como no celular, com o onboarding orientando o modo compartilhado no balcão | 0027, 0053 |
 | Q-26 | T | **Web Push (VAPID)** com o navegador fechado: quando? | Depois do piloto web (P2), só se houver pedidos do site expirando no desktop. Encaixa no ADR-0049 com `platform = WEB` | 0049, 0053 |

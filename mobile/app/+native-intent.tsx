@@ -1,6 +1,6 @@
 /**
- * Links externos (08 §8.7): `deliverei://convite/K7P3QZ` e `https://deliverei.app/convite/K7P3QZ` → convite;
- * `https://deliverei.app/redefinir-senha?token=…` (e-mail de ADR-0040) → nova senha.
+ * Links externos (08 §8.7): `deliverei://convite/K7P3QZ` e `https://deliverei.app.br/convite/K7P3QZ` → convite;
+ * `https://deliverei.app.br/redefinir-senha?token=…` (e-mail de ADR-0040) → nova senha.
  */
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
   try {

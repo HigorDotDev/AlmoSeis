@@ -5,7 +5,7 @@
 #
 # Configuração (infra/README.md §6):
 #   variável do repositório DELIVEREI_DOMAIN; opcional IMAGES_ORIGIN_HOMOLOG / IMAGES_ORIGIN_PRODUCTION (origem pública
-#   das fotos no R2, ex.: https://img.deliverei.app) para a CSP.
+#   das fotos no R2, ex.: https://img.deliverei.app.br) para a CSP.
 #   secrets (repositório ou Environment): CLOUDFLARE_API_TOKEN (permissão "Cloudflare Pages: Edit") e CLOUDFLARE_ACCOUNT_ID.
 #   Projetos do Pages criados antes: deliverei-app-homolog (app-homolog.{dominio}) e deliverei-app (app.{dominio}).
 name: app-web-pages

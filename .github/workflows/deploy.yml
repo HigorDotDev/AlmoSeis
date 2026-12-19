@@ -8,7 +8,7 @@
 # ADR-0053 §6.4).
 #
 # Configuração (infra/README.md §6):
-#   variáveis do repositório: DELIVEREI_DOMAIN (ex.: deliverei.app), TURNSTILE_SITE_KEY_HOMOLOG, TURNSTILE_SITE_KEY_PRODUCTION
+#   variáveis do repositório: DELIVEREI_DOMAIN (ex.: deliverei.app.br), TURNSTILE_SITE_KEY_HOMOLOG, TURNSTILE_SITE_KEY_PRODUCTION
 #   Environments homolog e production: variável DEPLOY_HOST (IP ou nome da VM);
 #     secrets DEPLOY_SSH_KEY (chave privada ed25519 do usuário deploy) e DEPLOY_SSH_KNOWN_HOSTS (ssh-keyscan da VM)
 name: deploy

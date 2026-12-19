@@ -21,7 +21,7 @@ infra/
   pages/_headers       cabeçalhos do app web no Cloudflare Pages
 ```
 
-Convenções deste runbook: `{dominio}` é o domínio escolhido (Q-07 do EP-002; os exemplos usam `deliverei.app`).
+Convenções deste runbook: `{dominio}` é o domínio escolhido (Q-07 do EP-002; os exemplos usam `deliverei.app.br`).
 Antes das contas (domínio, Cloudflare, SMTP, GitHub Environments) existirem, a homologação roda no modo provisório
 da §13.
 **Nada aqui cria recurso pago**: tudo cabe nos planos gratuitos, exceto o domínio.
@@ -135,7 +135,7 @@ o GitHub (variável) e a *secret key* para o `.env` (`Turnstile__SecretKey`).
 
 | Tipo | Nome | Valor |
 |---|---|---|
-| variável | `DELIVEREI_DOMAIN` | `deliverei.app` (o domínio, sem `https://`) |
+| variável | `DELIVEREI_DOMAIN` | `deliverei.app.br` (o domínio, sem `https://`) |
 | variável | `TURNSTILE_SITE_KEY_HOMOLOG`, `TURNSTILE_SITE_KEY_PRODUCTION` | *site keys* do Turnstile |
 | variável (opcional) | `IMAGES_ORIGIN_HOMOLOG`, `IMAGES_ORIGIN_PRODUCTION` | `https://img-homolog.{dominio}`, `https://img.{dominio}` (padrão se ausentes) |
 | secret | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | token do Pages e Account ID |

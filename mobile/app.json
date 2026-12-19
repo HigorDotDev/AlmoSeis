@@ -14,7 +14,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "app.deliverei",
       "associatedDomains": [
-        "applinks:deliverei.app"
+        "applinks:deliverei.app.br"
       ]
     },
     "android": {
@@ -33,7 +33,7 @@
           "data": [
             {
               "scheme": "https",
-              "host": "deliverei.app",
+              "host": "deliverei.app.br",
               "pathPrefix": "/convite"
             }
           ],

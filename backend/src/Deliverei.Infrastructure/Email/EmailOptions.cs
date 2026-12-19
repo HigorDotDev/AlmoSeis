@@ -23,7 +23,7 @@ public sealed class EmailOptions
     /// Sem a chave na configuração: `None` (desenvolvimento e testes não enviam nada).
     public EmailProvider Provider { get; set; } = EmailProvider.None;
 
-    /// Remetente: `nao-responda@deliverei.app` ou `Deliverei <nao-responda@deliverei.app>`. No ACS vale só o endereço (o nome
+    /// Remetente: `nao-responda@deliverei.app.br` ou `Deliverei <nao-responda@deliverei.app.br>`. No ACS vale só o endereço (o nome
     /// de exibição é o do domínio verificado).
     public string From { get; set; } = string.Empty;
 
@@ -79,7 +79,7 @@ internal sealed class EmailOptionsValidator(IHostEnvironment environment) : IVal
 
         if (options.Provider is EmailProvider.Smtp or EmailProvider.Acs && !TryParseFrom(options.From, out _))
         {
-            failures.Add("Email:From precisa ser um endereço de e-mail (ex.: nao-responda@deliverei.app).");
+            failures.Add("Email:From precisa ser um endereço de e-mail (ex.: nao-responda@deliverei.app.br).");
         }
 
         if (options.Provider == EmailProvider.Smtp)

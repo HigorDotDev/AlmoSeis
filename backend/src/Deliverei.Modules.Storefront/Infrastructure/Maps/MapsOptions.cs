@@ -79,7 +79,7 @@ public sealed class OsmMapsOptions
     public string OsrmUrl { get; set; } = "https://router.project-osrm.org";
 
     /// Genérico do produto, sem e-mail pessoal.
-    public string UserAgent { get; set; } = "Deliverei-DeliveryQuotes/1.0 (+https://deliverei.app)";
+    public string UserAgent { get; set; } = "Deliverei-DeliveryQuotes/1.0 (+https://deliverei.app.br)";
 
     /// Intervalo mínimo entre chamadas ao Nominatim nesta réplica (política: 1 req/s).
     public int NominatimMinIntervalMilliseconds { get; set; } = 1000;

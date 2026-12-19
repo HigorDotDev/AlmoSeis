@@ -15,7 +15,7 @@ namespace Deliverei.IntegrationTests;
 public sealed class ReverseProxyFlowTests(PostgresFixture db)
 {
     private const string CaddyAddress = "172.30.0.2";
-    private const string AppOrigin = "https://app.deliverei.app";
+    private const string AppOrigin = "https://app.deliverei.app.br";
     private const string PeerHeader = "X-Test-Peer-Address";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -59,7 +59,7 @@ public sealed class ReverseProxyFlowTests(PostgresFixture db)
         });
         var email = $"proxy.{Guid.NewGuid():N}@example.com";
         await api.SignUpAsync(ApiScenarios.SignUpBody(email: email));
-        var client = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("http://api.deliverei.app"), HandleCookies = false });
+        var client = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("http://api.deliverei.app.br"), HandleCookies = false });
 
         var login = await client.SendAsync(WebLogin(email, CaddyAddress), Ct);
         await login.ExpectAsync(HttpStatusCode.OK, api);

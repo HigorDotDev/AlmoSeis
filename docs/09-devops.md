@@ -15,7 +15,7 @@
 
 As duas VMs somam 4 OCPU / 24 GB, o limite do Always Free, numa conta *pay-as-you-go* (sem recuperação de instância ociosa), com alerta de orçamento em R$ 1.
 
-**Endereços** (domínio `{dominio}`, ainda a definir na Q-07 do EP-002; os exemplos usam `deliverei.app`):
+**Endereços** (domínio `{dominio}`, ainda a definir na Q-07 do EP-002; os exemplos usam `deliverei.app.br`):
 
 | | Produção | Homologação | Servido por |
 |---|---|---|---|
@@ -234,8 +234,8 @@ O token do EAS (`EXPO_TOKEN`) fica nos secrets do repositório.
 | Perfil | Canal | `EXPO_PUBLIC_API_BASE_URL` | Distribuição |
 |---|---|---|---|
 | `development` | — | local | Dev Client interno |
-| `preview` | `preview` | `https://api-homolog.deliverei.app` | interna (APK/TestFlight) |
-| `production` | `production` | `https://api.deliverei.app` | lojas |
+| `preview` | `preview` | `https://api-homolog.deliverei.app.br` | interna (APK/TestFlight) |
+| `production` | `production` | `https://api.deliverei.app.br` | lojas |
 
 Quando o domínio da Q-07 for decidido, ele muda aqui, no `DELIVEREI_DOMAIN` do GitHub e no `.env` das VMs.
 

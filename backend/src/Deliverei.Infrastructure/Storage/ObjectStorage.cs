@@ -22,9 +22,9 @@ public sealed class R2Options
 
     public string? SecretAccessKey { get; set; }
 
-    /// Domínio público das imagens, sem barra final: "https://img.deliverei.app" ou "https://pub-<hash>.r2.dev".
+    /// Domínio público das imagens, sem barra final: "https://img.deliverei.app.br" ou "https://pub-<hash>.r2.dev".
     /// Sem o bucket no caminho: o domínio público já aponta para o bucket.
-    public string PublicBaseUrl { get; set; } = "https://img.deliverei.app";
+    public string PublicBaseUrl { get; set; } = "https://img.deliverei.app.br";
 
     public int UploadUrlMinutes { get; set; } = 15;
 

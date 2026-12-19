@@ -9,24 +9,24 @@ namespace Deliverei.UnitTests.Modules;
 /// Transporte da sessão na web (ADR-0053): origens aceitas na configuração e leitura de cookie sempre com o `Origin` conferido.
 public sealed class WebSessionTests
 {
-    private const string AppOrigin = "https://app.deliverei.app";
+    private const string AppOrigin = "https://app.deliverei.app.br";
 
     [Theory]
-    [InlineData("https://app.deliverei.app", true)]
-    [InlineData("https://app-homolog.deliverei.app:8443", true)]
+    [InlineData("https://app.deliverei.app.br", true)]
+    [InlineData("https://app-homolog.deliverei.app.br:8443", true)]
     [InlineData("http://localhost:8082", true)]
     [InlineData("http://localhost", true)]
     [InlineData("http://127.0.0.1:19006", true)]
-    [InlineData("http://app.deliverei.app", false)]       // http fora do localhost
+    [InlineData("http://app.deliverei.app.br", false)]       // http fora do localhost
     [InlineData("http://192.168.0.10:8082", false)]
     [InlineData("http://localhost.evil.example", false)]
     [InlineData("*", false)]
-    [InlineData("https://*.deliverei.app", false)]
-    [InlineData("https://app.deliverei.app/login", false)] // com caminho
-    [InlineData("https://app.deliverei.app?x=1", false)]
-    [InlineData("https://user@app.deliverei.app", false)]
-    [InlineData("ftp://app.deliverei.app", false)]
-    [InlineData("app.deliverei.app", false)]
+    [InlineData("https://*.deliverei.app.br", false)]
+    [InlineData("https://app.deliverei.app.br/login", false)] // com caminho
+    [InlineData("https://app.deliverei.app.br?x=1", false)]
+    [InlineData("https://user@app.deliverei.app.br", false)]
+    [InlineData("ftp://app.deliverei.app.br", false)]
+    [InlineData("app.deliverei.app.br", false)]
     public void Restaurant_app_origins_must_be_https_except_localhost(string origin, bool valid) =>
         RestaurantAppCors.IsValidOrigin(origin).ShouldBe(valid);
 

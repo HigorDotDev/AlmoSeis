@@ -40,5 +40,6 @@ A arte em vetor fica em `docs/brand/`. Os PNGs do app (`mobile/assets`, `mobile/
 
 ## Consequências
 
-- `deliverei.app` é usado nos exemplos, nos *links* do app e nas configurações **sem ter sido registrado**, como era `almoseis.app`. Antes do piloto é preciso contratar o domínio (ou trocar o exemplo pelo escolhido) e verificar se a marca está livre no INPI e nas lojas.
+- O domínio escolhido é `deliverei.app.br`, livre em 2026-12-19 e usado nos exemplos, nos *links* do app e nas configurações. Antes do piloto é preciso contratá-lo.
+- `deliverei.com.br` pertence a outra empresa (registrado em 2025-09-27), que oferece gestão de delivery de marmitas com o mesmo nome. O usuário decidiu manter a marca: vai consultar o INPI, pedir o registro e, se obtiver a marca, pedir a retirada do uso atual. Até lá há risco de a outra empresa ter direito de precedência (Lei 9.279/1996, art. 129 §1º); se o registro for negado, a marca precisa ser trocada antes de crescer a base de clientes.
 - O próximo *build* nativo precisa de `npx expo prebuild --clean`, porque o identificador e o ícone mudaram.

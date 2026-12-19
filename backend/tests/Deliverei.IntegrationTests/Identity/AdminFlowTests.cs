@@ -174,7 +174,7 @@ public sealed class AdminFlowTests(PostgresFixture db) : IDisposable
     /// Usuário com estabelecimento próprio marcado como admin de plataforma (a marca só é dada por SQL).
     private async Task<(string Email, JsonElement TenantSession)> AdminAsync()
     {
-        var email = $"ops.{Guid.NewGuid():N}@deliverei.app";
+        var email = $"ops.{Guid.NewGuid():N}@deliverei.app.br";
         var session = await _api.SignUpAsync(ApiScenarios.SignUpBody(email: email));
         await SqlAsync("UPDATE users SET is_platform_admin = true WHERE normalized_email = upper(@e)", email);
         return (email, session);

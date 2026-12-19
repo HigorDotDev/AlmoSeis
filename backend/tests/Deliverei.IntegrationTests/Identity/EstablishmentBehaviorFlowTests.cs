@@ -427,7 +427,7 @@ public sealed class EstablishmentBehaviorFlowTests(PostgresFixture db) : IDispos
 
     private async Task<(string Email, Guid UserId)> AdminAsync()
     {
-        var email = $"ops.{Guid.NewGuid():N}@deliverei.app";
+        var email = $"ops.{Guid.NewGuid():N}@deliverei.app.br";
         var session = await _api.SignUpAsync(ApiScenarios.SignUpBody(email: email));
         await SqlAsync("UPDATE users SET is_platform_admin = true WHERE normalized_email = upper(@e)", Guid.Empty, ("e", email));
         return (email, Guid.Parse(session.GetProperty("me").GetProperty("user").GetProperty("id").GetString()!));

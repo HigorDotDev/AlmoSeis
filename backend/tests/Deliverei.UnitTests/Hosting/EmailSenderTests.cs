@@ -30,9 +30,9 @@ public sealed class EmailSenderTests
 
         var session = await server.NextSessionAsync();
         session.Auth.ShouldBe("\0smtp-user\0smtp-pass");
-        session.MailFrom.ShouldBe("nao-responda@deliverei.app");
+        session.MailFrom.ShouldBe("nao-responda@deliverei.app.br");
         session.Recipients.ShouldBe(["ana@example.com"]);
-        session.Data.ShouldContain("From: Deliverei <nao-responda@deliverei.app>");
+        session.Data.ShouldContain("From: Deliverei <nao-responda@deliverei.app.br>");
         session.Data.ShouldContain("To: ana@example.com");
         session.Data.ShouldContain("Content-Type: text/plain");
         session.Quit.ShouldBeTrue();
@@ -100,15 +100,15 @@ public sealed class EmailSenderTests
         production.Validate(null, Smtp(_ => { }, from: "não é e-mail")).Failed.ShouldBeTrue("remetente inválido");
         production.Validate(null, Smtp(s => s.Password = "")).Failed.ShouldBeTrue("usuário sem senha");
         production.Validate(null, Smtp(s => { s.UseStartTls = false; s.Port = 25; })).Failed.ShouldBeTrue("sem TLS");
-        production.Validate(null, new EmailOptions { Provider = EmailProvider.Acs, From = "nao-responda@deliverei.app" }).Failed.ShouldBeTrue("ACS sem connection string");
+        production.Validate(null, new EmailOptions { Provider = EmailProvider.Acs, From = "nao-responda@deliverei.app.br" }).Failed.ShouldBeTrue("ACS sem connection string");
 
         production.Validate(null, Smtp(_ => { })).Succeeded.ShouldBeTrue();
         production.Validate(null, Smtp(s => { s.UseStartTls = false; s.Port = 465; })).Succeeded.ShouldBeTrue("TLS implícito");
-        production.Validate(null, Smtp(_ => { }, from: "nao-responda@deliverei.app")).Succeeded.ShouldBeTrue("endereço sem nome");
+        production.Validate(null, Smtp(_ => { }, from: "nao-responda@deliverei.app.br")).Succeeded.ShouldBeTrue("endereço sem nome");
         production.Validate(null, new EmailOptions
         {
             Provider = EmailProvider.Acs,
-            From = "nao-responda@deliverei.app",
+            From = "nao-responda@deliverei.app.br",
             Acs = new AcsEmailOptions { ConnectionString = "endpoint=https://x.communication.azure.com/;accesskey=abc" },
         }).Succeeded.ShouldBeTrue();
     }
@@ -135,7 +135,7 @@ public sealed class EmailSenderTests
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Email:Provider"] = provider,
-            ["Email:From"] = "nao-responda@deliverei.app",
+            ["Email:From"] = "nao-responda@deliverei.app.br",
             ["Email:Smtp:Host"] = "smtp.example.com",
             ["Email:Acs:ConnectionString"] = "endpoint=https://x.communication.azure.com/;accesskey=YWJj",
         }).Build();
@@ -147,10 +147,10 @@ public sealed class EmailSenderTests
     }
 
     private static SmtpEmailSender Sender(SmtpEmailOptions smtp) =>
-        new(Options.Create(new EmailOptions { Provider = EmailProvider.Smtp, From = "Deliverei <nao-responda@deliverei.app>", Smtp = smtp }),
+        new(Options.Create(new EmailOptions { Provider = EmailProvider.Smtp, From = "Deliverei <nao-responda@deliverei.app.br>", Smtp = smtp }),
             NullLogger<SmtpEmailSender>.Instance);
 
-    private static EmailOptions Smtp(Action<SmtpEmailOptions> change, string from = "Deliverei <nao-responda@deliverei.app>")
+    private static EmailOptions Smtp(Action<SmtpEmailOptions> change, string from = "Deliverei <nao-responda@deliverei.app.br>")
     {
         var smtp = new SmtpEmailOptions { Host = "smtp.example.com", Port = 587, Username = "user", Password = "pass", UseStartTls = true };
         change(smtp);
