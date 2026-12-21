@@ -14,9 +14,10 @@ ARG TARGETARCH
 WORKDIR /src
 COPY . .
 # O cache do NuGet fica num cache mount do BuildKit (não entra na imagem).
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
+# sharing=locked: amd64 e arm64 montam em paralelo e, dividindo a pasta, um apaga o arquivo temporário do outro.
+RUN --mount=type=cache,id=nuget,sharing=locked,target=/root/.nuget/packages \
     dotnet restore src/Deliverei.Api/Deliverei.Api.csproj -a $TARGETARCH
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
+RUN --mount=type=cache,id=nuget,sharing=locked,target=/root/.nuget/packages \
     dotnet publish src/Deliverei.Api/Deliverei.Api.csproj -c Release -a $TARGETARCH --no-restore \
       -p:UseAppHost=false -o /app
 
@@ -27,7 +28,7 @@ ARG TARGETARCH
 ARG DOTNET_EF_VERSION=10.0.*
 ENV PATH="${PATH}:/root/.dotnet/tools"
 RUN dotnet tool install --global dotnet-ef --version "${DOTNET_EF_VERSION}"
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
+RUN --mount=type=cache,id=nuget,sharing=locked,target=/root/.nuget/packages \
     RID="linux-$( [ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH" )" \
  && dotnet ef migrations bundle \
       --project src/Deliverei.Infrastructure --startup-project src/Deliverei.Api --context AppDbContext \
