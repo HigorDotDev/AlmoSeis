@@ -279,12 +279,12 @@ feito). Acesso de administração com a chave do usuário `ubuntu`; operação c
 |---|---|---|
 | Domínios | `*.137-131-158-90.sslip.io` (DNS público que devolve o IP do próprio nome), certificado real do Let's Encrypt | `api-homolog.{dominio}`, `homolog.{dominio}` (§4) |
 | App web | Caddy da VM (`APP_DOMAIN`, `scripts/app-web-publish.sh`); desde 2026-12-19 publicado pelo `app-web.yml` com `HOMOLOG_APP_WEB_HOSTING=vm` | Cloudflare Pages pelo `app-web.yml` (§5) |
-| Imagens | construídas **na VM** (ARM nativo) a partir de `git archive` enviado por SSH; tags locais sem registro (`deliverei-api:<sha>`, `deliverei-migrator:<sha>`, `deliverei-web:<sha>-homolog`, `deliverei-postgres:16-walg-<hash>`); `deploy.sh --skip-pull`. Nenhuma credencial do GitHub na VM | ghcr.io pelo `deploy.yml` (§6, §8) |
-| Backup | **nenhum**: `WALG_ENABLED=false` (o WAL é descartado; sem PITR). Os dados de homologação podem ser perdidos | WAL-G no R2 (§5, §8) e ensaio de restauração |
+| Imagens | ghcr.io pelo `deploy.yml` desde 2026-12-21 (antes, construídas na VM) | igual |
+| Backup | ligado em 2026-12-21: WAL-G no bucket `deliverei-pg-backup-homolog`, primeira base no mesmo dia; **falta o ensaio de restauração** (`backup/restore.sh test`) | WAL-G no R2 (§5, §8) e ensaio de restauração |
 | Turnstile | desligado (`Turnstile__Enabled=false`, página sem *site key*) | widget de homologação (§5) |
-| E-mail | `Email__Provider=None`: "esqueci a senha" só registra no log (o link **não** é enviado nem logado). `SignupVerification__EmailEnabled=false`: o cadastro não pede o código do e-mail (ADR-0062) | SMTP Brevo/SES (§1 item 10) |
-| Fotos de produto | sem R2: envio de imagem desligado (`Storage__R2__*` vazio) | bucket `deliverei-images-homolog` |
-| Mapas e push | `Maps__Provider=Fake` (taxa por distância inventada), `Push__Provider=Fake` (só log) | `Osm`/`Google` e `Expo` |
+| E-mail | Brevo SMTP desde 2026-12-21, remetente sem domínio próprio (pode cair no spam) | SMTP com domínio próprio (§1 item 10) |
+| Fotos de produto | R2 `deliverei-images-homolog` com endereço público `r2.dev` desde 2026-12-21 | domínio próprio para as fotos (`img-homolog.{dominio}`) |
+| Mapas e push | `Maps__Provider=Google` desde 2026-12-21; `Push__Provider=Fake` (só log) | `Expo` |
 | Assinatura | Asaas vazio (sandbox, sem chave): nenhuma cobrança é criada | conta sandbox do Asaas |
 | ACME | `ACME_EMAIL` vazio (conta sem e-mail de contato) | e-mail do responsável técnico |
 | Monitoramento | nenhum | §9 |
@@ -329,20 +329,20 @@ e, depois de confirmado, com o de produção (variável esvaziada; o `deploy.sh`
 
 ### Conta de teste
 
-Não há dados de teste. Crie o estabelecimento pelo próprio app de homologação (`https://app.137-131-158-90.sslip.io`,
-"Criar conta do estabelecimento"), digitando você mesmo o documento pedido. Como o e-mail está desligado, guarde a senha: o "esqueci a senha"
-não chega.
-
-Os links de convite (`Invitations__LinkBaseUrl` = `https://137-131-158-90.sslip.io/convite/…`) e de redefinição de
-senha apontam para a página, que **não** tem essas rotas (404): elas são *deep links* do app nativo
-(`mobile/app/+native-intent.tsx`). No navegador, use "Tenho um código de convite" no login do app web, ou abra `https://app.137-131-158-90.sslip.io/invitation/<código>`.
+Não há dados de teste além de 1 estabelecimento antigo. Crie o estabelecimento pelo próprio app de homologação
+(`https://app.137-131-158-90.sslip.io`, "Criar conta do estabelecimento"), digitando você mesmo o documento pedido.
+Desde 2026-12-21 o e-mail funciona (Brevo): o cadastro pede o código enviado ao e-mail, e o "esqueci a senha" e os
+convites chegam com links para o app web (`https://app.137-131-158-90.sslip.io/reset-password?...` e `/invitation/<código>`).
 
 ### Nomes antigos na VM (ADR-0061)
 
 A VM foi montada antes da troca de nome e **ainda usa os nomes antigos**: `/opt/almoseis`, variáveis `ALMOSEIS_*`, volumes
 `almoseis_*`, banco e papéis `almoseis*`. Os comandos desta seção já trazem os nomes novos. Antes do próximo deploy, uma vez só:
 
-1. `docker compose down` no projeto antigo (sem `-v`, para não apagar os volumes).
+1. `docker compose down` no projeto antigo (sem `-v`, para não apagar os volumes). Se os contêineres antigos forem só
+   parados, remover também a rede `almoseis_default`: ela ocupa a mesma sub-rede (`DOCKER_SUBNET`) e o compose novo
+   não cria a dele ("Pool overlaps"). Feito em 2026-12-21 com cópia dos volumes (`almoseis_*` → `deliverei_*`);
+   os originais e um `pg_dump` ficaram em `/root/almoseis-backup` para voltar atrás.
 2. Rodar o `bootstrap-vm.sh` de novo (§3): ele cria `/opt/deliverei`, o cron e o logrotate com os nomes novos. Depois, apagar
    os arquivos antigos que ele não conhece: `/etc/cron.d/almoseis`, `/etc/logrotate.d/almoseis`,
    `/etc/sysctl.d/90-almoseis.conf`, `/etc/ssh/sshd_config.d/99-almoseis.conf`, `/etc/fail2ban/jail.d/almoseis.conf` e
