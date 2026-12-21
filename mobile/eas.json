@@ -7,18 +7,25 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
+      "channel": "development",
       "android": { "buildType": "apk" }
     },
     "preview": {
       "channel": "preview",
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://api-homolog.deliverei.app.br" }
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://api.137-131-158-90.sslip.io",
+        "EXPO_PUBLIC_PUBLIC_PAGE_BASE_URL": "https://137-131-158-90.sslip.io"
+      }
     },
     "production": {
       "channel": "production",
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://api.deliverei.app.br" }
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://api.deliverei.app.br",
+        "EXPO_PUBLIC_PUBLIC_PAGE_BASE_URL": "https://deliverei.app.br"
+      }
     }
   },
   "submit": {

@@ -2,6 +2,7 @@
   "expo": {
     "name": "Deliverei",
     "slug": "deliverei",
+    "owner": "higorbuiatti",
     "scheme": "deliverei",
     "version": "1.0.0",
     "runtimeVersion": {
@@ -97,6 +98,14 @@
     ],
     "experiments": {
       "typedRoutes": false
+    },
+    "extra": {
+      "eas": {
+        "projectId": "e4b5e1f8-881f-4fbf-a908-16c49b8b083a"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/e4b5e1f8-881f-4fbf-a908-16c49b8b083a"
     }
   }
 }
