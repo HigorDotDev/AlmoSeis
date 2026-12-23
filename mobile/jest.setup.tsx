@@ -29,3 +29,9 @@ jest.mock('@expo/vector-icons', () => {
   const Icon = ({ name }: { name: string }) => <Text>{`icon:${name}`}</Text>;
   return { Ionicons: Icon };
 });
+
+// `expo-image` entra em toda tela por `components/ui` (ItemPhoto, ADR-0064). Um teste pode trocar por outro mock.
+jest.mock('expo-image', () => {
+  const { View } = require('react-native');
+  return { Image: ({ accessibilityLabel, testID }: { accessibilityLabel?: string; testID?: string }) => <View accessibilityLabel={accessibilityLabel} testID={testID} /> };
+});

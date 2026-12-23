@@ -400,6 +400,23 @@ legend {
   border-radius: 0.5rem;
   flex-shrink: 0;
 }
+.dish-img-small {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+/* Moldura do item sem foto: mesmo espaço da foto, para a lista não desalinhar (ADR-0064). */
+.dish-img-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+}
+.dish-img-empty svg {
+  width: 50%;
+  height: 50%;
+}
 
 .store-header {
   margin-bottom: 1rem;

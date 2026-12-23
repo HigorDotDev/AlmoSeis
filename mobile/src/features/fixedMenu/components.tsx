@@ -1,11 +1,10 @@
 /** Peças das telas do cardápio fixo (EP-003 fatia 2): "Vende no site", pausa, situação e foto. */
-import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Switch, View } from 'react-native';
 
 import { errorMessage, isApiError } from '@/api/errors';
 import type { Uuid } from '@/api/types';
-import { Banner, Button, Card, Row, Text, radius, useColors } from '@/components/ui';
+import { Banner, Button, Card, ItemPhotoFrame, Row, Text, useColors } from '@/components/ui';
 import { toast } from '@/stores/toast';
 
 import { FIXED_MENU_CONFLICT_TEXT, type ItemStatus } from './fixedMenu';
@@ -117,7 +116,7 @@ export function PhotoCard({
   return (
     <Card>
       <Text variant="subtitle">Foto</Text>
-      {imageUrl ? <Image source={imageUrl} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: radius.md }} contentFit="cover" cachePolicy="disk" /> : <Text muted>Sem foto.</Text>}
+      <ItemPhotoFrame imageUrl={imageUrl} kind={kind} busy={upload.isPending} onAdd={canManage ? () => void pick(false) : undefined} />
       {canManage ? (
         <Row>
           <Button title="Câmera" icon="camera-outline" variant="secondary" loading={upload.isPending} onPress={() => void pick(true)} style={{ flex: 1 }} />

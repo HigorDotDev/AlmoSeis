@@ -4,6 +4,8 @@ import type { PublicBeverageType, PublicFixedMenu } from '@/lib/api/types';
 import { beveragePriceLabel, dishPriceLabel, isSingleChoiceBeverage, type PageTab } from '@/lib/fixed-menu';
 import { formatApiMoney } from '@/lib/money';
 
+import { ItemPhoto } from './ItemPhoto';
+
 /** O que o cliente tocou para montar: um prato, um tipo de bebida ou um combo (pelo id, relido do cardápio vivo). */
 export type FixedSelection = { kind: 'DISH' | 'BEVERAGE' | 'COMBO'; id: string };
 
@@ -15,10 +17,6 @@ interface Props {
   onChoose: (selection: FixedSelection) => void;
   /** Bebida de um tamanho só e sem sabor: adiciona direto. */
   onQuickAddBeverage: (type: PublicBeverageType) => void;
-}
-
-function Thumb({ src }: { src: string | null }) {
-  return src ? <img className="dish-img" src={src} alt="" loading="lazy" width={56} height={56} /> : null;
 }
 
 /** Uma aba do cardápio fixo: pratos da categoria, Bebidas ou Combos. Itens pausados nem chegam (§6.19). */
@@ -34,7 +32,7 @@ export function FixedMenuPanel({ tab, fixedMenu, readOnly, onChoose, onQuickAddB
           {(category?.dishes ?? []).map((dish) => (
             <li key={dish.id} className="row-between">
               <span className="row">
-                <Thumb src={dish.imageUrl} />
+                <ItemPhoto src={dish.imageUrl} kind="dish" />
                 <span>
                   {dish.name}
                   {dish.description && <span className="option-desc">{dish.description}</span>}
@@ -63,11 +61,14 @@ export function FixedMenuPanel({ tab, fixedMenu, readOnly, onChoose, onQuickAddB
               const name = single ? `${type.name} ${type.sizes[0]!.name}` : type.name;
               return (
                 <li key={type.id} className="row-between">
-                  <span>
-                    {name}
-                    <span className="option-desc">
-                      {single ? null : `${type.sizes.map((s) => s.name).join(', ')} · `}
-                      <span className="price">{beveragePriceLabel(type)}</span>
+                  <span className="row">
+                    <ItemPhoto src={null} kind="beverage" />
+                    <span>
+                      {name}
+                      <span className="option-desc">
+                        {single ? null : `${type.sizes.map((s) => s.name).join(', ')} · `}
+                        <span className="price">{beveragePriceLabel(type)}</span>
+                      </span>
                     </span>
                   </span>
                   {single ? (
@@ -94,7 +95,7 @@ export function FixedMenuPanel({ tab, fixedMenu, readOnly, onChoose, onQuickAddB
         {fixedMenu.combos.map((combo) => (
           <li key={combo.id} className="row-between">
             <span className="row">
-              <Thumb src={combo.imageUrl} />
+              <ItemPhoto src={combo.imageUrl} kind="combo" />
               <span>
                 {combo.name}
                 <span className="option-desc">

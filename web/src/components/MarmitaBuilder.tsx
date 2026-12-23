@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import type { PublicLimits, PublicMenu } from '@/lib/api/types';
 import { newLineId, previewLine, type MarmitaLine } from '@/lib/cart';
 import { formatApiMoney, formatBRL } from '@/lib/money';
+import { ItemPhoto } from './ItemPhoto';
 import { Stepper } from './Stepper';
 
 interface Props {
@@ -122,7 +123,7 @@ export function MarmitaBuilder({ menu, limits, readOnly, onAdd, title = 'Monte s
               disabled={!dish.isAvailable}
               onChange={(e) => setMainIds((l) => toggle(l, dish.productId, e.target.checked))}
             />
-            {dish.imageUrl && <img className="dish-img" src={dish.imageUrl} alt="" loading="lazy" width={56} height={56} />}
+            <ItemPhoto src={dish.imageUrl} kind="dish" />
             <span className="option-body">
               {dish.name}
               {dish.description && <span className="option-desc">{dish.description}</span>}
@@ -143,6 +144,7 @@ export function MarmitaBuilder({ menu, limits, readOnly, onAdd, title = 'Monte s
                 disabled={!dish.isAvailable}
                 onChange={(e) => setSideIds((l) => toggle(l, dish.productId, e.target.checked))}
               />
+              <ItemPhoto src={dish.imageUrl} kind="dish" small />
               <span className="option-body">
                 {dish.name}
                 {dish.description && <span className="option-desc">{dish.description}</span>}
@@ -159,9 +161,12 @@ export function MarmitaBuilder({ menu, limits, readOnly, onAdd, title = 'Monte s
           <ul className="list">
             {menu.addons.map((addon) => (
               <li key={addon.productId} className="row-between">
-                <span>
-                  {addon.name} <span className="price">+ {formatApiMoney(addon.price)}</span>
-                  {addon.description && <span className="option-desc">{addon.description}</span>}
+                <span className="row">
+                  <ItemPhoto src={addon.imageUrl} kind="dish" small />
+                  <span>
+                    {addon.name} <span className="price">+ {formatApiMoney(addon.price)}</span>
+                    {addon.description && <span className="option-desc">{addon.description}</span>}
+                  </span>
                 </span>
                 {addon.isAvailable ? (
                   <Stepper

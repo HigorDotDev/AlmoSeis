@@ -21,6 +21,7 @@ import {
 } from '@/lib/fixed-menu';
 import { formatApiMoney, formatBRL, parseMoney } from '@/lib/money';
 import type { FixedSelection } from './FixedMenuPanel';
+import { ItemPhoto, type ItemPhotoKind } from './ItemPhoto';
 import { Stepper } from './Stepper';
 
 interface Props {
@@ -82,10 +83,10 @@ function FieldError({ id, message }: { id: string; message: string | undefined }
   );
 }
 
-function Header({ titleId, name, description, imageUrl }: { titleId: string; name: string; description: string | null; imageUrl: string | null }) {
+function Header({ titleId, name, description, imageUrl, kind }: { titleId: string; name: string; description: string | null; imageUrl: string | null; kind: ItemPhotoKind }) {
   return (
     <div className="row" style={{ marginBottom: '0.75rem' }}>
-      {imageUrl && <img className="dish-img" src={imageUrl} alt="" width={56} height={56} />}
+      <ItemPhoto src={imageUrl} kind={kind} />
       <div>
         <h2 id={titleId}>{name}</h2>
         {description && <p className="muted small">{description}</p>}
@@ -250,7 +251,7 @@ function DishBuilder({ dish, fixedMenu, limits, readOnly, titleId, onAdd, onClos
 
   return (
     <div>
-      <Header titleId={titleId} name={dish.name} description={dish.description} imageUrl={dish.imageUrl} />
+      <Header titleId={titleId} name={dish.name} description={dish.description} imageUrl={dish.imageUrl} kind="dish" />
 
       {dish.hasSizes && (
         <fieldset disabled={readOnly} aria-describedby={errors.size ? `${ids}-size-error` : undefined}>
@@ -335,7 +336,7 @@ function BeverageBuilder({ type, limits, readOnly, titleId, onAdd, onClose }: Bu
 
   return (
     <div>
-      <Header titleId={titleId} name={type.name} description={null} imageUrl={null} />
+      <Header titleId={titleId} name={type.name} description={null} imageUrl={null} kind="beverage" />
 
       <fieldset disabled={readOnly} aria-describedby={errors.size ? `${ids}-size-error` : undefined}>
         <legend id={`${ids}-size`} tabIndex={-1}>
@@ -427,7 +428,7 @@ function ComboBuilder({ combo, fixedMenu, limits, readOnly, titleId, onAdd, onCl
 
   return (
     <div>
-      <Header titleId={titleId} name={combo.name} description={combo.description} imageUrl={combo.imageUrl} />
+      <Header titleId={titleId} name={combo.name} description={combo.description} imageUrl={combo.imageUrl} kind="combo" />
       <p className="muted small">
         Combo <span className="price">{formatApiMoney(combo.price)}</span>
       </p>

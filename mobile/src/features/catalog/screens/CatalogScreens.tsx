@@ -1,5 +1,4 @@
 /** 08 §8.10: `menu/products`, `menu/products/new`, `menu/products/[id]`, `menu/sizes`. */
-import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -21,9 +20,11 @@ import {
   Screen,
   SegmentedControl,
   Skeleton,
+  ItemPhotoFrame,
+  ItemThumb,
   Text,
   TextField,
-  radius,
+  type ItemPhotoKind,
   space,
 } from '@/components/ui';
 import { formatBRL, toCents, type MoneyString } from '@/lib/money';
@@ -44,6 +45,8 @@ function useCanManageProducts(): boolean {
   const hasCatalog = useSession((s) => hasAnyModule(s.me, PRODUCT_CATALOG_MODULES));
   return canWrite && hasCatalog;
 }
+
+const photoKinds: Record<ProductKind, ItemPhotoKind> = { MAIN_DISH: 'dish', SIDE_DISH: 'side', BEVERAGE: 'beverage', ADDON: 'addon' };
 
 const KINDS: ProductKind[] = ['MAIN_DISH', 'SIDE_DISH', 'BEVERAGE', 'ADDON'];
 
@@ -73,7 +76,7 @@ export function ProductsScreen() {
       {items.map((p) => (
         <Card key={p.id} onPress={() => router.push(`/menu/products/${p.id}`)} style={!p.isActive ? { opacity: 0.5 } : undefined}>
           <Row>
-            {p.imageUrl ? <Image source={p.imageUrl} style={{ width: 48, height: 48, borderRadius: radius.sm }} cachePolicy="disk" /> : null}
+            <ItemThumb imageUrl={p.imageUrl} kind={photoKinds[p.kind]} invite={canManage} />
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '700' }}>{p.name}</Text>
               <Text variant="small" muted>
@@ -244,7 +247,7 @@ function ProductForm({ product, initialKind, returnTo }: { product: Product | nu
       {product ? (
         <Card>
           <Text variant="subtitle">Foto</Text>
-          {product.imageUrl ? <Image source={product.imageUrl} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: radius.md }} contentFit="cover" cachePolicy="disk" /> : <Text muted>Sem foto.</Text>}
+          <ItemPhotoFrame imageUrl={product.imageUrl} kind={photoKinds[product.kind]} busy={upload.isPending} onAdd={canManage ? () => void pickImage(false) : undefined} />
           {canManage ? (
             <Row>
               <Button title="Câmera" icon="camera-outline" variant="secondary" loading={upload.isPending} onPress={() => void pickImage(true)} style={{ flex: 1 }} />

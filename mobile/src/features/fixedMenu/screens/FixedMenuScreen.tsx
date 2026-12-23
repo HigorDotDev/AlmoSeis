@@ -11,7 +11,7 @@ import { Switch, View } from 'react-native';
 
 import { errorMessage } from '@/api/errors';
 import type { AddonGroup, BeverageType, Combo, Dish, FixedMenu } from '@/api/types';
-import { Banner, Button, Card, Divider, EmptyState, ErrorState, Row, Screen, Section, SegmentedControl, Skeleton, Text, space } from '@/components/ui';
+import { Banner, Button, Card, Divider, EmptyState, ErrorState, ItemThumb, Row, Screen, Section, SegmentedControl, Skeleton, Text, space } from '@/components/ui';
 import { formatBRL, toCents } from '@/lib/money';
 import { useCanWrite, usePermission } from '@/stores/session';
 
@@ -159,6 +159,7 @@ function DishCard({ dish, menu, canManage, canPause }: { dish: Dish; menu: Fixed
       accessibilityLabel={canManage ? `Editar ${dish.name}` : undefined}
     >
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <ItemThumb imageUrl={dish.imageUrl} kind="dish" invite={canManage} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontWeight: '700' }}>{dish.name}</Text>
           <Text variant="small" muted>
@@ -274,10 +275,13 @@ function BeverageTypeCard({ type, canManage, canPause, showInactive }: { type: B
       onPress={canManage ? () => router.push({ pathname: '/menu/fixed-menu/beverage', params: { id: type.id } }) : undefined}
       accessibilityLabel={canManage ? `Editar ${type.name}` : undefined}
     >
-      <Text variant="subtitle">
-        {type.name}
-        {type.isActive ? '' : ' (inativo)'}
-      </Text>
+      <Row>
+        <ItemThumb imageUrl={null} kind="beverage" size={40} />
+        <Text variant="subtitle" style={{ flex: 1 }}>
+          {type.name}
+          {type.isActive ? '' : ' (inativo)'}
+        </Text>
+      </Row>
       {sizes.length === 0 ? (
         <Text variant="small" muted>
           Nenhum tamanho.
@@ -359,6 +363,7 @@ function ComboCard({ combo, canManage, canPause }: { combo: Combo; canManage: bo
       accessibilityLabel={canManage ? `Editar ${combo.name}` : undefined}
     >
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <ItemThumb imageUrl={combo.imageUrl} kind="combo" invite={canManage} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontWeight: '700' }}>{combo.name}</Text>
           <Text variant="small" muted>

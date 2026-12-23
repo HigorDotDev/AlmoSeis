@@ -21,6 +21,7 @@ import { loadCart } from '@/lib/storage';
 import { formatTime } from '@/lib/texts';
 import { FixedItemBuilder } from './FixedItemBuilder';
 import { FixedMenuPanel, type FixedSelection } from './FixedMenuPanel';
+import { ItemPhoto } from './ItemPhoto';
 import { MarmitaBuilder } from './MarmitaBuilder';
 import { MenuTabs } from './MenuTabs';
 import { StoreHeader, StoreStatusNotice } from './StoreHeader';
@@ -129,7 +130,7 @@ export function StoreClient({ initialStore }: { initialStore: PublicStore }) {
                   return (
                     <li key={b.productId} className="row-between">
                       <span className="row">
-                        {b.imageUrl && <img className="dish-img" src={b.imageUrl} alt="" loading="lazy" width={56} height={56} />}
+                        <ItemPhoto src={b.imageUrl} kind="beverage" />
                         <span>
                           {b.name}
                           <span className="option-desc">
