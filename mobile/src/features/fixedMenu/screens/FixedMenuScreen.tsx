@@ -13,6 +13,7 @@ import { errorMessage } from '@/api/errors';
 import type { AddonGroup, BeverageType, Combo, Dish, FixedMenu } from '@/api/types';
 import { Banner, Button, Card, Divider, EmptyState, ErrorState, ItemThumb, Row, Screen, Section, SegmentedControl, Skeleton, Text, space } from '@/components/ui';
 import { formatBRL, toCents } from '@/lib/money';
+import { StarterItemsButton } from '@/features/starterItems/StarterItemsButton';
 import { useCanWrite, usePermission } from '@/stores/session';
 
 import { PauseSwitch, StatusText, usePauseAction } from '../components';
@@ -61,6 +62,7 @@ export default function FixedMenuScreen() {
           <Switch value={showInactive} onValueChange={setShowInactive} accessibilityLabel="Mostrar inativos" />
         </Row>
       ) : null}
+      {canManage ? <StarterItemsButton /> : null}
       {menu.isLoading ? <Skeleton lines={4} /> : null}
       {menu.isError && !menu.data ? <ErrorState message={errorMessage(menu.error)} onRetry={() => void menu.refetch()} /> : null}
       {menu.data ? (
@@ -232,6 +234,7 @@ function AddonGroupCard({ group, menu, canManage, canPause, showInactive }: { gr
       </Text>
       {options.map((o) => (
         <Row key={o.id} style={[{ justifyContent: 'space-between', paddingLeft: space.md }, !o.isActive ? inactiveStyle : null]}>
+          <ItemThumb imageUrl={o.imageUrl ?? null} kind="addon" size={32} />
           <Text style={{ flex: 1 }}>
             {o.name} · {toCents(o.price) === 0 ? 'grátis' : `+ ${formatBRL(o.price)}`}
           </Text>
@@ -276,7 +279,7 @@ function BeverageTypeCard({ type, canManage, canPause, showInactive }: { type: B
       accessibilityLabel={canManage ? `Editar ${type.name}` : undefined}
     >
       <Row>
-        <ItemThumb imageUrl={null} kind="beverage" size={40} />
+        <ItemThumb imageUrl={type.imageUrl ?? null} kind="beverage" size={40} invite={canManage} />
         <Text variant="subtitle" style={{ flex: 1 }}>
           {type.name}
           {type.isActive ? '' : ' (inativo)'}
@@ -315,6 +318,7 @@ function BeverageTypeCard({ type, canManage, canPause, showInactive }: { type: B
             </Row>
             {flavors.map((f) => (
               <Row key={f.id} style={[{ justifyContent: 'space-between', paddingLeft: space.lg }, !f.isActive ? inactiveStyle : null]}>
+                <ItemThumb imageUrl={f.imageUrl ?? null} kind="beverage" size={32} />
                 <Text style={{ flex: 1 }}>
                   {f.name}
                   {toCents(f.extraPrice) > 0 ? ` · + ${formatBRL(f.extraPrice)}` : ''}

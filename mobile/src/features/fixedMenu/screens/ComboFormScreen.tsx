@@ -178,14 +178,12 @@ function ComboFormView({ menu, combo, save, onConflict }: { menu: FixedMenu; com
 
       {combo ? (
         <PhotoCard
-          kind="combo"
-          id={combo.id}
+          owner={{ kind: 'combo', id: combo.id }}
           version={baseVersion}
-          onUploaded={setBaseVersion}
+          onSaved={setBaseVersion}
           onConflict={onConflict}
           imageUrl={combo.imageUrl}
           canManage={canManage}
-          onRemove={() => send({ id: combo.id, version: baseVersion, body: { imageStorageKey: null } }, 'Foto removida', (c) => setBaseVersion(c.version))}
         />
       ) : (
         <Text variant="small" muted>

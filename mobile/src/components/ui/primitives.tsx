@@ -83,6 +83,7 @@ export function Button({
   icon,
   size = 'normal',
   style,
+  accessibilityLabel,
   accessibilityHint,
   testID,
 }: {
@@ -96,6 +97,8 @@ export function Button({
   loading?: boolean;
   icon?: IconName;
   style?: StyleProp<ViewStyle>;
+  /** Quando o título sozinho não diz a que item o botão se refere. */
+  accessibilityLabel?: string;
   accessibilityHint?: string;
   testID?: string;
 }) {
@@ -109,7 +112,7 @@ export function Button({
       disabled={!!inactive}
       onPress={inactive ? undefined : onPress}
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel ?? title}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       style={({ pressed }) => [

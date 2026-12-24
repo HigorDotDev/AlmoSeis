@@ -161,22 +161,52 @@ export function usePauseFixedMenuItem() {
   });
 }
 
-/** Foto de prato ou combo: `…/image-upload` → `PUT` no R2 → `PATCH imageStorageKey` (chaves `d/` e `c/`, 06 §6.5). */
-export function useUploadFixedMenuImage() {
+/** Dono da foto: a raiz (`id`) ou um filho dela (`childId`: sabor ou opção já salvos). */
+export type PhotoOwner = { kind: 'dish' | 'combo' | 'beverage'; id: Uuid } | { kind: 'flavor' | 'option'; id: Uuid; childId: Uuid };
+
+const PHOTO_LIST: Record<PhotoOwner['kind'], RootList> = { dish: 'dishes', combo: 'combos', beverage: 'beverageTypes', flavor: 'beverageTypes', option: 'addonGroups' };
+
+/** Grava (ou remove, com `null`) a chave da foto pela raiz, com o `If-Match` dela. */
+async function patchPhoto(owner: PhotoOwner, version: number, imageStorageKey: string | null): Promise<Root> {
+  switch (owner.kind) {
+    case 'dish':
+      return (await fixedMenuApi.updateDish(owner.id, { imageStorageKey }, version)).data;
+    case 'combo':
+      return (await fixedMenuApi.updateCombo(owner.id, { imageStorageKey }, version)).data;
+    case 'beverage':
+      return (await fixedMenuApi.updateBeverageType(owner.id, { imageStorageKey }, version)).data;
+    case 'flavor':
+      return (await fixedMenuApi.updateBeverageType(owner.id, { flavorImages: [{ id: owner.childId, imageStorageKey }] }, version)).data;
+    case 'option':
+      return (await fixedMenuApi.updateAddonGroup(owner.id, { optionImages: [{ id: owner.childId, imageStorageKey }] }, version)).data;
+  }
+}
+
+function requestUpload(owner: PhotoOwner, contentType: string, sizeBytes: number) {
+  switch (owner.kind) {
+    case 'dish':
+      return fixedMenuApi.dishImageUpload(owner.id, contentType, sizeBytes);
+    case 'combo':
+      return fixedMenuApi.comboImageUpload(owner.id, contentType, sizeBytes);
+    case 'beverage':
+      return fixedMenuApi.beverageTypeImageUpload(owner.id, contentType, sizeBytes);
+    case 'flavor':
+      return fixedMenuApi.flavorImageUpload(owner.childId, contentType, sizeBytes);
+    case 'option':
+      return fixedMenuApi.addonOptionImageUpload(owner.childId, contentType, sizeBytes);
+  }
+}
+
+/** Foto de um item: `…/image-upload` → `PUT` no R2 → `PATCH` da raiz (06 §6.5). `uri` nulo remove a foto. */
+export function useFixedMenuPhoto() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { kind: 'dish' | 'combo'; id: Uuid; version: number; uri: string }): Promise<Root> => {
-      if (v.kind === 'dish') {
-        const key = await uploadJpeg(v.uri, (type, size) => fixedMenuApi.dishImageUpload(v.id, type, size));
-        return (await fixedMenuApi.updateDish(v.id, { imageStorageKey: key }, v.version)).data;
-      }
-      const key = await uploadJpeg(v.uri, (type, size) => fixedMenuApi.comboImageUpload(v.id, type, size));
-      return (await fixedMenuApi.updateCombo(v.id, { imageStorageKey: key }, v.version)).data;
-    },
+    mutationFn: async (v: { owner: PhotoOwner; version: number; uri: string | null }): Promise<Root> =>
+      patchPhoto(v.owner, v.version, v.uri === null ? null : await uploadJpeg(v.uri, (type, size) => requestUpload(v.owner, type, size))),
     onSuccess: async (root, v) => {
-      putRoot(client, v.kind === 'dish' ? 'dishes' : 'combos', root);
+      putRoot(client, PHOTO_LIST[v.owner.kind], root);
       await refresh(client);
     },
-    onError: (error, v) => onWriteError(client, v.kind === 'dish' ? 'dishes' : 'combos', error),
+    onError: (error, v) => onWriteError(client, PHOTO_LIST[v.owner.kind], error),
   });
 }

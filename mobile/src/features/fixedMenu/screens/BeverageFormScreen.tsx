@@ -14,7 +14,7 @@ import { confirmAction } from '@/lib/confirm';
 import { useCanWrite } from '@/stores/session';
 import { toast } from '@/stores/toast';
 
-import { SiteSaleField } from '../components';
+import { PhotoCard, PhotoRow, SiteSaleField } from '../components';
 import {
   beverageCreateBody,
   beverageFormErrors,
@@ -70,6 +70,8 @@ export function BeverageFormView({
   const [tried, setTried] = useState(false);
   /** Tamanho que está escolhendo de onde copiar os sabores. */
   const [copyTo, setCopyTo] = useState<string | null>(null);
+  /** Do cache, não do formulário: a foto é gravada na hora, fora do "Salvar". */
+  const flavorPhotos = new Map(type?.sizes.flatMap((s) => s.flavors.map((f) => [f.id, f.imageUrl ?? null] as const)) ?? []);
   const local = beverageFormErrors(form);
   const err = (field: string) => fieldErrorOf(local, tried, save.error, field);
   const setSize = (i: number, patch: Partial<BeverageSizeRow>) => setForm((f) => ({ ...f, sizes: f.sizes.map((s, k) => (k === i ? { ...s, ...patch } : s)) }));
@@ -110,6 +112,14 @@ export function BeverageFormView({
       <TextField label="Tipo" placeholder="Ex.: Refrigerante, Suco" value={form.name} onChangeText={(name) => setForm((f) => ({ ...f, name }))} editable={canManage} maxLength={LIMITS.typeName} error={err('name')} />
       <SortOrderField value={form.sortOrder} onChange={(sortOrder) => setForm((f) => ({ ...f, sortOrder }))} editable={canManage} error={err('sortOrder')} />
 
+      {type ? (
+        <PhotoCard owner={{ kind: 'beverage', id: type.id }} version={baseVersion} imageUrl={type.imageUrl ?? null} canManage={canManage} onSaved={setBaseVersion} onConflict={onConflict} />
+      ) : (
+        <Text variant="small" muted>
+          As fotos podem ser incluídas depois de salvar.
+        </Text>
+      )}
+
       <Section title="Tamanhos">
         <Text variant="small" muted>
           Cada tamanho tem o seu preço e a sua lista de sabores. Sem sabores, é vendido sem escolha (ex.: Água 500 ml).
@@ -143,6 +153,17 @@ export function BeverageFormView({
                     onChange={(extraPrice) => setFlavor(i, j, { extraPrice })}
                     error={err(`sizes[${i}].flavors[${j}].extraPrice`)}
                   />
+                  {type && f.id ? (
+                    <PhotoRow
+                      name={`${f.name} (${sizeName})`}
+                      owner={{ kind: 'flavor', id: type.id, childId: f.id }}
+                      version={baseVersion}
+                      imageUrl={flavorPhotos.get(f.id) ?? null}
+                      canManage={canManage}
+                      onSaved={setBaseVersion}
+                      onConflict={onConflict}
+                    />
+                  ) : null}
                   <RowActions
                     name={`${f.name || `sabor ${j + 1}`} (${sizeName})`}
                     index={j}

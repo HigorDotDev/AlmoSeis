@@ -45,6 +45,10 @@ export const fixedMenuApi = {
     apiRequest<BeverageType>('PATCH', `/fixed-menu/beverage-types/${id}`, { body, ifMatch: version }),
   beverageAvailability: (id: Uuid, body: BeverageAvailabilityBody, version: number) =>
     apiRequest<BeverageType>('PATCH', `/fixed-menu/beverage-types/${id}/availability`, { body, ifMatch: version }),
+  beverageTypeImageUpload: (id: Uuid, contentType: string, sizeBytes: number) =>
+    apiRequest<ImageUpload>('POST', `/fixed-menu/beverage-types/${id}/image-upload`, { body: { contentType, sizeBytes } }),
+  flavorImageUpload: (id: Uuid, contentType: string, sizeBytes: number) =>
+    apiRequest<ImageUpload>('POST', `/fixed-menu/beverage-flavors/${id}/image-upload`, { body: { contentType, sizeBytes } }),
 
   createCombo: (body: CreateComboBody) => apiRequest<Combo>('POST', '/fixed-menu/combos', { body }),
   updateCombo: (id: Uuid, body: UpdateComboBody, version: number) => apiRequest<Combo>('PATCH', `/fixed-menu/combos/${id}`, { body, ifMatch: version }),
@@ -56,6 +60,8 @@ export const fixedMenuApi = {
   createAddonGroup: (body: CreateAddonGroupBody) => apiRequest<AddonGroup>('POST', '/fixed-menu/addon-groups', { body }),
   updateAddonGroup: (id: Uuid, body: UpdateAddonGroupBody, version: number) =>
     apiRequest<AddonGroup>('PATCH', `/fixed-menu/addon-groups/${id}`, { body, ifMatch: version }),
+  addonOptionImageUpload: (id: Uuid, contentType: string, sizeBytes: number) =>
+    apiRequest<ImageUpload>('POST', `/fixed-menu/addon-options/${id}/image-upload`, { body: { contentType, sizeBytes } }),
   addonAvailability: (id: Uuid, body: AddonAvailabilityBody, version: number) =>
     apiRequest<AddonGroup>('PATCH', `/fixed-menu/addon-groups/${id}/availability`, { body, ifMatch: version }),
 };

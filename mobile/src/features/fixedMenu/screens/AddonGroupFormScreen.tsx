@@ -12,6 +12,7 @@ import { confirmAction } from '@/lib/confirm';
 import { useCanWrite } from '@/stores/session';
 import { toast } from '@/stores/toast';
 
+import { PhotoRow } from '../components';
 import {
   addonGroupCreateBody,
   addonGroupFormErrors,
@@ -92,11 +93,27 @@ function AddonGroupFormView({ menu, group, save, onConflict }: { menu: FixedMenu
       <SortOrderField value={form.sortOrder} onChange={(sortOrder) => setForm((f) => ({ ...f, sortOrder }))} editable={canManage} error={err('sortOrder')} />
 
       <Section title="Opções">
+        {group ? null : (
+          <Text variant="small" muted>
+            As fotos podem ser incluídas depois de salvar.
+          </Text>
+        )}
         {err('options') ? <Banner tone="danger" text={err('options')!} /> : null}
         {form.options.map((o, i) => (
           <Card key={o.key}>
             <TextField label={`Opção ${i + 1}`} placeholder="Ex.: Bacon" value={o.name} onChangeText={(name) => setOption(i, { name })} editable={canManage} maxLength={LIMITS.optionName} error={err(`options[${i}].name`)} />
             <MoneyInput label={`Preço: ${o.name || `opção ${i + 1}`}`} value={o.price} editable={canManage} onChange={(price) => setOption(i, { price })} error={err(`options[${i}].price`)} />
+            {group && o.id ? (
+              <PhotoRow
+                name={o.name}
+                owner={{ kind: 'option', id: group.id, childId: o.id }}
+                version={baseVersion}
+                imageUrl={group.options.find((x) => x.id === o.id)?.imageUrl ?? null}
+                canManage={canManage}
+                onSaved={setBaseVersion}
+                onConflict={onConflict}
+              />
+            ) : null}
             <RowActions
               name={o.name || `opção ${i + 1}`}
               index={i}

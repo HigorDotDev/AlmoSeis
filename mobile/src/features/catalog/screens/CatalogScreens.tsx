@@ -31,6 +31,7 @@ import { formatBRL, toCents, type MoneyString } from '@/lib/money';
 import { NO_SITE_SIZE_TEXT, siteBodyPrice, siteSaleFrom, siteSummary, type SiteSale } from '@/lib/sitePrice';
 import { productKindNames, productKindSingular } from '@/lib/strings';
 import { serverFieldError } from '@/components/form';
+import { StarterItemsButton } from '@/features/starterItems/StarterItemsButton';
 import { PRODUCT_CATALOG_MODULES, hasAnyModule } from '@/features/tenant/establishment';
 import { useCanWrite, useSession } from '@/stores/session';
 
@@ -69,6 +70,7 @@ export function ProductsScreen() {
         <Switch value={inactive} onValueChange={setInactive} accessibilityLabel="Mostrar inativos" />
       </Row>
       {canManage ? <Button title="Novo" icon="add" onPress={() => router.push({ pathname: '/menu/products/new', params: { kind } })} /> : null}
+      {canManage ? <StarterItemsButton /> : null}
       {products.isLoading ? <Skeleton /> : null}
       {products.isError ? <ErrorState message={errorMessage(products.error)} onRetry={() => void products.refetch()} /> : null}
       {!products.isLoading && items.length === 0 ? <EmptyState title="Nada cadastrado" /> : null}

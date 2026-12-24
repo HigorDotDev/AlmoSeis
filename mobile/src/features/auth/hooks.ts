@@ -8,6 +8,7 @@ import type { ExistingAccount, NewAccount, Session, SignupBody } from '@/api/typ
 import { APP_PLATFORM } from '@/config';
 import { secure } from '@/stores/secure';
 import { useSession } from '@/stores/session';
+import { useStarterPrompt } from '@/stores/starterPrompt';
 
 export function useLogin() {
   const signIn = useSession((s) => s.signIn);
@@ -30,7 +31,11 @@ export function useSignup() {
       const installationId = await secure.installationId();
       return (await authApi.signup({ ...body, installationId })).data;
     },
-    onSuccess: (s: Session) => signIn(s),
+    onSuccess: (s: Session) => {
+      // Antes do signIn: ele já leva à entrada, que abre "Monte seu cardápio" (ADR-0064 item 3).
+      useStarterPrompt.getState().setPending(true);
+      return signIn(s);
+    },
   });
 }
 

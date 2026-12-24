@@ -224,14 +224,12 @@ function DishFormView({
 
       {dish ? (
         <PhotoCard
-          kind="dish"
-          id={dish.id}
+          owner={{ kind: 'dish', id: dish.id }}
           version={baseVersion}
-          onUploaded={setBaseVersion}
+          onSaved={setBaseVersion}
           onConflict={onConflict}
           imageUrl={dish.imageUrl}
           canManage={canManage}
-          onRemove={() => send({ id: dish.id, version: baseVersion, body: { imageStorageKey: null } }, 'Foto removida', (d) => setBaseVersion(d.version))}
         />
       ) : (
         <Text variant="small" muted>

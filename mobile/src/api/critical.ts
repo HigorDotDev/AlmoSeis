@@ -8,6 +8,7 @@ import type {
   CreateOrderBody,
   EstimatedReadyMinutes,
   FulfillmentStatus,
+  ImportStarterItemsBody,
   NewItemInput,
   ProductionStatus,
   RegisterPaymentBody,
@@ -78,6 +79,8 @@ export const critical = {
     path: `/closing/${closingId}/adjustments`,
     body,
   }),
+  /** Itens prontos (ADR-0064): só acrescenta, sem `If-Match`. */
+  importStarterItems: (body: ImportStarterItemsBody): CriticalRequest => ({ method: 'POST', path: '/starter-items/import', body }),
 };
 
 /** Escritas só [M] (If-Match, sem Idempotency-Key): passam por `useCriticalMutation` com `idempotent: false`. */

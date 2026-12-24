@@ -465,6 +465,8 @@ export interface BeverageFlavor {
   sortOrder: number;
   isActive: boolean;
   isPaused: boolean;
+  /** ADR-0064; ausente numa API anterior à migração 0016. */
+  imageUrl?: string | null;
 }
 
 export interface BeverageSize {
@@ -487,6 +489,7 @@ export interface BeverageType {
   sortOrder: number;
   isActive: boolean;
   sizes: BeverageSize[];
+  imageUrl?: string | null;
   createdAt: Instant;
   updatedAt: Instant;
 }
@@ -532,6 +535,7 @@ export interface AddonOption {
   sortOrder: number;
   isActive: boolean;
   isPaused: boolean;
+  imageUrl?: string | null;
 }
 
 export interface AddonGroup {
@@ -604,7 +608,13 @@ export interface CreateBeverageTypeBody {
   sizes: BeverageSizeInput[];
 }
 
-export type UpdateBeverageTypeBody = Partial<CreateBeverageTypeBody & { isActive: boolean }>;
+/** Foto de sabor ou opção já salvos (ADR-0064): só os enviados mudam; `null` remove. Fica fora das listas de propósito. */
+export interface ChildImageInput {
+  id: Uuid;
+  imageStorageKey: string | null;
+}
+
+export type UpdateBeverageTypeBody = Partial<CreateBeverageTypeBody & { isActive: boolean; imageStorageKey: string | null; flavorImages: ChildImageInput[] }>;
 
 export interface ComboComponentInput {
   kind: ComboComponentKind;
@@ -642,7 +652,47 @@ export interface CreateAddonGroupBody {
   dishIds: Uuid[];
 }
 
-export type UpdateAddonGroupBody = Partial<CreateAddonGroupBody & { isActive: boolean }>;
+export type UpdateAddonGroupBody = Partial<CreateAddonGroupBody & { isActive: boolean; optionImages: ChildImageInput[] }>;
+
+// ---------------------------------------------------------------- Itens prontos (06 §6.5, ADR-0064)
+
+export type StarterKind = 'CATEGORY' | 'ADDON' | 'BEVERAGE' | 'MAIN_DISH' | 'SIDE_DISH';
+
+export interface StarterItem {
+  code: string;
+  name: string;
+  imageUrl: string | null;
+  isSuggested: boolean;
+  isAdded: boolean;
+}
+
+export interface StarterSection {
+  code: string;
+  target: 'FIXED_MENU' | 'PRODUCTS';
+  kind: StarterKind;
+  title: string;
+  priceRule: 'NONE' | 'OPTIONAL' | 'REQUIRED';
+  /** `SECTION`: um preço para todos os itens da seção (tamanho da bebida). */
+  priceScope: 'ITEM' | 'SECTION';
+  /** O tamanho já existe com este preço, que vale para os sabores novos. */
+  currentPrice: MoneyString | null;
+  items: StarterItem[];
+}
+
+export interface StarterItems {
+  sections: StarterSection[];
+}
+
+export interface ImportStarterItemsBody {
+  items: { code: string; price: MoneyString | null }[];
+  sellBeveragesOnSite: boolean;
+}
+
+export interface StarterImport {
+  created: number;
+  skipped: number;
+  unlinkedAddonGroups: string[];
+}
 
 export interface PauseInput {
   id: Uuid;

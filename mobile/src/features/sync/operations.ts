@@ -222,6 +222,9 @@ export function invalidateForPath(client: QueryClient, path: string): void {
   if (path.startsWith('/business-days')) {
     keys.push(['businessDay'], ['menus'], ['closing'], ['orders']);
   }
+  if (path.startsWith('/starter-items')) {
+    keys.push(['starterItems'], ['fixedMenu'], ['products']);
+  }
   if (path.startsWith('/closing')) {
     keys.push(['closing'], ['businessDay']);
   }

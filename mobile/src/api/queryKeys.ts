@@ -17,6 +17,8 @@ export const qk = {
   marmitaSizes: (includeInactive = false) => ['marmitaSizes', includeInactive] as const,
   /** `GET /fixed-menu` inteiro (06 §6.5): qualquer raiz do cardápio fixo invalida tudo, porque a pausa muda os combos. */
   fixedMenu: (includeInactive = false) => ['fixedMenu', includeInactive] as const,
+  /** `GET /starter-items` (banco de itens prontos, ADR-0064): sempre relido ao abrir a tela. */
+  starterItems: ['starterItems'] as const,
   currentMenu: (menuType: MenuType) => ['menus', 'current', menuType] as const,
   menu: (id: string) => ['menus', id] as const,
   menuList: (f: object) => ['menus', 'list', f] as const,
