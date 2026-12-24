@@ -63,7 +63,8 @@ public sealed record BeverageTypeDto(
     bool IsActive,
     IReadOnlyList<BeverageSizeDto> Sizes,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt) : IVersionedDto;
+    DateTimeOffset UpdatedAt,
+    string? ImageUrl = null) : IVersionedDto;
 
 public sealed record BeverageSizeDto(
     Guid Id,
@@ -77,7 +78,8 @@ public sealed record BeverageSizeDto(
     bool IsSellable,
     IReadOnlyList<BeverageFlavorDto> Flavors);
 
-public sealed record BeverageFlavorDto(Guid Id, string Name, Money ExtraPrice, int SortOrder, bool IsActive, bool IsPaused);
+public sealed record BeverageFlavorDto(
+    Guid Id, string Name, Money ExtraPrice, int SortOrder, bool IsActive, bool IsPaused, string? ImageUrl = null);
 
 public sealed record ComboDto(
     Guid Id,
@@ -112,7 +114,8 @@ public sealed record AddonGroupDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt) : IVersionedDto;
 
-public sealed record AddonOptionDto(Guid Id, string Name, Money Price, int SortOrder, bool IsActive, bool IsPaused);
+public sealed record AddonOptionDto(
+    Guid Id, string Name, Money Price, int SortOrder, bool IsActive, bool IsPaused, string? ImageUrl = null);
 
 // ---------- Consultas ----------
 
@@ -175,8 +178,17 @@ public sealed record BeverageSizeInput(
 
 public sealed record CreateBeverageTypeCommand(string Name, int SortOrder, IReadOnlyList<BeverageSizeInput>? Sizes);
 
+/// Foto de um sabor ou opção existente (ADR-0064 item 9): só os enviados mudam; `imageStorageKey` nulo remove. Fica fora
+/// de `sizes`/`options` para que um app que não conhece a foto não a apague ao salvar a lista.
+public sealed record ChildImageInput(Guid Id, string? ImageStorageKey);
+
 public sealed record UpdateBeverageTypeRequest(
-    Optional<string> Name, Optional<int> SortOrder, Optional<bool> IsActive, Optional<IReadOnlyList<BeverageSizeInput>> Sizes);
+    Optional<string> Name,
+    Optional<int> SortOrder,
+    Optional<bool> IsActive,
+    Optional<IReadOnlyList<BeverageSizeInput>> Sizes,
+    Optional<string?> ImageStorageKey = default,
+    Optional<IReadOnlyList<ChildImageInput>> FlavorImages = default);
 
 public sealed record UpdateBeverageTypeCommand(Guid BeverageTypeId, UpdateBeverageTypeRequest Changes);
 
@@ -219,11 +231,13 @@ public sealed record UpdateAddonGroupRequest(
     Optional<bool> IsActive,
     Optional<IReadOnlyList<AddonOptionInput>> Options,
     Optional<IReadOnlyList<Guid>> DishCategoryIds,
-    Optional<IReadOnlyList<Guid>> DishIds);
+    Optional<IReadOnlyList<Guid>> DishIds,
+    Optional<IReadOnlyList<ChildImageInput>> OptionImages = default);
 
 public sealed record UpdateAddonGroupCommand(Guid AddonGroupId, UpdateAddonGroupRequest Changes);
 
-/// `POST /fixed-menu/dishes/{id}/image-upload` e `/combos/{id}/image-upload`. `EntityType`: `DISH` ou `COMBO`.
+/// `POST /fixed-menu/{dishes|combos|beverage-types|beverage-flavors|addon-options}/{id}/image-upload`. `EntityType`:
+/// `DISH`, `COMBO`, `BEVERAGE_TYPE`, `BEVERAGE_FLAVOR` ou `ADDON_OPTION`.
 public sealed record RequestFixedMenuImageUploadCommand(string EntityType, Guid EntityId, RequestImageUploadRequest Request);
 
 // ---------- Pausa (`catalog.availability`) ----------

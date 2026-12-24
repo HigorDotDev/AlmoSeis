@@ -326,7 +326,11 @@ internal sealed class DishSize : Entity, ITenantOwned
     internal string State() => $"{Id}:{Name}:{Price}:{SellsOnSite}:{SitePrice}:{SortOrder}:{IsActive}:{IsPaused}";
 }
 
-internal sealed record BeverageFlavorSpec(Guid? Id, string Name, Money ExtraPrice, int SortOrder);
+/// `NewImageKey`: foto do banco de itens prontos (ADR-0064), só na criação; a do item existente muda por `ChildImage`.
+internal sealed record BeverageFlavorSpec(Guid? Id, string Name, Money ExtraPrice, int SortOrder, string? NewImageKey = null);
+
+/// Troca ou remoção (nulo) da foto de um filho: sabor ou opção de adicional.
+internal sealed record ChildImage(Guid Id, string? StorageKey);
 
 internal sealed record BeverageSizeSpec(
     Guid? Id, string Name, Money Price, bool SellsOnSite, Money? SitePrice, int SortOrder, IReadOnlyList<BeverageFlavorSpec> Flavors);
@@ -345,6 +349,7 @@ internal sealed class BeverageType : AggregateRoot, ITenantOwned, ISyncTracked
     public Guid TenantId { get; private set; }
     public string SyncEntityType => EntityType;
     public string Name { get; private set; } = null!;
+    public string? ImageStorageKey { get; private set; }
     public int SortOrder { get; private set; }
     public bool IsActive { get; private set; } = true;
     public DateTimeOffset CreatedAt { get; private set; }
@@ -365,9 +370,20 @@ internal sealed class BeverageType : AggregateRoot, ITenantOwned, ISyncTracked
 
     public bool Apply(
         Optional<string> name, Optional<int> sortOrder, Optional<bool> isActive, Optional<IReadOnlyList<BeverageSizeSpec>> sizes,
-        Func<Guid> newId, DateTimeOffset now)
+        Func<Guid> newId, DateTimeOffset now, Optional<string?> imageStorageKey = default, Optional<IReadOnlyList<ChildImage>> flavorImages = default)
     {
         var before = State();
+        var discarded = new List<FixedMenuImageDiscarded>();
+        if (imageStorageKey.HasValue && imageStorageKey.Value != ImageStorageKey)
+        {
+            if (ImageStorageKey is not null)
+            {
+                discarded.Add(new FixedMenuImageDiscarded(EntityType, Id, ImageStorageKey, now));
+            }
+
+            ImageStorageKey = imageStorageKey.Value;
+        }
+
         Name = name.HasValue ? name.Value.Trim() : Name;
         SortOrder = sortOrder.GetValueOr(SortOrder);
         IsActive = isActive.GetValueOr(IsActive);
@@ -376,7 +392,23 @@ internal sealed class BeverageType : AggregateRoot, ITenantOwned, ISyncTracked
             ReplaceSizes(sizes.Value, newId);
         }
 
-        return Changed(before, now);
+        if (flavorImages.HasValue)
+        {
+            for (var i = 0; i < flavorImages.Value.Count; i++)
+            {
+                var image = flavorImages.Value[i];
+                var flavor = _sizes.SelectMany(s => s.Flavors).SingleOrDefault(f => f.Id == image.Id)
+                    ?? throw BusinessException.Validation($"flavorImages[{i}].id", "Sabor não pertence a este tipo de bebida.");
+                if (flavor.SetImage(image.StorageKey) is { } previous)
+                {
+                    discarded.Add(new FixedMenuImageDiscarded(EntityType, Id, previous, now, BeverageFlavor.EntityType, flavor.Id));
+                }
+            }
+        }
+
+        var changed = Changed(before, now);
+        discarded.ForEach(Touch);
+        return changed;
     }
 
     /// Pausa de tamanhos e sabores ("acabou a Coca lata"), sem tocar nos outros tamanhos (Q-305).
@@ -444,7 +476,7 @@ internal sealed class BeverageType : AggregateRoot, ITenantOwned, ISyncTracked
     }
 
     private string State() => string.Join(
-        '|', new object[] { Name, SortOrder, IsActive }.Concat(_sizes.OrderBy(s => s.Id).Select(s => (object)s.State())));
+        '|', new object?[] { Name, ImageStorageKey, SortOrder, IsActive }.Concat(_sizes.OrderBy(s => s.Id).Select(s => (object)s.State())));
 }
 
 internal sealed class BeverageSize : Entity, ITenantOwned
@@ -524,6 +556,9 @@ internal sealed class BeverageSize : Entity, ITenantOwned
 
 internal sealed class BeverageFlavor : Entity, ITenantOwned
 {
+    /// Só das fotos (chave e limpeza no R2): na versão e no feed, a raiz é o tipo de bebida.
+    public const string EntityType = "BEVERAGE_FLAVOR";
+
     private BeverageFlavor()
     {
     }
@@ -533,6 +568,7 @@ internal sealed class BeverageFlavor : Entity, ITenantOwned
         Id = id;
         TenantId = tenantId;
         BeverageSizeId = beverageSizeId;
+        ImageStorageKey = spec.NewImageKey;
         Apply(spec);
     }
 
@@ -540,6 +576,7 @@ internal sealed class BeverageFlavor : Entity, ITenantOwned
     public Guid BeverageSizeId { get; private set; }
     public string Name { get; private set; } = null!;
     public Money ExtraPrice { get; private set; }
+    public string? ImageStorageKey { get; private set; }
     public int SortOrder { get; private set; }
     public bool IsActive { get; private set; } = true;
     public bool IsPaused { get; private set; }
@@ -556,7 +593,15 @@ internal sealed class BeverageFlavor : Entity, ITenantOwned
 
     internal void SetPaused(bool paused) => IsPaused = paused;
 
-    internal string State() => $"{Id}:{Name}:{ExtraPrice}:{SortOrder}:{IsActive}:{IsPaused}";
+    /// Devolve a chave que deixou de ser usada (nulo se nada mudou).
+    internal string? SetImage(string? storageKey)
+    {
+        var previous = ImageStorageKey == storageKey ? null : ImageStorageKey;
+        ImageStorageKey = storageKey;
+        return previous;
+    }
+
+    internal string State() => $"{Id}:{Name}:{ExtraPrice}:{SortOrder}:{IsActive}:{IsPaused}:{ImageStorageKey}";
 }
 
 /// Componente já conferido contra o cadastro pelo handler (prato com o tamanho do próprio prato; tamanho de bebida).
@@ -724,7 +769,8 @@ internal sealed class ComboComponent : Entity, ITenantOwned
     internal ComboComponentSpec Spec() => new(Kind, DishId, DishSizeId, BeverageSizeId, Quantity);
 }
 
-internal sealed record AddonOptionSpec(Guid? Id, string Name, Money Price, int SortOrder);
+/// `NewImageKey`: como em `BeverageFlavorSpec`.
+internal sealed record AddonOptionSpec(Guid? Id, string Name, Money Price, int SortOrder, string? NewImageKey = null);
 
 /// Grupo de adicionais do cardápio fixo (ADR-0056 itens 17 a 20), ligado a categorias e a pratos.
 internal sealed class AddonGroup : AggregateRoot, ITenantOwned, ISyncTracked
@@ -764,9 +810,11 @@ internal sealed class AddonGroup : AggregateRoot, ITenantOwned, ISyncTracked
 
     public bool Apply(
         Optional<string> name, Optional<int> sortOrder, Optional<bool> isActive, Optional<IReadOnlyList<AddonOptionSpec>> options,
-        Optional<IReadOnlyList<Guid>> dishCategoryIds, Optional<IReadOnlyList<Guid>> dishIds, Func<Guid> newId, DateTimeOffset now)
+        Optional<IReadOnlyList<Guid>> dishCategoryIds, Optional<IReadOnlyList<Guid>> dishIds, Func<Guid> newId, DateTimeOffset now,
+        Optional<IReadOnlyList<ChildImage>> optionImages = default)
     {
         var before = State();
+        var discarded = new List<FixedMenuImageDiscarded>();
         Name = name.HasValue ? name.Value.Trim() : Name;
         SortOrder = sortOrder.GetValueOr(SortOrder);
         IsActive = isActive.GetValueOr(IsActive);
@@ -783,7 +831,23 @@ internal sealed class AddonGroup : AggregateRoot, ITenantOwned, ISyncTracked
                 newId);
         }
 
-        return Changed(before, now);
+        if (optionImages.HasValue)
+        {
+            for (var i = 0; i < optionImages.Value.Count; i++)
+            {
+                var image = optionImages.Value[i];
+                var option = _options.SingleOrDefault(o => o.Id == image.Id)
+                    ?? throw BusinessException.Validation($"optionImages[{i}].id", "Opção não pertence a este grupo.");
+                if (option.SetImage(image.StorageKey) is { } previous)
+                {
+                    discarded.Add(new FixedMenuImageDiscarded(EntityType, Id, previous, now, AddonOption.EntityType, option.Id));
+                }
+            }
+        }
+
+        var changed = Changed(before, now);
+        discarded.ForEach(Touch);
+        return changed;
     }
 
     /// "Acabou o bacon" (ADR-0056 item 21, recomendação).
@@ -866,6 +930,9 @@ internal sealed class AddonGroup : AggregateRoot, ITenantOwned, ISyncTracked
 
 internal sealed class AddonOption : Entity, ITenantOwned
 {
+    /// Só das fotos, como em `BeverageFlavor`.
+    public const string EntityType = "ADDON_OPTION";
+
     private AddonOption()
     {
     }
@@ -875,12 +942,14 @@ internal sealed class AddonOption : Entity, ITenantOwned
         Id = id;
         TenantId = tenantId;
         AddonGroupId = addonGroupId;
+        ImageStorageKey = spec.NewImageKey;
         Apply(spec);
     }
 
     public Guid TenantId { get; private set; }
     public Guid AddonGroupId { get; private set; }
     public string Name { get; private set; } = null!;
+    public string? ImageStorageKey { get; private set; }
     public Money Price { get; private set; }
     public int SortOrder { get; private set; }
     public bool IsActive { get; private set; } = true;
@@ -898,7 +967,15 @@ internal sealed class AddonOption : Entity, ITenantOwned
 
     internal void SetPaused(bool paused) => IsPaused = paused;
 
-    internal string State() => $"{Id}:{Name}:{Price}:{SortOrder}:{IsActive}:{IsPaused}";
+    /// Devolve a chave que deixou de ser usada (nulo se nada mudou).
+    internal string? SetImage(string? storageKey)
+    {
+        var previous = ImageStorageKey == storageKey ? null : ImageStorageKey;
+        ImageStorageKey = storageKey;
+        return previous;
+    }
+
+    internal string State() => $"{Id}:{Name}:{Price}:{SortOrder}:{IsActive}:{IsPaused}:{ImageStorageKey}";
 }
 
 internal sealed class AddonGroupLink : Entity, ITenantOwned
@@ -922,8 +999,11 @@ internal sealed class AddonGroupLink : Entity, ITenantOwned
     public Guid? DishId { get; private set; }
 }
 
-/// Imagem de prato ou combo substituída ou removida: o objeto antigo no R2 é apagado depois do commit (como o produto).
-internal sealed record FixedMenuImageDiscarded(string EntityType, Guid EntityId, string StorageKey, DateTimeOffset OccurredAt) : IDomainEvent;
+/// Imagem de item do cardápio fixo substituída ou removida: o objeto antigo no R2 é apagado depois do commit (como o
+/// produto). Foto do banco de itens prontos (`bank/…`) é compartilhada e nunca é apagada (ADR-0064 item 10).
+/// `EntityType`/`EntityId`: a raiz alterada (o outbox exige); `ItemType`/`ItemId`: o dono da foto, quando é um filho.
+internal sealed record FixedMenuImageDiscarded(
+    string EntityType, Guid EntityId, string StorageKey, DateTimeOffset OccurredAt, string? ItemType = null, Guid? ItemId = null) : IDomainEvent;
 
 internal static class Children
 {

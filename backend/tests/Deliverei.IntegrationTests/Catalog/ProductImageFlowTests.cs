@@ -140,7 +140,7 @@ public sealed class ProductImageFlowTests(PostgresFixture db)
     }
 
     /// O dispatcher roda em segundo plano (250 ms).
-    private static async Task WaitDeletedAsync(FakeStorage storage, string key)
+    internal static async Task WaitDeletedAsync(FakeStorage storage, string key)
     {
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (!storage.Deleted.Contains(key))
@@ -159,7 +159,7 @@ public sealed class ProductImageFlowTests(PostgresFixture db)
                 new { kind = "BEVERAGE", name = "Suco de laranja", description = (string?)null, category = (string?)null, defaultPrice = "7.00", requiresPreparation = (bool?)null }, Ct))
             .ExpectAsync(HttpStatusCode.Created, api)).GetProperty("id").GetString()!;
 
-    private sealed class FakeStorage : IObjectStorage
+    internal sealed class FakeStorage : IObjectStorage
     {
         public ConcurrentDictionary<string, StoredObject> Objects { get; } = new();
 

@@ -1106,6 +1106,8 @@ Cardápio permanente da lanchonete, sem data: a edição vale na hora para os pe
 | `POST /fixed-menu/beverage-types` | `catalog.manage` | ver abaixo → `201 BeverageType` |
 | `PATCH /fixed-menu/beverage-types/{id}` [M] | `catalog.manage` | campos parciais → `200 BeverageType` |
 | `PATCH /fixed-menu/beverage-types/{id}/availability` [M] | `catalog.availability` | `{ "sizes": [{ "id", "isPaused" }], "flavors": [{ "id", "isPaused" }] }` → `200 BeverageType` |
+| `POST /fixed-menu/beverage-types/{id}/image-upload` | `catalog.manage` | como `/products/{id}/image-upload` → `201` |
+| `POST /fixed-menu/beverage-flavors/{id}/image-upload` | `catalog.manage` | como `/products/{id}/image-upload` → `201` |
 | `GET /fixed-menu/combos/{id}` | `orders.view` | → `200 Combo` |
 | `POST /fixed-menu/combos` | `catalog.manage` | ver abaixo → `201 Combo` |
 | `PATCH /fixed-menu/combos/{id}` [M] | `catalog.manage` | campos parciais → `200 Combo` |
@@ -1114,6 +1116,7 @@ Cardápio permanente da lanchonete, sem data: a edição vale na hora para os pe
 | `GET /fixed-menu/addon-groups/{id}` | `orders.view` | → `200 AddonGroup` |
 | `POST /fixed-menu/addon-groups` | `catalog.manage` | ver abaixo → `201 AddonGroup` |
 | `PATCH /fixed-menu/addon-groups/{id}` [M] | `catalog.manage` | campos parciais → `200 AddonGroup` |
+| `POST /fixed-menu/addon-options/{id}/image-upload` | `catalog.manage` | como `/products/{id}/image-upload` → `201` |
 | `PATCH /fixed-menu/addon-groups/{id}/availability` [M] | `catalog.availability` | `{ "options": [{ "id", "isPaused" }] }` → `200 AddonGroup` |
 
 #### `GET /fixed-menu` → `200 FixedMenu`
@@ -1178,6 +1181,7 @@ Listas planas, cada uma na ordem de `sortOrder` e nome; o app agrupa os pratos p
       "id": "0192d6a0-0000-7000-8000-000000001301",
       "version": 2,
       "name": "Refrigerante",
+      "imageUrl": null,
       "sortOrder": 1,
       "isActive": true,
       "sizes": [
@@ -1192,8 +1196,8 @@ Listas planas, cada uma na ordem de `sortOrder` e nome; o app agrupa os pratos p
           "isPaused": false,
           "isSellable": true,
           "flavors": [
-            { "id": "0192d6a0-0000-7000-8000-000000001321", "name": "Coca-Cola", "extraPrice": "0.00", "sortOrder": 1, "isActive": true, "isPaused": true },
-            { "id": "0192d6a0-0000-7000-8000-000000001322", "name": "Coca-Cola Zero", "extraPrice": "0.50", "sortOrder": 2, "isActive": true, "isPaused": false }
+            { "id": "0192d6a0-0000-7000-8000-000000001321", "name": "Coca-Cola", "extraPrice": "0.00", "sortOrder": 1, "isActive": true, "isPaused": true, "imageUrl": null },
+            { "id": "0192d6a0-0000-7000-8000-000000001322", "name": "Coca-Cola Zero", "extraPrice": "0.50", "sortOrder": 2, "isActive": true, "isPaused": false, "imageUrl": null }
           ]
         }
       ],
@@ -1232,8 +1236,8 @@ Listas planas, cada uma na ordem de `sortOrder` e nome; o app agrupa os pratos p
       "sortOrder": 1,
       "isActive": true,
       "options": [
-        { "id": "0192d6a0-0000-7000-8000-000000001511", "name": "Bacon", "price": "4.00", "sortOrder": 1, "isActive": true, "isPaused": false },
-        { "id": "0192d6a0-0000-7000-8000-000000001512", "name": "Sem cebola", "price": "0.00", "sortOrder": 2, "isActive": true, "isPaused": false }
+        { "id": "0192d6a0-0000-7000-8000-000000001511", "name": "Bacon", "price": "4.00", "sortOrder": 1, "isActive": true, "isPaused": false, "imageUrl": null },
+        { "id": "0192d6a0-0000-7000-8000-000000001512", "name": "Sem cebola", "price": "0.00", "sortOrder": 2, "isActive": true, "isPaused": false, "imageUrl": null }
       ],
       "dishCategoryIds": ["0192d6a0-0000-7000-8000-000000001001"],
       "dishIds": [],
@@ -1314,6 +1318,20 @@ O sabor é **do tamanho** (Q-305): cada tamanho tem a sua lista. "Copiar sabores
 
 Preço da bebida = preço do tamanho (ou o de site, no pedido do site) + `extraPrice` do sabor: Suco 500 ml `"9.00"` + "Laranja com acerola" `"1.00"` = `"10.00"`. `extraPrice` ausente = `"0.00"`. **`PATCH /fixed-menu/beverage-types/{id}`**: `name`, `sortOrder`, `isActive`, `sizes`; `sizes` (e o `flavors` de cada tamanho enviado) substitui a lista como em `dishes`: o que fica de fora é inativado.
 
+**Foto do tipo e dos sabores** (ADR-0064 item 9): `imageStorageKey` no tipo e `flavorImages` para sabores já salvos. Só os sabores enviados mudam; `null` remove. As fotos ficam fora de `sizes`: enviar `sizes` sem elas não apaga nada. Podem ir no mesmo `PATCH`.
+
+```json
+{
+  "imageStorageKey": "t/0192d6a0-0000-7000-8000-000000000001/bt/0192d6a0-0000-7000-8000-000000001301-20261224101500-ab12cd.jpg",
+  "flavorImages": [
+    { "id": "0192d6a0-0000-7000-8000-000000001321", "imageStorageKey": "t/0192d6a0-0000-7000-8000-000000000001/bf/0192d6a0-0000-7000-8000-000000001321-20261224101600-ef34ab.jpg" },
+    { "id": "0192d6a0-0000-7000-8000-000000001322", "imageStorageKey": null }
+  ]
+}
+```
+
+Chave de outro item ou ainda não enviada → `422` em `imageStorageKey` / `flavorImages[i].imageStorageKey`; sabor de outro tipo → `422` em `flavorImages[i].id`.
+
 #### `POST /fixed-menu/combos`
 
 ```json
@@ -1356,6 +1374,8 @@ Exemplo do pedido (fatia 3, ADR-0058): combo `"32.00"` + bacon `"4.00"` + Coca-C
 
 Vínculo com categorias e pratos **ativos** do estabelecimento. **`PATCH`**: `name`, `sortOrder`, `isActive`, `options` (substitui a lista; opção ausente é inativada), `dishCategoryIds` e `dishIds` (cada um substitui os vínculos daquele tipo; o outro tipo fica). Sem limite mínimo/máximo nem "grátis até N" nesta fase (item 19).
 
+Foto das opções (ADR-0064 item 9): `PATCH { "optionImages": [{ "id", "imageStorageKey" }] }`, com as regras de `flavorImages`; chave `t/{tenantId}/ao/{optionId}-*`.
+
 #### Pausa (`…/availability`, `catalog.availability`) [M]
 
 Só os itens enviados mudam; `id` de outro prato, tipo ou grupo → `422` em `sizes[i].id`/`flavors[i].id`/`options[i].id`. Repetir o mesmo estado não sobe a versão. Auditoria `FixedMenuAvailabilityChanged`.
@@ -1396,6 +1416,86 @@ Só os itens enviados mudam; `id` de outro prato, tipo ou grupo → `422` em `si
 ```
 
 Auditoria: `FixedMenuItemCreated`, `FixedMenuItemUpdated` (nomes, preços, chaves e pausas; nunca a entidade inteira) e `FixedMenuAvailabilityChanged`, com o `entityType` da raiz.
+
+### Itens prontos (ADR-0064)
+
+Banco da plataforma, igual para todos, para montar o cardápio sem digitar tudo. Escolher um item cria uma **cópia** no cadastro do estabelecimento; mudar o banco não altera cardápio existente.
+
+| Método e rota | Permissão | Corpo → resposta |
+|---|---|---|
+| `GET /starter-items` | `catalog.manage` | → `200 { "sections": [StarterSection] }` |
+| `POST /starter-items/import` [I] | `catalog.manage` | ver abaixo → `200 StarterImport` |
+
+As seções saem dos **módulos** (ADR-0054 item 13): `FIXED_MENU` → seções com `target: "FIXED_MENU"`; qualquer um de `MARMITA`, `PF`, `KILO` ou `DAILY_MENU` → `target: "PRODUCTS"`. Com os dois comportamentos, as duas. Nada é escondido pelo rótulo: ele só decide o `isSuggested`.
+
+`GET /starter-items` (hamburgueria que já tem a lata de Coca-Cola; duas seções do exemplo):
+
+```json
+{
+  "sections": [
+    {
+      "code": "BURGER_ADDONS",
+      "target": "FIXED_MENU",
+      "kind": "ADDON",
+      "title": "Adicionais de lanche",
+      "priceRule": "REQUIRED",
+      "priceScope": "ITEM",
+      "currentPrice": null,
+      "items": [
+        { "code": "BURGER_ADDONS.BACON", "name": "Bacon", "imageUrl": null, "isSuggested": true, "isAdded": false }
+      ]
+    },
+    {
+      "code": "SODA_CAN_350",
+      "target": "FIXED_MENU",
+      "kind": "BEVERAGE",
+      "title": "Refrigerante lata 350 ml",
+      "priceRule": "REQUIRED",
+      "priceScope": "SECTION",
+      "currentPrice": "6.00",
+      "items": [
+        { "code": "SODA_CAN_350.COCA_COLA", "name": "Coca-Cola", "imageUrl": null, "isSuggested": true, "isAdded": true },
+        { "code": "SODA_CAN_350.GUARANA", "name": "Guaraná", "imageUrl": null, "isSuggested": true, "isAdded": false }
+      ]
+    }
+  ]
+}
+```
+
+- `kind`: `CATEGORY`, `ADDON`, `BEVERAGE`, `MAIN_DISH`, `SIDE_DISH`. `priceRule`: `NONE` (categoria, acompanhamento), `OPTIONAL` (prato principal), `REQUIRED` (adicional, bebida). `priceScope: "SECTION"` (bebida): o mesmo preço para todos os itens da seção.
+- `currentPrice` (só bebida do cardápio fixo): o tamanho já existe com este preço. Ele vale para os sabores novos, e o preço enviado é ignorado; `null` = o preço é obrigatório.
+- `isAdded`: já existe um item ativo com o mesmo nome (sem diferenciar maiúsculas) no mesmo lugar. O app mostra marcado e não envia.
+- `imageUrl`: foto padrão do banco; `null` enquanto ela não existe (o app mostra a moldura).
+
+`POST /starter-items/import`:
+
+```json
+{
+  "items": [
+    { "code": "CATEGORIES.LANCHES", "price": null },
+    { "code": "BURGER_ADDONS.BACON", "price": "4.00" },
+    { "code": "SODA_CAN_350.GUARANA", "price": null },
+    { "code": "SODA_2L.GUARANA", "price": "14.00" }
+  ],
+  "sellBeveragesOnSite": true
+}
+```
+
+→ `200` `{ "created": 4, "skipped": 0, "unlinkedAddonGroups": [] }`
+
+- **Tudo ou nada**, até 200 itens. Item já cadastrado é pulado (`skipped`), sem mudar preço, nome ou foto.
+- Cardápio fixo: `CATEGORY` → categoria vazia; `ADDON` → opção do grupo da seção, criado se preciso e ligado à categoria correspondente ("Adicionais de lanche" → "Lanches"); `BEVERAGE` → tipo → tamanho → sabor, completando o que existe. Produtos: um `Product` por item ("Coca-Cola lata 350 ml").
+- `unlinkedAddonGroups`: nomes dos grupos que ficaram sem categoria nem prato. O app avisa que falta ligá-los para aparecerem.
+- `sellBeveragesOnSite` (padrão `false`): só nos **tamanhos de bebida criados** no cardápio fixo; o preço de site nasce igual ao de balcão. A bebida do restaurante nasce visível, como no `POST /products`.
+- **Sem `If-Match`** (exceção ao ADR-0034, ADR-0064 item 18): só acrescenta. As raízes completadas sobem de versão e saem no `CatalogUpdated` e no feed como numa edição.
+- Auditoria: as mesmas entradas do cadastro (`ProductCreated`, `FixedMenuItemCreated`, `FixedMenuItemUpdated`).
+
+| Situação | Resposta |
+|---|---|
+| lista vazia ou com mais de 200 itens | `422` em `items` |
+| código desconhecido ou de um módulo que o estabelecimento não tem; código repetido | `422` em `items[i].code` |
+| sem preço onde é obrigatório; preço onde não existe; negativo; bebida `"0.00"`; preços diferentes na mesma seção de bebida | `422` em `items[i].price` |
+| o grupo passaria de 50 opções, o tamanho de 50 sabores ou o tipo de 20 tamanhos | `422` em `items[i].code` |
 
 
 ---
@@ -3480,12 +3580,13 @@ Perfil, estado e cardápio do dia. Estado calculado a cada requisição (ADR-004
       {
         "id": "0192d6a0-0000-7000-8000-000000001301",
         "name": "Refrigerante",
+        "imageUrl": null,
         "sizes": [
           {
             "id": "0192d6a0-0000-7000-8000-000000001311", "name": "Lata 350 ml", "price": "6.50",
             "flavors": [
-              { "id": "0192d6a0-0000-7000-8000-000000001321", "name": "Coca-Cola", "extraPrice": "0.00" },
-              { "id": "0192d6a0-0000-7000-8000-000000001322", "name": "Coca-Cola Zero", "extraPrice": "0.50" }
+              { "id": "0192d6a0-0000-7000-8000-000000001321", "name": "Coca-Cola", "extraPrice": "0.00", "imageUrl": null },
+              { "id": "0192d6a0-0000-7000-8000-000000001322", "name": "Coca-Cola Zero", "extraPrice": "0.50", "imageUrl": null }
             ]
           }
         ]
@@ -3500,8 +3601,8 @@ Perfil, estado e cardápio do dia. Estado calculado a cada requisição (ADR-004
           {
             "id": "0192d6a0-0000-7000-8000-000000001413", "kind": "BEVERAGE", "name": "Refrigerante Lata 350 ml", "quantity": 1, "addonGroupIds": [],
             "flavors": [
-              { "id": "0192d6a0-0000-7000-8000-000000001321", "name": "Coca-Cola", "extraPrice": "0.00" },
-              { "id": "0192d6a0-0000-7000-8000-000000001322", "name": "Coca-Cola Zero", "extraPrice": "0.50" }
+              { "id": "0192d6a0-0000-7000-8000-000000001321", "name": "Coca-Cola", "extraPrice": "0.00", "imageUrl": null },
+              { "id": "0192d6a0-0000-7000-8000-000000001322", "name": "Coca-Cola Zero", "extraPrice": "0.50", "imageUrl": null }
             ]
           }
         ]
@@ -3510,7 +3611,7 @@ Perfil, estado e cardápio do dia. Estado calculado a cada requisição (ADR-004
     "addonGroups": [
       {
         "id": "0192d6a0-0000-7000-8000-000000001501", "name": "Adicionais de lanche",
-        "options": [ { "id": "0192d6a0-0000-7000-8000-000000001511", "name": "Bacon", "price": "4.00" } ]
+        "options": [ { "id": "0192d6a0-0000-7000-8000-000000001511", "name": "Bacon", "price": "4.00", "imageUrl": null } ]
       }
     ]
   },
@@ -3524,6 +3625,7 @@ Perfil, estado e cardápio do dia. Estado calculado a cada requisição (ADR-004
   - `beverages` (aba **Bebidas**): tipo → tamanhos (que vendem no site, com `price` de site) → `flavors` não pausados. Com `flavors`, o sabor é obrigatório; `flavors: []` = vende sem escolha. Preço da bebida = `price` do tamanho + `extraPrice` do sabor.
   - `combos` (aba **Combos**): combo com "vende no site", não pausado e com **todos** os componentes vendáveis (um componente pausado tira o combo da página, ADR-0056 item 23); os componentes não precisam vender no site sozinhos (ADR-0057 item 4). `components[]`, na ordem do combo: `DISH` ("Batata frita P", tamanho já fixo) com `addonGroupIds` (adicionais e observação por prato); `BEVERAGE` com `flavors` (o cliente escolhe o sabor; `extraPrice` soma ao combo). `quantity` é a do componente.
   - `addonGroups`: só os grupos usados por algum prato ou componente da página, com as opções não pausadas. Preço da opção e acréscimo de sabor: os do balcão (Q-308). Quantidade de cada opção: 1 a `limits.maxAddonQuantity`.
+  - `imageUrl` do tipo de bebida, do sabor e da opção (ADR-0064): `null` = a página mostra a moldura. No sabor e na opção, a página só mostra fotos quando pelo menos um item da lista tem.
 - `limits`: marmita `maxMarmitas`; lanchonete `maxDishesAndCombos` (EP-003 Q-318: pratos e combos somados); `maxLines` e `maxQuantityPerLine` valem para as duas; `maxAddonQuantity` por opção de adicional de grupo.
 - Pausar ou tirar do site no app reflete na próxima leitura (o `Cache-Control: no-cache` abaixo garante os 30 s de RF-316).
 

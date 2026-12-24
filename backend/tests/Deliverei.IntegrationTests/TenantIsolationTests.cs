@@ -29,7 +29,7 @@ public sealed class TenantIsolationTests(PostgresFixture db) : IDisposable
     /// Ids de A. Os dois tenants têm os dois comportamentos (todos os módulos) e o expediente aberto, para o `404` não
     /// ser escondido por `403 ModuleNotEnabled` ou `409 BusinessDayRequired`.
     private sealed record Seed(
-        HttpClient Client, Guid TenantId, Guid Category, Guid Dish, Guid BeverageType, Guid BeverageSize, Guid Combo, Guid AddonGroup,
+        HttpClient Client, Guid TenantId, Guid Category, Guid Dish, Guid BeverageType, Guid BeverageSize, Guid BeverageFlavor, Guid Combo, Guid AddonGroup,
         Guid AddonOption, Guid Order, Guid OrderItem, Guid Customer, Guid Address, Guid Payment);
 
     private sealed record Case(Func<Seed, object?>? Body = null);
@@ -44,6 +44,9 @@ public sealed class TenantIsolationTests(PostgresFixture db) : IDisposable
         ["PATCH api/v1/fixed-menu/dishes/{id:guid}"] = new(_ => new { sortOrder = 9 }),
         ["PATCH api/v1/fixed-menu/dishes/{id:guid}/availability"] = new(_ => new { isPaused = true, sizes = (object[]?)null }),
         ["POST api/v1/fixed-menu/dishes/{id:guid}/image-upload"] = new(_ => new { contentType = "image/jpeg", sizeBytes = 1000 }),
+        ["POST api/v1/fixed-menu/beverage-types/{id:guid}/image-upload"] = new(_ => new { contentType = "image/jpeg", sizeBytes = 1000 }),
+        ["POST api/v1/fixed-menu/beverage-flavors/{id:guid}/image-upload"] = new(_ => new { contentType = "image/jpeg", sizeBytes = 1000 }),
+        ["POST api/v1/fixed-menu/addon-options/{id:guid}/image-upload"] = new(_ => new { contentType = "image/jpeg", sizeBytes = 1000 }),
         ["GET api/v1/fixed-menu/beverage-types/{id:guid}"] = new(),
         ["PATCH api/v1/fixed-menu/beverage-types/{id:guid}"] = new(_ => new { sortOrder = 9 }),
         ["PATCH api/v1/fixed-menu/beverage-types/{id:guid}/availability"] = new(a => new { sizes = new[] { new { id = a.BeverageSize, isPaused = true } }, flavors = (object[]?)null }),
@@ -146,6 +149,8 @@ public sealed class TenantIsolationTests(PostgresFixture db) : IDisposable
         var root = template.StartsWith("api/v1/fixed-menu/dish-categories/", StringComparison.Ordinal) ? a.Category
             : template.StartsWith("api/v1/fixed-menu/dishes/", StringComparison.Ordinal) ? a.Dish
             : template.StartsWith("api/v1/fixed-menu/beverage-types/", StringComparison.Ordinal) ? a.BeverageType
+            : template.StartsWith("api/v1/fixed-menu/beverage-flavors/", StringComparison.Ordinal) ? a.BeverageFlavor
+            : template.StartsWith("api/v1/fixed-menu/addon-options/", StringComparison.Ordinal) ? a.AddonOption
             : template.StartsWith("api/v1/fixed-menu/combos/", StringComparison.Ordinal) ? a.Combo
             : template.StartsWith("api/v1/fixed-menu/addon-groups/", StringComparison.Ordinal) ? a.AddonGroup
             : template.StartsWith("api/v1/orders/", StringComparison.Ordinal) ? a.Order
@@ -207,7 +212,7 @@ public sealed class TenantIsolationTests(PostgresFixture db) : IDisposable
         var beverage = await Created(client, "beverage-types", new
         {
             name = "Refrigerante", sortOrder = 1,
-            sizes = new[] { new { id = (Guid?)null, name = "Lata 350 ml", price = "6.00", sellsOnSite = false, sitePrice = (string?)null, sortOrder = 1, flavors = Array.Empty<object>() } },
+            sizes = new[] { new { id = (Guid?)null, name = "Lata 350 ml", price = "6.00", sellsOnSite = false, sitePrice = (string?)null, sortOrder = 1, flavors = new[] { new { id = (Guid?)null, name = "Coca-Cola", extraPrice = "0.00", sortOrder = 1 } } } },
         });
         var beverageSize = beverage.GetProperty("sizes")[0].Id();
         var addons = await Created(client, "addon-groups", new
@@ -244,7 +249,7 @@ public sealed class TenantIsolationTests(PostgresFixture db) : IDisposable
             .ExpectAsync(HttpStatusCode.Created, _api);
 
         return new Seed(
-            client, tenantId, category, dish, beverage.Id(), beverageSize, combo, addons.Id(), addons.GetProperty("options")[0].Id(),
+            client, tenantId, category, dish, beverage.Id(), beverageSize, beverage.GetProperty("sizes")[0].GetProperty("flavors")[0].Id(), combo, addons.Id(), addons.GetProperty("options")[0].Id(),
             order.Id(), order.GetProperty("items")[0].Id(), customer.Id(), customer.GetProperty("addresses")[0].Id(), PaymentId(payment));
     }
 

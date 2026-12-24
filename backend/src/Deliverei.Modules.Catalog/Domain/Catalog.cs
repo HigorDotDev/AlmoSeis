@@ -35,7 +35,7 @@ internal sealed class Product : AggregateRoot, ITenantOwned, ISyncTracked
 
     public static Product Create(
         Guid id, Guid tenantId, ProductKind kind, string name, string? description, string? category,
-        Money? defaultPrice, bool? requiresPreparation, DateTimeOffset now, Money? sitePrice = null)
+        Money? defaultPrice, bool? requiresPreparation, DateTimeOffset now, Money? sitePrice = null, string? imageStorageKey = null)
     {
         var product = new Product
         {
@@ -46,6 +46,7 @@ internal sealed class Product : AggregateRoot, ITenantOwned, ISyncTracked
             Description = Clean(description),
             Category = Clean(category),
             DefaultPrice = defaultPrice,
+            ImageStorageKey = imageStorageKey,
             // Padrão de 04 §4.5: pratos e adicionais vão para a produção, bebidas não.
             RequiresPreparation = requiresPreparation ?? kind != ProductKind.Beverage,
             CreatedAt = now,

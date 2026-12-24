@@ -47,6 +47,7 @@ internal static class FixedMenuModel
         {
             b.ToTable("beverage_types");
             b.HasKey(x => x.Id);
+            b.Property(x => x.ImageStorageKey).HasMaxLength(200);
             b.Property(x => x.Name).HasMaxLength(40);
             b.HasMany(x => x.Sizes).WithOne().HasForeignKey(s => s.BeverageTypeId).OnDelete(DeleteBehavior.Restrict);
             b.Navigation(x => x.Sizes).UsePropertyAccessMode(PropertyAccessMode.Field);
@@ -65,6 +66,7 @@ internal static class FixedMenuModel
         {
             b.ToTable("beverage_flavors");
             b.HasKey(x => x.Id);
+            b.Property(x => x.ImageStorageKey).HasMaxLength(200);
             b.Property(x => x.Name).HasMaxLength(40);
         });
 
@@ -103,6 +105,7 @@ internal static class FixedMenuModel
         {
             b.ToTable("addon_options");
             b.HasKey(x => x.Id);
+            b.Property(x => x.ImageStorageKey).HasMaxLength(200);
             b.Property(x => x.Name).HasMaxLength(80);
         });
 
@@ -123,20 +126,29 @@ internal sealed class FixedMenuImageDiscardedMapper(ITenantContext tenant) : Int
 
     protected override IEnumerable<IntegrationEnvelope> Map(FixedMenuImageDiscarded e)
     {
-        yield return new IntegrationEnvelope(EventTypeName, e.EntityType, e.EntityId, tenant.EmployeeId, new { storageKey = e.StorageKey });
+        yield return new IntegrationEnvelope(EventTypeName, e.EntityType, e.EntityId, tenant.EmployeeId, new { storageKey = e.StorageKey, itemType = e.ItemType ?? e.EntityType, itemId = e.ItemId ?? e.EntityId });
     }
 }
 
-/// Apaga no R2 a imagem que o prato ou o combo deixou de usar. Só chaves do próprio item e tenant.
+/// Apaga no R2 a imagem que o item do cardápio fixo deixou de usar. Só chaves do próprio item e tenant: a foto do banco
+/// de itens prontos é de todos e fica (ADR-0064 item 10).
 internal sealed class FixedMenuImageCleanup(IObjectStorage storage, ILogger<FixedMenuImageCleanup> logger) : IOutboxConsumer
 {
     public string EventType => FixedMenuImageDiscardedMapper.EventTypeName;
 
     public async Task HandleAsync(Guid tenantId, JsonElement envelope, CancellationToken cancellationToken)
     {
-        var entityType = envelope.GetProperty("entityType").GetString() ?? string.Empty;
-        var entityId = envelope.GetProperty("entityId").GetGuid();
-        var key = envelope.GetProperty("data").GetProperty("storageKey").GetString();
+        var data = envelope.GetProperty("data");
+        var key = data.GetProperty("storageKey").GetString();
+        // Mensagem gravada antes da foto de sabor e opção: só a raiz.
+        var hasItem = data.TryGetProperty("itemType", out var itemType);
+        var entityType = (hasItem ? itemType : envelope.GetProperty("entityType")).GetString() ?? string.Empty;
+        var entityId = (hasItem ? data.GetProperty("itemId") : envelope.GetProperty("entityId")).GetGuid();
+        if (StarterCatalog.IsBankPhoto(key))
+        {
+            return;
+        }
+
         if (key is null || !key.StartsWith(FixedMenuRules.ImagePrefix(tenantId, entityType, entityId), StringComparison.Ordinal))
         {
             logger.LogWarning("Imagem descartada fora do prefixo do item {EntityId}: nada apagado.", entityId);

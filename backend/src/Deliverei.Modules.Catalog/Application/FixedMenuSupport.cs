@@ -65,16 +65,16 @@ internal static class FixedMenuMapping
         GroupsOf(d, groups).Select(g => g.Id).ToList(),
         d.CreatedAt, d.UpdatedAt);
 
-    public static BeverageTypeDto ToDto(BeverageType t, bool includeInactive = true) => new(
+    public static BeverageTypeDto ToDto(BeverageType t, IObjectStorage storage, bool includeInactive = true) => new(
         t.Id, t.Version, t.Name, t.SortOrder, t.IsActive,
         t.Sizes.Where(s => includeInactive || s.IsActive).OrderBy(s => s.SortOrder).ThenBy(s => s.Name)
             .Select(s => new BeverageSizeDto(
                 s.Id, s.Name, s.Price, s.SellsOnSite, s.SitePrice, s.SortOrder, s.IsActive, s.IsPaused, FixedMenuAvailability.IsSellable(t, s),
                 s.Flavors.Where(f => includeInactive || f.IsActive).OrderBy(f => f.SortOrder).ThenBy(f => f.Name)
-                    .Select(f => new BeverageFlavorDto(f.Id, f.Name, f.ExtraPrice, f.SortOrder, f.IsActive, f.IsPaused))
+                    .Select(f => new BeverageFlavorDto(f.Id, f.Name, f.ExtraPrice, f.SortOrder, f.IsActive, f.IsPaused, storage.PublicUrl(f.ImageStorageKey)))
                     .ToList()))
             .ToList(),
-        t.CreatedAt, t.UpdatedAt);
+        t.CreatedAt, t.UpdatedAt, storage.PublicUrl(t.ImageStorageKey));
 
     public static ComboDto ToDto(Combo c, FixedMenuAvailability availability, IObjectStorage storage) => new(
         c.Id, c.Version, c.Name, c.Description, storage.PublicUrl(c.ImageStorageKey), c.Price, c.SellsOnSite, c.SitePrice, c.SortOrder,
@@ -86,10 +86,10 @@ internal static class FixedMenuMapping
         }).ToList(),
         c.CreatedAt, c.UpdatedAt);
 
-    public static AddonGroupDto ToDto(AddonGroup g, bool includeInactive = true) => new(
+    public static AddonGroupDto ToDto(AddonGroup g, IObjectStorage storage, bool includeInactive = true) => new(
         g.Id, g.Version, g.Name, g.SortOrder, g.IsActive,
         g.Options.Where(o => includeInactive || o.IsActive).OrderBy(o => o.SortOrder).ThenBy(o => o.Name)
-            .Select(o => new AddonOptionDto(o.Id, o.Name, o.Price, o.SortOrder, o.IsActive, o.IsPaused))
+            .Select(o => new AddonOptionDto(o.Id, o.Name, o.Price, o.SortOrder, o.IsActive, o.IsPaused, storage.PublicUrl(o.ImageStorageKey)))
             .ToList(),
         g.Links.Where(l => l.DishCategoryId is not null).Select(l => l.DishCategoryId!.Value).Order().ToList(),
         g.Links.Where(l => l.DishId is not null).Select(l => l.DishId!.Value).Order().ToList(),
@@ -108,11 +108,11 @@ internal static class FixedMenuMapping
             data.Dishes.Where(d => includeInactive || d.IsActive).OrderBy(d => d.SortOrder).ThenBy(d => d.Name)
                 .Select(d => ToDto(d, data.AddonGroups, storage, includeInactive)).ToList(),
             data.BeverageTypes.Where(t => includeInactive || t.IsActive).OrderBy(t => t.SortOrder).ThenBy(t => t.Name)
-                .Select(t => ToDto(t, includeInactive)).ToList(),
+                .Select(t => ToDto(t, storage, includeInactive)).ToList(),
             data.Combos.Where(c => includeInactive || c.IsActive).OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
                 .Select(c => ToDto(c, availability, storage)).ToList(),
             data.AddonGroups.Where(g => includeInactive || g.IsActive).OrderBy(g => g.SortOrder).ThenBy(g => g.Name)
-                .Select(g => ToDto(g, includeInactive)).ToList());
+                .Select(g => ToDto(g, storage, includeInactive)).ToList());
     }
 
     /// Snapshot da porta `IFixedMenuReader`: só itens ativos, com a disponibilidade e os preços de balcão e de site.
@@ -333,12 +333,45 @@ internal static class FixedMenuRules
         }
     }
 
-    /// Chave da imagem de prato (`d`) ou combo (`c`): `t/{tenant}/{d|c}/{id}-{aaaaMMddHHmmss}-{6 hex}.{ext}`.
-    public static string ImagePrefix(Guid tenantId, string entityType, Guid id) =>
-        $"t/{tenantId}/{(entityType == Combo.EntityType ? "c" : "d")}/{id}-";
+    /// Chave da imagem de prato (`d`), combo (`c`), tipo de bebida (`bt`), sabor (`bf`) ou opção de adicional (`ao`):
+    /// `t/{tenant}/{d|c|bt|bf|ao}/{id}-{aaaaMMddHHmmss}-{6 hex}.{ext}`.
+    public static string ImagePrefix(Guid tenantId, string entityType, Guid id)
+    {
+        var folder = entityType switch
+        {
+            Combo.EntityType => "c",
+            BeverageType.EntityType => "bt",
+            BeverageFlavor.EntityType => "bf",
+            AddonOption.EntityType => "ao",
+            _ => "d",
+        };
+        return $"t/{tenantId}/{folder}/{id}-";
+    }
+
+    /// Fotos dos filhos (`flavorImages`, `optionImages`): cada chave é do próprio item e já foi enviada.
+    public static async Task<Optional<IReadOnlyList<ChildImage>>> ResolveChildImagesAsync(
+        IObjectStorage storage, Guid tenantId, string entityType, Optional<IReadOnlyList<ChildImageInput>> inputs,
+        IReadOnlyDictionary<Guid, string?> currentKeys, string field, CancellationToken ct)
+    {
+        if (!inputs.HasValue)
+        {
+            return default;
+        }
+
+        var images = inputs.Value ?? [];
+        for (var i = 0; i < images.Count; i++)
+        {
+            await EnsureImageKeyAsync(
+                storage, tenantId, entityType, images[i].Id, currentKeys.GetValueOrDefault(images[i].Id),
+                new Optional<string?>(images[i].ImageStorageKey), ct, $"{field}[{i}].imageStorageKey");
+        }
+
+        return new Optional<IReadOnlyList<ChildImage>>(images.Select(x => new ChildImage(x.Id, x.ImageStorageKey)).ToList());
+    }
 
     public static async Task EnsureImageKeyAsync(
-        IObjectStorage storage, Guid tenantId, string entityType, Guid id, string? currentKey, Optional<string?> key, CancellationToken ct)
+        IObjectStorage storage, Guid tenantId, string entityType, Guid id, string? currentKey, Optional<string?> key, CancellationToken ct,
+        string field = "imageStorageKey")
     {
         if (key is not { HasValue: true, Value: { } value } || value == currentKey)
         {
@@ -347,10 +380,10 @@ internal static class FixedMenuRules
 
         if (!value.StartsWith(ImagePrefix(tenantId, entityType, id), StringComparison.Ordinal))
         {
-            throw BusinessException.Validation("imageStorageKey", "A imagem não pertence a este item.");
+            throw BusinessException.Validation(field, "A imagem não pertence a este item.");
         }
 
-        await ProductImages.EnsureUploadedAsync(storage, value, ct);
+        await ImageRules.EnsureUploadedAsync(storage, value, field, "Envie a imagem antes de gravá-la no item.", ct);
     }
 
     // ---------- Vistas da auditoria: nomes, preços e pausas; nunca a entidade inteira (ADR-0031) ----------

@@ -2375,3 +2375,13 @@ ALTER TABLE tenants
   ADD COLUMN profile_image_key  varchar(200),
   ADD COLUMN logo_image_key     varchar(200);
 ```
+
+### 0016_FixedMenuPhotos — 2026-12-24 (ADR-0064 item 9)
+
+Foto do tipo de bebida, do sabor e da opção de adicional do cardápio fixo: a chave do arquivo no R2, do próprio item (`t/{tenant}/{bt|bf|ao}/{id}-…`) ou do banco de itens prontos (`bank/…`, compartilhada). Colunas anuláveis, com a RLS e os grants que as tabelas já têm. Só acrescenta.
+
+```sql
+ALTER TABLE beverage_types    ADD COLUMN image_storage_key varchar(200);
+ALTER TABLE beverage_flavors  ADD COLUMN image_storage_key varchar(200);
+ALTER TABLE addon_options     ADD COLUMN image_storage_key varchar(200);
+```

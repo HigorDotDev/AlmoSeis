@@ -158,7 +158,7 @@ internal sealed class SetDishAvailabilityHandler(
 
 // ---------- Bebidas ----------
 
-internal sealed class CreateBeverageTypeHandler(AppDbContext db, ITenantContext tenant, IIdGenerator ids, IAuditWriter audit, TimeProvider time)
+internal sealed class CreateBeverageTypeHandler(AppDbContext db, ITenantContext tenant, IIdGenerator ids, IAuditWriter audit, IObjectStorage storage, TimeProvider time)
     : ICommandHandler<CreateBeverageTypeCommand, BeverageTypeDto>
 {
     public async Task<BeverageTypeDto> HandleAsync(CreateBeverageTypeCommand command, CancellationToken cancellationToken)
@@ -168,12 +168,12 @@ internal sealed class CreateBeverageTypeHandler(AppDbContext db, ITenantContext 
             ids.New(), tenant.TenantId!.Value, command.Name, command.SortOrder, FixedMenuSpecs.BeverageSizes(command.Sizes), ids.New, time.GetUtcNow());
         db.Add(type);
         audit.Add(FixedMenuRules.Created, type.SyncEntityType, type.Id, after: FixedMenuRules.AuditView(type));
-        return FixedMenuMapping.ToDto(type);
+        return FixedMenuMapping.ToDto(type, storage);
     }
 }
 
 internal sealed class UpdateBeverageTypeHandler(
-    AppDbContext db, IIdGenerator ids, IConcurrencyContext concurrency, IAuditWriter audit, TimeProvider time)
+    AppDbContext db, ITenantContext tenant, IIdGenerator ids, IConcurrencyContext concurrency, IAuditWriter audit, IObjectStorage storage, TimeProvider time)
     : ICommandHandler<UpdateBeverageTypeCommand, BeverageTypeDto>
 {
     public async Task<BeverageTypeDto> HandleAsync(UpdateBeverageTypeCommand command, CancellationToken cancellationToken)
@@ -187,12 +187,18 @@ internal sealed class UpdateBeverageTypeHandler(
             await FixedMenuRules.EnsureBeverageTypeNameAsync(db, changes.Name.GetValueOr(type.Name), type.Id, cancellationToken);
         }
 
+        await FixedMenuRules.EnsureImageKeyAsync(
+            storage, tenant.TenantId!.Value, BeverageType.EntityType, type.Id, type.ImageStorageKey, changes.ImageStorageKey, cancellationToken);
+        var flavorImages = await FixedMenuRules.ResolveChildImagesAsync(
+            storage, tenant.TenantId!.Value, BeverageFlavor.EntityType, changes.FlavorImages,
+            type.Sizes.SelectMany(s => s.Flavors).ToDictionary(f => f.Id, f => f.ImageStorageKey), "flavorImages", cancellationToken);
+
         var before = FixedMenuRules.AuditView(type);
         var activeSizes = type.IsActive ? type.Sizes.Where(s => s.IsActive).Select(s => s.Id).ToList() : [];
         var changed = type.Apply(
             changes.Name, changes.SortOrder, changes.IsActive,
             changes.Sizes.HasValue ? new Optional<IReadOnlyList<BeverageSizeSpec>>(FixedMenuSpecs.BeverageSizes(changes.Sizes.Value)) : default,
-            ids.New, time.GetUtcNow());
+            ids.New, time.GetUtcNow(), changes.ImageStorageKey, flavorImages);
 
         if (changed)
         {
@@ -202,11 +208,11 @@ internal sealed class UpdateBeverageTypeHandler(
             audit.Add(FixedMenuRules.Updated, type.SyncEntityType, type.Id, before: before, after: FixedMenuRules.AuditView(type));
         }
 
-        return FixedMenuMapping.ToDto(type);
+        return FixedMenuMapping.ToDto(type, storage);
     }
 }
 
-internal sealed class SetBeverageAvailabilityHandler(AppDbContext db, IConcurrencyContext concurrency, IAuditWriter audit, TimeProvider time)
+internal sealed class SetBeverageAvailabilityHandler(AppDbContext db, IConcurrencyContext concurrency, IAuditWriter audit, IObjectStorage storage, TimeProvider time)
     : ICommandHandler<SetBeverageAvailabilityCommand, BeverageTypeDto>
 {
     public async Task<BeverageTypeDto> HandleAsync(SetBeverageAvailabilityCommand command, CancellationToken cancellationToken)
@@ -220,7 +226,7 @@ internal sealed class SetBeverageAvailabilityHandler(AppDbContext db, IConcurren
             audit.Add(FixedMenuRules.AvailabilityChanged, type.SyncEntityType, type.Id, before: before, after: Pauses(type));
         }
 
-        return FixedMenuMapping.ToDto(type);
+        return FixedMenuMapping.ToDto(type, storage);
     }
 
     private static object Pauses(BeverageType t) => new
@@ -314,7 +320,7 @@ internal sealed class SetComboAvailabilityHandler(
 
 // ---------- Grupos de adicionais ----------
 
-internal sealed class CreateAddonGroupHandler(AppDbContext db, ITenantContext tenant, IIdGenerator ids, IAuditWriter audit, TimeProvider time)
+internal sealed class CreateAddonGroupHandler(AppDbContext db, ITenantContext tenant, IIdGenerator ids, IAuditWriter audit, IObjectStorage storage, TimeProvider time)
     : ICommandHandler<CreateAddonGroupCommand, AddonGroupDto>
 {
     public async Task<AddonGroupDto> HandleAsync(CreateAddonGroupCommand command, CancellationToken cancellationToken)
@@ -328,11 +334,11 @@ internal sealed class CreateAddonGroupHandler(AppDbContext db, ITenantContext te
         db.Add(group);
 
         audit.Add(FixedMenuRules.Created, group.SyncEntityType, group.Id, after: FixedMenuRules.AuditView(group));
-        return FixedMenuMapping.ToDto(group);
+        return FixedMenuMapping.ToDto(group, storage);
     }
 }
 
-internal sealed class UpdateAddonGroupHandler(AppDbContext db, IIdGenerator ids, IConcurrencyContext concurrency, IAuditWriter audit, TimeProvider time)
+internal sealed class UpdateAddonGroupHandler(AppDbContext db, ITenantContext tenant, IIdGenerator ids, IConcurrencyContext concurrency, IAuditWriter audit, IObjectStorage storage, TimeProvider time)
     : ICommandHandler<UpdateAddonGroupCommand, AddonGroupDto>
 {
     public async Task<AddonGroupDto> HandleAsync(UpdateAddonGroupCommand command, CancellationToken cancellationToken)
@@ -350,20 +356,24 @@ internal sealed class UpdateAddonGroupHandler(AppDbContext db, IIdGenerator ids,
             db, changes.DishCategoryIds.HasValue ? changes.DishCategoryIds.Value : null, changes.DishIds.HasValue ? changes.DishIds.Value : null,
             cancellationToken);
 
+        var optionImages = await FixedMenuRules.ResolveChildImagesAsync(
+            storage, tenant.TenantId!.Value, AddonOption.EntityType, changes.OptionImages,
+            group.Options.ToDictionary(o => o.Id, o => o.ImageStorageKey), "optionImages", cancellationToken);
+
         var before = FixedMenuRules.AuditView(group);
         if (group.Apply(
                 changes.Name, changes.SortOrder, changes.IsActive,
                 changes.Options.HasValue ? new Optional<IReadOnlyList<AddonOptionSpec>>(FixedMenuSpecs.Options(changes.Options.Value)) : default,
-                changes.DishCategoryIds, changes.DishIds, ids.New, time.GetUtcNow()))
+                changes.DishCategoryIds, changes.DishIds, ids.New, time.GetUtcNow(), optionImages))
         {
             audit.Add(FixedMenuRules.Updated, group.SyncEntityType, group.Id, before: before, after: FixedMenuRules.AuditView(group));
         }
 
-        return FixedMenuMapping.ToDto(group);
+        return FixedMenuMapping.ToDto(group, storage);
     }
 }
 
-internal sealed class SetAddonAvailabilityHandler(AppDbContext db, IConcurrencyContext concurrency, IAuditWriter audit, TimeProvider time)
+internal sealed class SetAddonAvailabilityHandler(AppDbContext db, IConcurrencyContext concurrency, IAuditWriter audit, IObjectStorage storage, TimeProvider time)
     : ICommandHandler<SetAddonAvailabilityCommand, AddonGroupDto>
 {
     public async Task<AddonGroupDto> HandleAsync(SetAddonAvailabilityCommand command, CancellationToken cancellationToken)
@@ -377,22 +387,28 @@ internal sealed class SetAddonAvailabilityHandler(AppDbContext db, IConcurrencyC
             audit.Add(FixedMenuRules.AvailabilityChanged, group.SyncEntityType, group.Id, before: before, after: Pauses(group));
         }
 
-        return FixedMenuMapping.ToDto(group);
+        return FixedMenuMapping.ToDto(group, storage);
     }
 
     private static object Pauses(AddonGroup g) => new { g.Name, options = g.Options.Select(o => new { o.Id, o.Name, o.IsPaused }).ToList() };
 }
 
-// ---------- Imagem de prato e combo (como a do produto, 06 §6.5) ----------
+// ---------- Imagem dos itens (como a do produto, 06 §6.5) ----------
 
 internal sealed class RequestFixedMenuImageUploadHandler(AppDbContext db, ITenantContext tenant, IObjectStorage storage, TimeProvider time)
     : ICommandHandler<RequestFixedMenuImageUploadCommand, ImageUploadDto>
 {
     public async Task<ImageUploadDto> HandleAsync(RequestFixedMenuImageUploadCommand command, CancellationToken cancellationToken)
     {
-        var exists = command.EntityType == Combo.EntityType
-            ? await db.Set<Combo>().AnyAsync(c => c.Id == command.EntityId, cancellationToken)
-            : await db.Set<Dish>().AnyAsync(d => d.Id == command.EntityId, cancellationToken);
+        var id = command.EntityId;
+        var exists = command.EntityType switch
+        {
+            Combo.EntityType => await db.Set<Combo>().AnyAsync(c => c.Id == id, cancellationToken),
+            BeverageType.EntityType => await db.Set<BeverageType>().AnyAsync(t => t.Id == id, cancellationToken),
+            BeverageFlavor.EntityType => await db.Set<BeverageFlavor>().AnyAsync(f => f.Id == id, cancellationToken),
+            AddonOption.EntityType => await db.Set<AddonOption>().AnyAsync(o => o.Id == id, cancellationToken),
+            _ => await db.Set<Dish>().AnyAsync(d => d.Id == id, cancellationToken),
+        };
         if (!exists)
         {
             throw new NotFoundException(command.EntityType, command.EntityId);
@@ -433,11 +449,11 @@ internal sealed class GetDishQueryHandler(FixedMenuLoader loader, IObjectStorage
     }
 }
 
-internal sealed class GetBeverageTypeQueryHandler(FixedMenuLoader loader) : IQueryHandler<GetBeverageTypeQuery, BeverageTypeDto>
+internal sealed class GetBeverageTypeQueryHandler(FixedMenuLoader loader, IObjectStorage storage) : IQueryHandler<GetBeverageTypeQuery, BeverageTypeDto>
 {
     public async Task<BeverageTypeDto> HandleAsync(GetBeverageTypeQuery query, CancellationToken cancellationToken) =>
         FixedMenuMapping.ToDto((await loader.LoadAsync(cancellationToken)).BeverageTypes.SingleOrDefault(t => t.Id == query.Id)
-            ?? throw new NotFoundException(BeverageType.EntityType, query.Id));
+            ?? throw new NotFoundException(BeverageType.EntityType, query.Id), storage);
 }
 
 internal sealed class GetComboQueryHandler(FixedMenuLoader loader, IObjectStorage storage) : IQueryHandler<GetComboQuery, ComboDto>
@@ -450,11 +466,11 @@ internal sealed class GetComboQueryHandler(FixedMenuLoader loader, IObjectStorag
     }
 }
 
-internal sealed class GetAddonGroupQueryHandler(FixedMenuLoader loader) : IQueryHandler<GetAddonGroupQuery, AddonGroupDto>
+internal sealed class GetAddonGroupQueryHandler(FixedMenuLoader loader, IObjectStorage storage) : IQueryHandler<GetAddonGroupQuery, AddonGroupDto>
 {
     public async Task<AddonGroupDto> HandleAsync(GetAddonGroupQuery query, CancellationToken cancellationToken) =>
         FixedMenuMapping.ToDto((await loader.LoadAsync(cancellationToken)).AddonGroups.SingleOrDefault(g => g.Id == query.Id)
-            ?? throw new NotFoundException(AddonGroup.EntityType, query.Id));
+            ?? throw new NotFoundException(AddonGroup.EntityType, query.Id), storage);
 }
 
 /// `current` do 409 das cinco raízes (06 §6.1): o mesmo DTO do GET.

@@ -67,6 +67,13 @@ public static class EstablishmentLabels
     }
 }
 
+/// Rótulos do tenant da sessão. Uso único permitido fora do Identity: ordenar e filtrar as sugestões do banco de itens
+/// prontos (ADR-0064 item 6, exceção ao ADR-0054 item 7). Nada é bloqueado por rótulo.
+public interface ITenantLabelsReader
+{
+    Task<IReadOnlyList<EstablishmentLabel>> GetAsync(CancellationToken cancellationToken);
+}
+
 /// POST /admin/tenants/{id}/behaviors (06 §6.15, ADR-0054 item 5).
 public sealed record AddTenantBehaviorRequest(EstablishmentBehavior? Behavior, string? Reason);
 

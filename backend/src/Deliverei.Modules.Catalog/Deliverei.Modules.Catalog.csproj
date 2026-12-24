@@ -6,5 +6,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Deliverei.SharedKernel\Deliverei.SharedKernel.csproj" />
     <ProjectReference Include="..\Deliverei.Infrastructure\Deliverei.Infrastructure.csproj" />
+    <ProjectReference Include="..\Deliverei.Modules.Identity\Deliverei.Modules.Identity.csproj" />
   </ItemGroup>
 </Project>

@@ -298,7 +298,7 @@ Permanente, sem data: edição vale na hora para os pedidos seguintes, e o pedid
 
 #### BeverageType [T][V][S] — agregado com `BeverageSize` e `BeverageFlavor`
 
-`Name` string(40) ("Refrigerante", "Suco"; único entre ativos), `SortOrder`, `IsActive`, `CreatedAt`, `UpdatedAt`.
+`Name` string(40) ("Refrigerante", "Suco"; único entre ativos), `ImageStorageKey`? (ADR-0064), `SortOrder`, `IsActive`, `CreatedAt`, `UpdatedAt`.
 
 #### BeverageSize [T] — filho de BeverageType
 
@@ -306,7 +306,7 @@ Permanente, sem data: edição vale na hora para os pedidos seguintes, e o pedid
 
 #### BeverageFlavor [T] — filho de BeverageSize (Q-305: o sabor é do **tamanho**)
 
-`Name` string(40) (único entre ativos do tamanho), `ExtraPrice` Money ≥ 0 (padrão `0.00`, mesmo valor no site, Q-308), `SortOrder`, `IsActive`, `IsPaused`. Tamanho sem sabor: vendido sem escolha; com sabores: sabor obrigatório no pedido. Preço = `BeverageSize.Price` (ou `SitePrice`) + `ExtraPrice`.
+`Name` string(40) (único entre ativos do tamanho), `ExtraPrice` Money ≥ 0 (padrão `0.00`, mesmo valor no site, Q-308), `ImageStorageKey`? (ADR-0064), `SortOrder`, `IsActive`, `IsPaused`. Tamanho sem sabor: vendido sem escolha; com sabores: sabor obrigatório no pedido. Preço = `BeverageSize.Price` (ou `SitePrice`) + `ExtraPrice`.
 
 #### Combo [T][V][S] — agregado com `ComboComponent`
 
@@ -328,7 +328,7 @@ Sem valor histórico (o pedido grava o snapshot): a edição do combo troca os c
 
 `Name` string(60) (único entre ativos), `SortOrder`, `IsActive`, `CreatedAt`, `UpdatedAt`.
 
-- **AddonOption [T]:** `Name` string(80) (único entre ativos do grupo), `Price` Money ≥ 0 (mesmo no balcão e no site, Q-308; o mesmo para qualquer tamanho do prato), `SortOrder`, `IsActive`, `IsPaused`. Quantidade de 1 a 10 por opção no pedido, sem mínimo/máximo nesta fase.
+- **AddonOption [T]:** `Name` string(80) (único entre ativos do grupo), `Price` Money ≥ 0 (mesmo no balcão e no site, Q-308; o mesmo para qualquer tamanho do prato), `ImageStorageKey`? (ADR-0064), `SortOrder`, `IsActive`, `IsPaused`. Quantidade de 1 a 10 por opção no pedido, sem mínimo/máximo nesta fase.
 - **AddonGroupLink [T]:** `DishCategoryId` **ou** `DishId` (exatamente um), único por par. Adicionais de um prato = grupos da categoria dele ∪ grupos ligados ao prato, sem repetir. Removível.
 
 #### Pausa e disponibilidade derivada (ADR-0056 itens 21 a 26)

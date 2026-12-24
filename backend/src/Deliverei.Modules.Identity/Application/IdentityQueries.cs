@@ -122,6 +122,12 @@ internal sealed class TenantSettingsReader(AppDbContext db, ITenantContext tenan
     }
 }
 
+internal sealed class TenantLabelsReader(AppDbContext db) : ITenantLabelsReader
+{
+    public async Task<IReadOnlyList<EstablishmentLabel>> GetAsync(CancellationToken cancellationToken) =>
+        EstablishmentLabels.Ordered(await db.Set<TenantLabel>().AsNoTracking().Select(l => l.Label).ToListAsync(cancellationToken));
+}
+
 /// `ITenantModules` (ADR-0054 itens 12 e 13): módulos do tenant da sessão pelo mapa fixo, lidos uma vez por requisição.
 /// Sem linha em `tenant_behaviors` (janela do deploy da 0008) vale `RESTAURANT`. Para habilitar módulo por tenant no
 /// futuro, basta trocar a fonte daqui.

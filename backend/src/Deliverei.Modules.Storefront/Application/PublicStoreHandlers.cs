@@ -117,7 +117,7 @@ internal sealed class PublicFixedMenuBuilder(IFixedMenuReader reader)
         var groups = menu.AddonGroups
             .Where(g => g.IsActive)
             .Select(g => new PublicAddonGroupDto(
-                g.Id, g.Name, g.Options.Where(o => o.IsActive && !o.IsPaused).Select(o => new PublicAddonOptionDto(o.Id, o.Name, o.Price)).ToList()))
+                g.Id, g.Name, g.Options.Where(o => o.IsActive && !o.IsPaused).Select(o => new PublicAddonOptionDto(o.Id, o.Name, o.Price, o.ImageUrl)).ToList()))
             .Where(g => g.Options.Count > 0)
             .ToList();
         var visibleGroups = groups.Select(g => g.Id).ToHashSet();
@@ -163,7 +163,7 @@ internal sealed class PublicFixedMenuBuilder(IFixedMenuReader reader)
             .Select(t => new PublicBeverageTypeDto(t.Id, t.Name, t.Sizes
                 .Where(z => z.IsSellable && z.SellsOnSite && z.SitePrice is not null)
                 .Select(z => new PublicBeverageSizeDto(z.Id, z.Name, z.SitePrice!.Value, Flavors(z)))
-                .ToList()))
+                .ToList(), t.ImageUrl))
             .Where(t => t.Sizes.Count > 0)
             .ToList();
 
@@ -182,7 +182,7 @@ internal sealed class PublicFixedMenuBuilder(IFixedMenuReader reader)
     }
 
     private static List<PublicBeverageFlavorDto> Flavors(BeverageSizeDto size) =>
-        size.Flavors.Where(f => f.IsActive && !f.IsPaused).Select(f => new PublicBeverageFlavorDto(f.Id, f.Name, f.ExtraPrice)).ToList();
+        size.Flavors.Where(f => f.IsActive && !f.IsPaused).Select(f => new PublicBeverageFlavorDto(f.Id, f.Name, f.ExtraPrice, f.ImageUrl)).ToList();
 }
 
 /// GET /public/stores/{slug} (06 §6.19). Cardápio só com o expediente aberto e a página disponível (OPEN ou PAUSED).

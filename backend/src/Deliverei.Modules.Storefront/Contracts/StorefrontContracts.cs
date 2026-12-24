@@ -155,12 +155,12 @@ public sealed record PublicFixedDishDto(
 public sealed record PublicDishSizeDto(Guid Id, string Name, Money Price);
 
 /// Tipo de bebida → tamanhos (que vendem no site) → sabores (não pausados). Sem sabor, vende sem escolha.
-public sealed record PublicBeverageTypeDto(Guid Id, string Name, IReadOnlyList<PublicBeverageSizeDto> Sizes);
+public sealed record PublicBeverageTypeDto(Guid Id, string Name, IReadOnlyList<PublicBeverageSizeDto> Sizes, string? ImageUrl = null);
 
 public sealed record PublicBeverageSizeDto(Guid Id, string Name, Money Price, IReadOnlyList<PublicBeverageFlavorDto> Flavors);
 
 /// Acréscimo do sabor: o mesmo do balcão (Q-308).
-public sealed record PublicBeverageFlavorDto(Guid Id, string Name, Money ExtraPrice);
+public sealed record PublicBeverageFlavorDto(Guid Id, string Name, Money ExtraPrice, string? ImageUrl = null);
 
 /// Combo que vende no site, não pausado e com todos os componentes vendáveis (ADR-0056 item 23, ADR-0057 item 4).
 public sealed record PublicComboDto(
@@ -175,7 +175,7 @@ public sealed record PublicComboComponentDto(
 /// Grupo de adicionais com as opções não pausadas; preço do balcão (Q-308).
 public sealed record PublicAddonGroupDto(Guid Id, string Name, IReadOnlyList<PublicAddonOptionDto> Options);
 
-public sealed record PublicAddonOptionDto(Guid Id, string Name, Money Price);
+public sealed record PublicAddonOptionDto(Guid Id, string Name, Money Price, string? ImageUrl = null);
 
 /// Limites do pedido da página (ADR-0044 item 4, ADR-0045 item 13; lanchonete: EP-003 Q-318).
 public sealed record PublicOrderLimitsDto(

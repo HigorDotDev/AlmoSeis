@@ -4,6 +4,7 @@ using System.Text.Json;
 using Deliverei.Infrastructure.Persistence;
 using Deliverei.Infrastructure.Storage;
 using Deliverei.Infrastructure.Tenancy;
+using Deliverei.Modules.Catalog.Application;
 using Deliverei.Modules.Catalog.Contracts;
 using Deliverei.Modules.Catalog.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -111,6 +112,11 @@ internal sealed class ProductImageCleanup(IObjectStorage storage, ILogger<Produc
     {
         var productId = envelope.GetProperty("entityId").GetGuid();
         var key = envelope.GetProperty("data").GetProperty("storageKey").GetString();
+        if (StarterCatalog.IsBankPhoto(key))
+        {
+            return; // foto do banco de itens prontos: compartilhada (ADR-0064 item 10)
+        }
+
         if (key is null || !key.StartsWith($"t/{tenantId}/p/{productId}-", StringComparison.Ordinal))
         {
             logger.LogWarning("Imagem descartada fora do prefixo do produto {ProductId}: nada apagado.", productId);

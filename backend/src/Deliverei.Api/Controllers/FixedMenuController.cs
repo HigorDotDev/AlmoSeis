@@ -149,6 +149,26 @@ public sealed class FixedMenuController : ControllerBase
         CancellationToken cancellationToken) =>
         Ok(await handler.HandleAsync(new SetBeverageAvailabilityCommand(id, request), cancellationToken));
 
+    [HttpPost("beverage-types/{id:guid}/image-upload")]
+    [HasPermission(Permissions.CatalogManage)]
+    [RequiresModule(TenantModule.FixedMenu)]
+    public async Task<ActionResult<ImageUploadDto>> RequestBeverageTypeImageUpload(
+        Guid id,
+        [FromBody] RequestImageUploadRequest request,
+        [FromServices] ICommandHandler<RequestFixedMenuImageUploadCommand, ImageUploadDto> handler,
+        CancellationToken cancellationToken) =>
+        StatusCode(StatusCodes.Status201Created, await handler.HandleAsync(new RequestFixedMenuImageUploadCommand("BEVERAGE_TYPE", id, request), cancellationToken));
+
+    [HttpPost("beverage-flavors/{id:guid}/image-upload")]
+    [HasPermission(Permissions.CatalogManage)]
+    [RequiresModule(TenantModule.FixedMenu)]
+    public async Task<ActionResult<ImageUploadDto>> RequestBeverageFlavorImageUpload(
+        Guid id,
+        [FromBody] RequestImageUploadRequest request,
+        [FromServices] ICommandHandler<RequestFixedMenuImageUploadCommand, ImageUploadDto> handler,
+        CancellationToken cancellationToken) =>
+        StatusCode(StatusCodes.Status201Created, await handler.HandleAsync(new RequestFixedMenuImageUploadCommand("BEVERAGE_FLAVOR", id, request), cancellationToken));
+
     // ---------- Combos ----------
 
     [HttpGet("combos/{id:guid}")]
@@ -233,6 +253,16 @@ public sealed class FixedMenuController : ControllerBase
         [FromServices] ICommandHandler<UpdateAddonGroupCommand, AddonGroupDto> handler,
         CancellationToken cancellationToken) =>
         Ok(await handler.HandleAsync(new UpdateAddonGroupCommand(id, request), cancellationToken));
+
+    [HttpPost("addon-options/{id:guid}/image-upload")]
+    [HasPermission(Permissions.CatalogManage)]
+    [RequiresModule(TenantModule.FixedMenu)]
+    public async Task<ActionResult<ImageUploadDto>> RequestAddonOptionImageUpload(
+        Guid id,
+        [FromBody] RequestImageUploadRequest request,
+        [FromServices] ICommandHandler<RequestFixedMenuImageUploadCommand, ImageUploadDto> handler,
+        CancellationToken cancellationToken) =>
+        StatusCode(StatusCodes.Status201Created, await handler.HandleAsync(new RequestFixedMenuImageUploadCommand("ADDON_OPTION", id, request), cancellationToken));
 
     [HttpPatch("addon-groups/{id:guid}/availability")]
     [HasPermission(Permissions.CatalogAvailability)]
