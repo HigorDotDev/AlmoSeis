@@ -633,7 +633,7 @@ Segue o fluxo do PF (ADR-0058 item 5), com itens **só do cardápio fixo** e pre
 **`menu/starter-items` — Monte seu cardápio** (`features/starterItems`; ADR-0064, 06 §6.5 "Itens prontos"; `catalog.manage`):
 
 - **Entradas:** logo depois de criar a conta e o botão "Adicionar itens prontos" (`StarterItemsButton`) no cardápio da lanchonete e em "Pratos e bebidas". Depois do cadastro, o `useSignup` liga a marca em memória `useStarterPrompt` antes do `signIn`, e a entrada (`app/index.tsx`) abre a tela; com a marca, ela tem "Pular por agora". Sair por qualquer botão limpa a marca; fechar o app conta como pular.
-- **Passo 1, escolher:** seções do servidor com um quadro por item (foto ou moldura), "Marcar todos" e o que já existe marcado como "No cardápio", sem toque. Só as sugestões do rótulo; "Ver itens de outros tipos" mostra o resto.
+- **Passo 1, escolher:** seções do servidor com um quadro por item (foto ou moldura; categoria não tem foto, só o nome), "Marcar todos" e o que já existe marcado como "No cardápio", sem toque. Só as sugestões do rótulo; "Ver itens de outros tipos" mostra o resto.
 - **Passo 2, preços:** um campo por item, ou um por tamanho de bebida. Tamanho que já existe mostra o preço atual e não pergunta. Adicional tem "Grátis"; prato principal pode ficar em branco. Bebida nova no cardápio fixo pergunta uma vez "Vender as bebidas também no site". Só com categorias ou acompanhamentos, grava direto do passo 1.
 - **Gravação:** [I], pelo `useCriticalMutation` (`critical.importStarterItems`); recarrega `['starterItems']`, `['fixedMenu']` e `['products']`. `422` em `items[i].price` volta para o campo. Grupo sem categoria (`unlinkedAddonGroups`): a tela avisa e leva ao cardápio.
 

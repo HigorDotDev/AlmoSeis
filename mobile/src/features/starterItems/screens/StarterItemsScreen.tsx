@@ -111,7 +111,7 @@ export default function StarterItemsScreen() {
 
   if (unlinked) {
     return (
-      <Screen>
+      <Screen key="done">
         {header}
         <Text variant="subtitle">Itens adicionados</Text>
         <Banner
@@ -133,7 +133,8 @@ export default function StarterItemsScreen() {
 
   if (step === 'prices') {
     return (
-      <Screen>
+      // `key`: cada passo começa no topo, não na rolagem do anterior.
+      <Screen key="prices">
         {header}
         <Text variant="subtitle">Preços</Text>
         <Text muted>Digite o seu preço de cada item. Dá para mudar depois no cadastro.</Text>
@@ -154,7 +155,7 @@ export default function StarterItemsScreen() {
   }
 
   return (
-    <Screen>
+    <Screen key="choose">
       {header}
       <Text muted>
         {first ? 'Sua conta está pronta. Toque no que você vende para começar com o cardápio adiantado.' : 'Toque no que você vende.'} Cada item vira uma cópia sua: nome, preço e foto mudam à vontade.
@@ -237,6 +238,8 @@ function StarterTile({ item, section, selected, disabled, onPress }: { item: Sta
         padding: space.sm,
         gap: space.xs,
         alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: 72,
         borderRadius: radius.md,
         borderWidth: 2,
         borderColor: selected ? c.primary : c.border,
@@ -244,7 +247,8 @@ function StarterTile({ item, section, selected, disabled, onPress }: { item: Sta
         opacity: item.isAdded ? 0.55 : pressed ? 0.7 : 1,
       })}
     >
-      <ItemThumb imageUrl={item.imageUrl} kind={PHOTO_KINDS[section.kind]} />
+      {/* Categoria não tem foto: sem moldura, que sugeriria uma. */}
+      {section.kind === 'CATEGORY' ? null : <ItemThumb imageUrl={item.imageUrl} kind={PHOTO_KINDS[section.kind]} />}
       <Text variant="small" numberOfLines={2} style={{ textAlign: 'center', fontWeight: selected ? '700' : '400' }}>
         {item.name}
       </Text>

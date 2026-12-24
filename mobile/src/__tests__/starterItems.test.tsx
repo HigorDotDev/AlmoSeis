@@ -10,6 +10,7 @@ import { asksSiteSale, importBody, pickedSections, priceErrors, serverPriceError
 import { useConnectivity } from '@/stores/connectivity';
 import { useSession } from '@/stores/session';
 import { useStarterPrompt } from '@/stores/starterPrompt';
+import Index from '../../app/index';
 import { memory } from '@/test-utils/fakeDb';
 
 configure({ asyncUtilTimeout: 8000 });
@@ -21,6 +22,10 @@ jest.mock('expo-router', () => ({
     return mockRouter;
   },
   Stack: { Screen: () => null },
+  Redirect: ({ href }: { href: string }) => {
+    const { Text } = jest.requireActual('react-native');
+    return <Text>{`redirect ${href}`}</Text>;
+  },
   useLocalSearchParams: () => ({}),
 }));
 
@@ -109,7 +114,7 @@ describe('tela', () => {
     }) as never;
   });
 
-  const show = (ui: ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
+  const show = (ui: ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } })}>{ui}</QueryClientProvider>);
 
   it('escolhe, exige o preço, envia com Idempotency-Key e volta', async () => {
     await show(<StarterItemsScreen />);
@@ -152,5 +157,15 @@ describe('tela', () => {
     await fireEvent.press(await screen.findByText('Pular por agora'));
     expect(mockRouter.replace).toHaveBeenCalledWith('/');
     expect(useStarterPrompt.getState().pending).toBe(false);
+  });
+
+  it('a entrada do app abre "Monte seu cardápio" só enquanto a marca do cadastro está ligada', async () => {
+    useStarterPrompt.setState({ pending: true });
+    const view = await render(<Index />);
+    expect(screen.getByText('redirect /menu/starter-items')).toBeTruthy();
+    await view.unmount();
+    useStarterPrompt.setState({ pending: false });
+    await render(<Index />);
+    expect(screen.queryByText('redirect /menu/starter-items')).toBeNull();
   });
 });
