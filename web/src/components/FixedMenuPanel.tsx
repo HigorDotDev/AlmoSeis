@@ -62,7 +62,7 @@ export function FixedMenuPanel({ tab, fixedMenu, readOnly, onChoose, onQuickAddB
               return (
                 <li key={type.id} className="row-between">
                   <span className="row">
-                    <ItemPhoto src={null} kind="beverage" />
+                    <ItemPhoto src={type.imageUrl ?? null} kind="beverage" />
                     <span>
                       {name}
                       <span className="option-desc">

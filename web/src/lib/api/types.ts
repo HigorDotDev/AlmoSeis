@@ -79,6 +79,7 @@ export interface PublicBeverageFlavor {
   id: string;
   name: string;
   extraPrice: Money;
+  imageUrl?: string | null;
 }
 
 /** `flavors` não vazio → sabor obrigatório. Preço = `price` + `extraPrice` do sabor. */
@@ -92,6 +93,8 @@ export interface PublicBeverageSize {
 export interface PublicBeverageType {
   id: string;
   name: string;
+  /** ADR-0064; ausente numa API anterior. */
+  imageUrl?: string | null;
   sizes: PublicBeverageSize[];
 }
 
@@ -119,6 +122,7 @@ export interface PublicAddonOption {
   id: string;
   name: string;
   price: Money;
+  imageUrl?: string | null;
 }
 
 export interface PublicAddonGroup {

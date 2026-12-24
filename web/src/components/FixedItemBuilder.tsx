@@ -21,7 +21,7 @@ import {
 } from '@/lib/fixed-menu';
 import { formatApiMoney, formatBRL, parseMoney } from '@/lib/money';
 import type { FixedSelection } from './FixedMenuPanel';
-import { ItemPhoto, type ItemPhotoKind } from './ItemPhoto';
+import { ChoicePhoto, ItemPhoto, type ItemPhotoKind } from './ItemPhoto';
 import { Stepper } from './Stepper';
 
 interface Props {
@@ -131,8 +131,11 @@ function AddonGroupsField({
               const q = value[option.id] ?? 0;
               return (
                 <li key={option.id} className="row-between">
-                  <span>
-                    {option.name} <span className="price">+ {formatApiMoney(option.price)}</span>
+                  <span className="row">
+                    <ChoicePhoto item={option} list={group.options} kind="addon" />
+                    <span>
+                      {option.name} <span className="price">+ {formatApiMoney(option.price)}</span>
+                    </span>
                   </span>
                   <Stepper
                     label={option.name}
@@ -336,7 +339,7 @@ function BeverageBuilder({ type, limits, readOnly, titleId, onAdd, onClose }: Bu
 
   return (
     <div>
-      <Header titleId={titleId} name={type.name} description={null} imageUrl={null} kind="beverage" />
+      <Header titleId={titleId} name={type.name} description={null} imageUrl={type.imageUrl ?? null} kind="beverage" />
 
       <fieldset disabled={readOnly} aria-describedby={errors.size ? `${ids}-size-error` : undefined}>
         <legend id={`${ids}-size`} tabIndex={-1}>
@@ -377,6 +380,7 @@ function BeverageBuilder({ type, limits, readOnly, titleId, onAdd, onClose }: Bu
                   setErrors((e) => ({ ...e, flavor: undefined }));
                 }}
               />
+              <ChoicePhoto item={f} list={size.flavors} kind="beverage" />
               <span className="option-body">{f.name}</span>
               {parseMoney(f.extraPrice) > 0 && <span className="price">+ {formatApiMoney(f.extraPrice)}</span>}
             </label>
@@ -463,6 +467,7 @@ function ComboBuilder({ combo, fixedMenu, limits, readOnly, titleId, onAdd, onCl
                       setErrors((e) => ({ ...e, [errorKey]: undefined }));
                     }}
                   />
+                  <ChoicePhoto item={f} list={c.flavors} kind="beverage" />
                   <span className="option-body">{f.name}</span>
                   {parseMoney(f.extraPrice) > 0 && <span className="price">+ {formatApiMoney(f.extraPrice)}</span>}
                 </label>
