@@ -26,7 +26,7 @@ O dono do produto também quer que um restaurante possa, no futuro, **somar** a 
 
 **Rótulos informativos**
 
-7. O estabelecimento tem **rótulos** (`TenantLabel [T]`) só informativos: aparecem no perfil, no app e, no futuro, no marketplace (EP-002 Fase 3). **Rótulos não mudam funcionamento.** Nenhum código de regra de negócio pode ler um rótulo.
+7. O estabelecimento tem **rótulos** (`TenantLabel [T]`) só informativos: aparecem no perfil, no app e, no futuro, no marketplace (EP-002 Fase 3). **Rótulos não mudam funcionamento.** Nenhum código de regra de negócio pode ler um rótulo. (Exceção do ADR-0064 item 6, Proposto: o rótulo ordena e filtra as **sugestões** do banco de itens prontos, sem bloquear nada.)
 8. Lista fixa, sem texto livre (para evitar erro de português e manter o marketplace filtrável). Cada rótulo pertence a um comportamento:
 
    | Comportamento | Código | Texto |

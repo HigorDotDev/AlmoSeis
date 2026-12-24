@@ -4,7 +4,7 @@
 - **Data:** 2026-10-27
 - **Origem:** Lacuna em §9.1 ("pelo período configurado"), `GET /operations/{id}`
 - **Relacionados:** ADR-0010, ADR-0011
-- **Complementado por:** ADR-0045 (Proposto) item 10, idempotência das rotas públicas sem usuário; ADR-0046 (Proposto) item 6, aceite do pedido do site.
+- **Complementado por:** ADR-0045 (Proposto) item 10, idempotência das rotas públicas sem usuário; ADR-0046 (Proposto) item 6, aceite do pedido do site; ADR-0064 (Proposto) item 4, importação de itens prontos.
 - **Complementado em 2026-11-20** (implementação do EP-002; `docs/07-backend.md` §7.3 e §7.4, `docs/06-contratos-api.md` §6.19): itens 7 a 9.
 
 ## Contexto
