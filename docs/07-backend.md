@@ -786,7 +786,7 @@ O `appsettings.json` versionado só tem placeholders (`docs/02-padroes.md` §2.5
 7. Toda ação de controller que não é GET tem `[HasPermission]` ou `[AllowAnonymous]` explícito.
 8. Cookie da requisição só é lido por `WebSession.ReadCookie`, que confere o `Origin` antes (ADR-0053 §3.4). Análise de fonte: `.Cookies` (exceto `Append`/`Delete` da resposta), o header `Cookie` e `IRequestCookieCollection` fora do `ReadCookie` falham. Os testes de fonte (4 e 8) acham `backend/src` subindo a partir da saída do build ou, com `--artifacts-path`, a partir do próprio arquivo do teste.
 9. Controllers públicos (`Deliverei.Api.Controllers.Public`) só recebem handlers cuja implementação é `IPublicHandler`, e todo handler `IPublicHandler` é usado por eles (ADR-0045 item 7).
-10. Regra de negócio pergunta pelo **módulo** (ADR-0054 itens 7 e 13): fora do Identity (inclusive na Api), nenhum tipo depende de `EstablishmentBehavior` nem de `EstablishmentLabel`; no Identity, rótulo só nos Contracts, no agregado `Tenant`/`TenantLabel`, no cadastro, no `PATCH /tenant`, no `Me` e no mapeamento EF.
+10. Regra de negócio pergunta pelo **módulo** (ADR-0054 itens 7 e 13): fora do Identity (inclusive na Api), nenhum tipo depende de `EstablishmentBehavior` nem de `EstablishmentLabel`; no Identity, rótulo só nos Contracts, no agregado `Tenant`/`TenantLabel`, no cadastro, no `PATCH /tenant`, no `Me` e no mapeamento EF. Exceção (ADR-0064 item 6): no Catalog, `StarterCatalog`, `StarterItem` e `GetStarterItemsQueryHandler` leem o rótulo só para as sugestões, pela porta `ITenantLabelsReader` (`TenantLabelsReader`, no Identity); a importação não.
 
 ---
 

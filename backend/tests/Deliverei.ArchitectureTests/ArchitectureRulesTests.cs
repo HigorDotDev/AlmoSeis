@@ -201,6 +201,8 @@ public sealed class ArchitectureRulesTests
     /// ADR-0054 itens 7 e 13: o que muda o funcionamento é o **módulo** (`ITenantModules`), nunca o comportamento nem o
     /// rótulo. Fora do Identity (dono das tabelas e do `/auth/me`) nenhum tipo depende de `EstablishmentBehavior` nem de
     /// `EstablishmentLabel`; dentro dele, rótulo só no agregado do tenant, no cadastro, no `PATCH /tenant` e nas respostas.
+    /// Exceção do ADR-0064 item 6: o rótulo escolhe as **sugestões** do banco de itens prontos. Só a lista e a consulta
+    /// (nunca o comportamento, nem a importação, que grava).
     [Fact]
     public void Rule10_business_rules_ask_for_modules_never_for_behavior_or_label()
     {
@@ -208,14 +210,21 @@ public sealed class ArchitectureRulesTests
         const string label = "Deliverei.Modules.Identity.Contracts.EstablishmentLabel";
 
         var outside = Types.InAssemblies([.. ModuleAssemblies.Where(a => a.GetName().Name != "Deliverei.Modules.Identity"), typeof(Program).Assembly])
+            .That().DoNotHaveNameMatching(@"^(StarterItem|StarterCatalog|GetStarterItemsQueryHandler)$")
             .ShouldNot().HaveDependencyOnAny(behavior, label)
             .GetResult();
         outside.IsSuccessful.ShouldBeTrue(Failing(outside));
 
+        var suggestions = Types.InAssemblies(ModuleAssemblies)
+            .That().HaveNameMatching(@"^(StarterItem|StarterCatalog|GetStarterItemsQueryHandler)$")
+            .ShouldNot().HaveDependencyOn(behavior)
+            .GetResult();
+        suggestions.IsSuccessful.ShouldBeTrue(Failing(suggestions));
+
         var identity = ModuleAssemblies.Single(a => a.GetName().Name == "Deliverei.Modules.Identity");
         var readers = Types.InAssembly(identity)
             .That().DoNotResideInNamespace("Deliverei.Modules.Identity.Contracts")
-            .And().DoNotHaveNameMatching(@"^(Tenant|TenantLabel|TenantModulesChanged|SignUpHandler|SignUpCommandValidator|UpdateTenantHandler|AddTenantBehaviorHandler|AuthSessionIssuer|ManagementDtos|IdentityModelConfiguration)$")
+            .And().DoNotHaveNameMatching(@"^(Tenant|TenantLabel|TenantModulesChanged|SignUpHandler|SignUpCommandValidator|UpdateTenantHandler|AddTenantBehaviorHandler|AuthSessionIssuer|ManagementDtos|IdentityModelConfiguration|TenantLabelsReader)$")
             .And().DoNotHaveNameMatching("^<") // closures e tipos gerados dos métodos acima
             .ShouldNot().HaveDependencyOn(label)
             .GetResult();
