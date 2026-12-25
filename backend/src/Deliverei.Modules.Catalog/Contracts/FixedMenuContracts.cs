@@ -268,6 +268,9 @@ public sealed record FixedMenuPrice(Money Counter, bool SellsOnSite, Money? Site
     /// Pedido `SITE` usa o preço de site quando a unidade vende no site; senão o de balcão (ADR-0057 itens 6 e 8, Q-309).
     public Money For(PriceList priceList) =>
         priceList == PriceList.Site && SellsOnSite && Site is { } site ? site : Counter;
+
+    /// Vende na página: marcada para o site e com preço de site.
+    public bool IsOnSite => SellsOnSite && Site is not null;
 }
 
 public sealed record FixedMenuDishSize(Guid Id, string Name, FixedMenuPrice Price, bool IsSellable);

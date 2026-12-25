@@ -114,7 +114,8 @@ public interface IDomainEvent  { DateTimeOffset OccurredAt { get; } }
 | `IIdGenerator` | `Guid New()` → `Guid.CreateVersion7(timeProvider.GetUtcNow())` |
 | `Permissions` | Constantes de string (`Permissions.Orders.Create = "orders.create"`…) |
 | `Roles` + `RolePermissions` | Matriz de 06 §6.2, em código, coberta por teste |
-| `EstablishmentBehavior`, `TenantModule`, `TenantModuleMap` (`Security/TenantModules.cs`) | Comportamentos (`RESTAURANT`, `SNACK_BAR`) e módulos do ADR-0054, com o mapa fixo comportamento → módulos (item 12). `TenantModuleMap.For(behaviors)` = união, em ordem do enum; conjunto vazio vale `RESTAURANT` (janela do deploy da 0008, §7.13). Ficam no SharedKernel, como as permissões, porque Catalog, Menu e Ordering perguntam pelos módulos e o Catalog não referencia o Identity |
+| `EstablishmentBehavior`, `TenantModule`, `TenantModuleMap` (`Security/TenantModules.cs`) | Comportamentos (`RESTAURANT`, `SNACK_BAR`) e módulos do ADR-0054, com o mapa fixo comportamento → módulos (item 12). `TenantModuleMap.For(behaviors)` = união, em ordem do enum; conjunto vazio vale `RESTAURANT` (janela do deploy da 0008, §7.13). Ficam no SharedKernel, como as permissões, porque Catalog, Menu e Ordering perguntam pelos módulos sem depender do domínio do Identity |
+| `Paging` | Cursor opaco e limite das listas (06 §6.0) e o escape do `LIKE`. Uma implementação só, para todos os módulos |
 | `ITenantModules` | `GetAsync()`, `HasAsync(module)` e `EnsureAsync(module)` (sem o módulo → `403 ModuleNotEnabled` com a extensão `module`). Implementado pelo Identity (`TenantModules`, §7.6). Toda checagem de regra pergunta pelo módulo, **nunca** pelo comportamento ou pelo rótulo (ADR-0054 item 13, regra 10 de §7.12) |
 
 **Erros:** regras de negócio lançam `BusinessException` com um `ErrorCode`. Não há tipo `Result<T>`: o fluxo feliz fica linear e o mapeamento para HTTP acontece num lugar só (§7.4). Validação de formato fica nos `AbstractValidator<T>` (FluentValidation) e vira `422 ValidationFailed`.
@@ -184,7 +185,7 @@ Um envelope pode ter `AvailableAt` (`IntegrationEnvelope(..., AvailableAt)` → 
 | `IJwtTokenIssuer` / `JwtTokenIssuer` | Access token RS256 de 15 min. Chave privada em `Jwt:SigningKeyPem` (piloto: variável `Jwt__SigningKeyPem`; local: `user-secrets`; Key Vault se `KeyVault:Uri` existir). Claims: `sub`, `tenant_id`, `employee_id`, `device_id`, `security_stamp`, `jti` (ADR-0027) |
 | `IRefreshTokenService` | Emite, rotaciona (família), revoga. Grava só SHA-256 |
 | `ISecretHasher` | SHA-256 hex para refresh token, `deviceSecret`, `ClaimKey` de teste grátis e hash de request da idempotência |
-| `IAdvisoryLock` | `pg_try_advisory_lock(hash(jobName))`: garante uma execução por job quando houver mais de uma réplica |
+| `PeriodicJob` (`Jobs/`) | Base dos jobs de plataforma: liga/desliga, intervalo, registro da falha sem derrubar o laço e `TryLockAsync` (`pg_try_advisory_xact_lock(hash('job:' + nome))`: uma réplica por vez, até o fim da transação) |
 
 ---
 
@@ -605,7 +606,7 @@ RecordChange(kind, details, affectsProduction) → OrderChangeEvent + Touch(Orde
   - `ExistsAsync(orderId)`: o `GET /orders/{id}/payments` de pedido inexistente ou de outro tenant responde `404`, não lista vazia.
   
   A implementação carrega o agregado **no mesmo `AppDbContext` e transação** e chama `ApplyPayment`/`UndoPayment` + `Touch`.
-- `IOrderPaymentsReader`: os `payments` do DTO do pedido. Declarada aqui e implementada pelo Payments; até lá, `NoOrderPayments` (lista vazia, registrada com `TryAdd`).
+- `IOrderPaymentsReader`: os `payments` do DTO do pedido. Declarada aqui e implementada pelo Payments.
 - O "produto vendido não muda de `kind`" é o `OrderProductUsageCheck` (`IProductUsageCheck` do Catalog). Não há `IOrderReadPort`: o Closing lê pedidos por SQL (§7.1).
 
 **Aceite e atendimento (ADR-0046):** listas (`GET /orders`, padrão `acceptanceStatus=ACCEPTED`), painel da cozinha (só aceitos, ordenado por `AcceptedAt`), pendências/fiado (`CustomerDtoBuilder.Pending`) e o `IOrderPaymentPort` (`OrderNotAccepted`) só consideram pedido aceito. Pedido do app nasce `ACCEPTED` com `AcceptedAt = CreatedAt`. O aceite levanta `OrderAccepted` e `OrderCreated` (com `label` nulo: evento sem dado pessoal); recusa, expiração e desistência levantam `OrderRejected`; o envio levanta `OrderAwaitingAcceptance`; o atendimento, `OrderFulfillmentChanged`.
@@ -781,9 +782,9 @@ O `appsettings.json` versionado só tem placeholders (`docs/02-padroes.md` §2.5
 2. Um módulo só usa de outro módulo tipos no namespace `*.Contracts`.
 3. Controllers não dependem de `AppDbContext` nem de tipos `*.Domain`.
 4. Nenhum tipo usa `DateTime.Now`/`UtcNow`/`DateTimeOffset.Now`/`UtcNow` (checagem por análise IL do teste).
-5. Nenhum tipo fora de `Infrastructure`/`Admin`/`Billing`/`Sync` usa `PlatformDbContext` ou `IgnoreQueryFilters`. Exceção: jobs de plataforma de um módulo, no namespace `Deliverei.Modules.X.Jobs`, que só leem candidatos entre os tenants e gravam no contexto de cada tenant (`WebOrderExpiryJob`), ou só apagam dado técnico vencido (`DeliveryQuoteRetentionJob`; o `PushMaintenanceJob` faz os dois).
+5. Nenhum tipo fora de `Infrastructure`/`Admin`/`Billing`/`Sync` usa `PlatformDbContext`. `IgnoreQueryFilters` só nos arquivos listados em `QueryFilterExceptions` do teste (vínculos do próprio usuário e convite pelo código, ambos no Identity). Exceção do `PlatformDbContext`: jobs de plataforma de um módulo, no namespace `Deliverei.Modules.X.Jobs`, que só leem candidatos entre os tenants e gravam no contexto de cada tenant (`WebOrderExpiryJob`), ou só apagam dado técnico vencido (`DeliveryQuoteRetentionJob`; o `PushMaintenanceJob` faz os dois), ou anonimizam o estabelecimento cancelado (`TenantRetentionJob`, ADR-0024 item 4).
 6. Toda entidade com propriedade `TenantId` implementa `ITenantOwned`.
-7. Toda ação de controller que não é GET tem `[HasPermission]` ou `[AllowAnonymous]` explícito.
+7. Toda ação de controller, inclusive GET, declara quem pode chamar: `[HasPermission]`, `[Authorize]` ou `[AllowAnonymous]`, na ação ou no controller.
 8. Cookie da requisição só é lido por `WebSession.ReadCookie`, que confere o `Origin` antes (ADR-0053 §3.4). Análise de fonte: `.Cookies` (exceto `Append`/`Delete` da resposta), o header `Cookie` e `IRequestCookieCollection` fora do `ReadCookie` falham. Os testes de fonte (4 e 8) acham `backend/src` subindo a partir da saída do build ou, com `--artifacts-path`, a partir do próprio arquivo do teste.
 9. Controllers públicos (`Deliverei.Api.Controllers.Public`) só recebem handlers cuja implementação é `IPublicHandler`, e todo handler `IPublicHandler` é usado por eles (ADR-0045 item 7).
 10. Regra de negócio pergunta pelo **módulo** (ADR-0054 itens 7 e 13): fora do Identity (inclusive na Api), nenhum tipo depende de `EstablishmentBehavior` nem de `EstablishmentLabel`; no Identity, rótulo só nos Contracts, no agregado `Tenant`/`TenantLabel`, no cadastro, no `PATCH /tenant`, no `Me` e no mapeamento EF. Exceção (ADR-0064 item 6): no Catalog, `StarterCatalog`, `StarterItem` e `GetStarterItemsQueryHandler` leem o rótulo só para as sugestões, pela porta `ITenantLabelsReader` (`TenantLabelsReader`, no Identity); a importação não.
@@ -796,7 +797,7 @@ O `appsettings.json` versionado só tem placeholders (`docs/02-padroes.md` §2.5
 |---|---|---|
 | Inicialização do tenant | Feita no `JwtBearerEvents.OnTokenValidated` (`EmployeeAccessValidator`), e não num `TenantContextMiddleware` separado | É ali que as claims estão validadas, e a checagem de funcionário ativo/stamp já precisa da RLS do tenant |
 | Tenant definido no meio da transação | `ITenantSession.ApplyAsync()` reaplica `app.tenant_id`/`app.user_id` na conexão já aberta (autocadastro, login, refresh, troca de tenant) | O decorator abre a conexão antes de o handler saber o tenant |
-| Vínculos do usuário | `AuthSessionIssuer.ListMembershipsAsync` usa `IgnoreQueryFilters()` + `Where(UserId == ...)`. É a **única** exceção ao filtro de tenant fora de admin e plataforma | A RLS libera por `app.user_id` (05 §5.12, grupo 2); o filtro do EF esconderia os outros tenants |
+| Vínculos do usuário | `AuthSessionIssuer.ListMembershipsAsync` usa `IgnoreQueryFilters()` + `Where(UserId == ...)`. As exceções ao filtro de tenant fora de admin e plataforma são esta (e o `FindActiveEmployeeAsync`, do mesmo usuário) e o `InvitationLookup` (convite pelo código, política `invitation_by_code`); o teste da regra 5 confere a lista | A RLS libera por `app.user_id` (05 §5.12, grupo 2); o filtro do EF esconderia os outros tenants |
 | Leitura antes do commit | O `Me` do autocadastro e o `IBillingPort.GetSummaryAsync` consultam `.Local` antes do banco | O `UnitOfWork` só grava no commit, e fazer flush no handler apagaria as entradas do feed |
 | Ordem dos INSERTs | Relações EF "de ordenação" (`HasOne<User>()`, auto-relação de `RefreshToken`), mesmo onde a FK real é composta | O EF só ordena comandos por relações que conhece |
 | `tenant_settings` | O `Id` do agregado é mapeado para a coluna `tenant_id`, e o filtro de tenant só vale para entidades com `TenantId` mapeado | A chave da tabela é o próprio tenant |
@@ -854,7 +855,6 @@ O `appsettings.json` versionado só tem placeholders (`docs/02-padroes.md` §2.5
 | Idempotência: `resource_id` | DTO de resposta implementa `IHasResourceId` de forma explícita (não aparece no JSON) | `GET /operations/{key}` devolve o recurso sem conhecer cada DTO |
 | Abertura concorrente | `pg_advisory_xact_lock(hashtextextended('business-day-open:{tenant}', 0))` antes de checar o expediente aberto | A segunda abertura espera e responde `409 BusinessDayAlreadyOpen` com `current`, em vez de estourar `ux_business_days_open` no commit |
 | Cursor de `GET /business-days` | Base64url do último id da página; ordem por `id` decrescente (UUID v7 = ordem de abertura) | Opaco, estável e sem `OFFSET` |
-| `dailyClosingId` | Sempre `null` até a finalização do fechamento ser implementada | `DailyClosing` ainda não é mapeado |
 | Cookies de sessão na web (ADR-0053) | Emitidos por um filtro de resultado global (`WebSessionCookieFilter`), não pelos handlers: o módulo Identity não conhece HTTP nem plataforma. Na falha (`401 InvalidRefreshToken`/`InvalidDeviceSecret`), o cookie é apagado por `Response.OnStarting` | O tratador de exceções limpa os headers da resposta antes de escrever o `ProblemDetails`; os callbacks de `OnStarting` rodam depois disso |
 | Plataforma `WEB` só pelo header | Cookies só são lidos com `X-App-Platform: WEB`; sem ele, a requisição é tratada como mobile (refresh no corpo obrigatório) | ADR-0053 §3.1: o mobile ignora cookies. O header customizado força o *preflight*, então uma página de outra origem não consegue usar o cookie |
 | `Secure` em `http://localhost` | O ASP.NET emite `Secure` e o prefixo `__Secure-` também em HTTP (não confere o esquema). O Chrome e o Edge aceitam esses cookies vindos de `http://localhost` | Desenvolvimento com o app em `localhost:8082` e a API em `localhost:5080` (mesmo *site*) |

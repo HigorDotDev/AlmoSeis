@@ -2,6 +2,7 @@ using Deliverei.Api.Infrastructure;
 using Deliverei.Modules.Identity.Contracts;
 using Deliverei.SharedKernel.Application;
 using Deliverei.SharedKernel.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Deliverei.Api.Controllers;
@@ -127,6 +128,7 @@ public sealed class EmployeesController : ControllerBase
 /// Convite pelo código (público, 06 §6.4).
 [ApiController]
 [Route("api/v1/invitations")]
+[AllowAnonymous]
 public sealed class InvitationsController : ControllerBase
 {
     [HttpGet("{code}")]

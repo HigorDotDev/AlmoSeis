@@ -25,7 +25,7 @@
 
 ## 5.1 Papéis
 
-Executado uma vez por ambiente por um administrador (o IaC do `devops-agent`). Os papéis são **grupos sem login**. Os usuários de login (`deliverei_app_login`…) são criados pelo IaC com senha vinda do Key Vault e entram nos grupos.
+Executado uma vez por ambiente por um administrador (o IaC do `devops-agent`). Os papéis são **grupos sem login**. Os usuários de login (`deliverei_app_login`…) são criados com senha do ambiente (na VM do piloto, `infra/db/create-logins.sql` com o `.env` de lá, ADR-0060) e entram nos grupos.
 
 ```sql
 DO $$

@@ -85,14 +85,9 @@ internal sealed class GetBusinessDayQueryHandler(AppDbContext db, BusinessDayDto
 internal sealed class ListBusinessDaysQueryHandler(AppDbContext db, BusinessDayDtoBuilder dtos)
     : IQueryHandler<ListBusinessDaysQuery, PageDto<BusinessDayDto>>
 {
-    public const int MaxLimit = 100;
-
     public async Task<PageDto<BusinessDayDto>> HandleAsync(ListBusinessDaysQuery query, CancellationToken cancellationToken)
     {
-        if (query.Limit is < 1 or > MaxLimit)
-        {
-            throw BusinessException.Validation("limit", $"Use um limite entre 1 e {MaxLimit}.");
-        }
+        Paging.EnsureLimit(query.Limit);
 
         var days = db.Set<BusinessDay>().AsNoTracking();
         if (query.From is { } from)
@@ -107,14 +102,14 @@ internal sealed class ListBusinessDaysQueryHandler(AppDbContext db, BusinessDayD
 
         if (query.Cursor is { } cursor)
         {
-            var after = ClosingPaging.DecodeCursor(cursor);
+            var after = Paging.DecodeCursor(cursor);
             days = days.Where(d => d.Id.CompareTo(after) < 0);
         }
 
         var page = await days.OrderByDescending(d => d.Id).Take(query.Limit + 1).ToListAsync(cancellationToken);
         var hasMore = page.Count > query.Limit;
         var items = await dtos.BuildManyAsync(page.Take(query.Limit).ToList(), cancellationToken);
-        return new PageDto<BusinessDayDto>(items, hasMore ? ClosingPaging.EncodeCursor(items[^1].Id) : null);
+        return new PageDto<BusinessDayDto>(items, hasMore ? Paging.EncodeCursor(items[^1].Id) : null);
     }
 }
 

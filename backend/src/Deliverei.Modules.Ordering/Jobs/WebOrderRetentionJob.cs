@@ -1,3 +1,4 @@
+using Deliverei.Infrastructure.Jobs;
 using Deliverei.Infrastructure.Persistence;
 using Deliverei.Infrastructure.Tenancy;
 using Deliverei.Modules.Ordering.Application;
@@ -6,7 +7,6 @@ using Deliverei.SharedKernel.Application;
 using Deliverei.SharedKernel.Errors;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -21,32 +21,17 @@ internal sealed class WebOrderRetentionJob(
     IServiceScopeFactory scopes,
     IOptions<WebOrderOptions> options,
     TimeProvider time,
-    ILogger<WebOrderRetentionJob> logger) : BackgroundService
+    ILogger<WebOrderRetentionJob> logger) : PeriodicJob(time, logger)
 {
     public const int BatchSize = 500;
 
     public sealed record Result(int Anonymized, int TokensDeleted, int IntakesDeleted);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        if (!options.Value.RetentionJobEnabled)
-        {
-            return;
-        }
+    protected override bool Enabled => options.Value.RetentionJobEnabled;
 
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(options.Value.RetentionIntervalMinutes), time);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Falha no job de retenção dos pedidos do site.");
-            }
-        }
-    }
+    protected override TimeSpan Interval => TimeSpan.FromMinutes(options.Value.RetentionIntervalMinutes);
+
+    protected override Task RunAsync(CancellationToken cancellationToken) => RunOnceAsync(cancellationToken);
 
     /// `null` quando outra réplica já está rodando. Público para os testes.
     public async Task<Result?> RunOnceAsync(CancellationToken cancellationToken)
@@ -55,15 +40,12 @@ internal sealed class WebOrderRetentionJob(
         var platform = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
         await using var transaction = await platform.Database.BeginTransactionAsync(cancellationToken);
 
-        var locked = (await platform.Database
-            .SqlQuery<bool>($"SELECT pg_try_advisory_xact_lock(hashtextextended('job:web-order-retention', 0)) AS \"Value\"")
-            .ToListAsync(cancellationToken)).Single();
-        if (!locked)
+        if (!await TryLockAsync(platform, "web-order-retention", cancellationToken))
         {
             return null;
         }
 
-        var now = time.GetUtcNow();
+        var now = Time.GetUtcNow();
         var cutoff = now - WebOrderIntake.Retention;
         var due = await platform.Database.SqlQuery<DueOrder>(
             $"""
@@ -92,7 +74,7 @@ internal sealed class WebOrderRetentionJob(
                 }
                 catch (BusinessException ex)
                 {
-                    logger.LogInformation("Pedido {OrderId} não anonimizado agora: {ErrorCode}.", order.Id, ex.ErrorCode.Code);
+                    Logger.LogInformation("Pedido {OrderId} não anonimizado agora: {ErrorCode}.", order.Id, ex.ErrorCode.Code);
                 }
             }
         }

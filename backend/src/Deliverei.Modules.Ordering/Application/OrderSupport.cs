@@ -402,9 +402,6 @@ internal static class OrderRules
                 : new NewWeighing(Grams.Of(w.WeightGrams), price))
             .ToList();
     }
-
-    /// Valores da auditoria do pedido: sem telefone nem endereço (ADR-0024).
-    public static object Totals(Order o) => new { totalAmount = o.TotalAmount.ToString(), paidAmount = o.PaidAmount.ToString() };
 }
 
 /// Monta o `Order` de 06 §6.9.
@@ -472,11 +469,4 @@ internal sealed class OrderDtoBuilder(IEmployeeDirectory employees, IOrderPaymen
             await alerts.CountForOrderAsync(order.Id, cancellationToken),
             order.CreatedAt, MaybeAuthor(order.CreatedByEmployeeId), order.UpdatedAt);
     }
-}
-
-/// Até o módulo Payments existir, o pedido não tem pagamentos.
-internal sealed class NoOrderPayments : IOrderPaymentsReader
-{
-    public Task<IReadOnlyList<OrderPaymentDto>> ListAsync(Guid orderId, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<OrderPaymentDto>>([]);
 }

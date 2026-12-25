@@ -1,3 +1,4 @@
+using Deliverei.Infrastructure.Jobs;
 using Deliverei.Infrastructure.Observability;
 using Deliverei.Infrastructure.Persistence;
 using Deliverei.Infrastructure.Persistence.Entities;
@@ -278,26 +279,15 @@ public sealed class OutboxDispatcher(
 
 // 07 §7.11: limpeza diária do feed (7 dias), da idempotência expirada e do outbox processado.
 /// Advisory lock: uma execução por vez, mesmo com várias réplicas.
-public sealed class SyncRetentionJob(IServiceScopeFactory scopes, TimeProvider time, ILogger<SyncRetentionJob> logger) : BackgroundService
+public sealed class SyncRetentionJob(IServiceScopeFactory scopes, TimeProvider time, ILogger<SyncRetentionJob> logger) : PeriodicJob(time, logger)
 {
     public static readonly TimeSpan FeedRetention = TimeSpan.FromDays(7);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromHours(24), time);
-        do
-        {
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Falha na limpeza de retenção.");
-            }
-        }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
-    }
+    protected override bool RunsAtStart => true;
+
+    protected override TimeSpan Interval => TimeSpan.FromHours(24);
+
+    protected override Task RunAsync(CancellationToken cancellationToken) => RunOnceAsync(cancellationToken);
 
     /// Devolve false quando outra réplica já está limpando.
     public async Task<bool> RunOnceAsync(CancellationToken cancellationToken)
@@ -306,15 +296,12 @@ public sealed class SyncRetentionJob(IServiceScopeFactory scopes, TimeProvider t
         var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        var locked = (await db.Database
-            .SqlQuery<bool>($"SELECT pg_try_advisory_xact_lock(hashtextextended('job:sync-retention', 0)) AS \"Value\"")
-            .ToListAsync(cancellationToken)).Single();
-        if (!locked)
+        if (!await TryLockAsync(db, "sync-retention", cancellationToken))
         {
             return false;
         }
 
-        var now = time.GetUtcNow();
+        var now = Time.GetUtcNow();
         var cutoff = now - FeedRetention;
         await db.Database.ExecuteSqlAsync($"DELETE FROM change_feed_entries WHERE occurred_at < {cutoff}", cancellationToken);
         await db.Database.ExecuteSqlAsync($"DELETE FROM idempotency_records WHERE expires_at < {now}", cancellationToken);

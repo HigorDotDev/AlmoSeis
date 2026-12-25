@@ -8,7 +8,6 @@ using Deliverei.Modules.Closing.Contracts;
 using Deliverei.SharedKernel.Application;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Deliverei.Modules.Ordering;
 
@@ -43,8 +42,6 @@ public static class OrderingModule
         services.AddScoped<Deliverei.Infrastructure.Retention.ITenantEraser, OrderingEraser>();
         services.AddSingleton<WebOrderRetentionJob>();
         services.AddHostedService(sp => sp.GetRequiredService<WebOrderRetentionJob>());
-        // O Payments registra a implementação real; até lá, pedidos sem pagamentos.
-        services.TryAddScoped<IOrderPaymentsReader, NoOrderPayments>();
 
         services.Scan(scan => scan
             .FromAssemblyOf<OrderDtoBuilder>()

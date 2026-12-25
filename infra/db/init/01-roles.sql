@@ -1,5 +1,5 @@
 -- Ambiente LOCAL (docs/09-devops.md §9.2). Papéis de grupo copiados de docs/05-ddl.md §5.1
--- + logins de desenvolvimento. Em homolog/prod os logins são criados com senhas do Key Vault.
+-- + logins de desenvolvimento. Na VM do piloto (ADR-0060) os logins e as senhas vêm do `.env` de lá.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'deliverei_migrator') THEN

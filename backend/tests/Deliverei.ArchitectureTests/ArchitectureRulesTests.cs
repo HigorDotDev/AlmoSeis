@@ -91,6 +91,47 @@ public sealed class ArchitectureRulesTests
         result.IsSuccessful.ShouldBeTrue(Failing(result));
     }
 
+    /// `IgnoreQueryFilters` desliga a primeira barreira de tenant (ADR-0026): cada uso é uma exceção documentada (07 §7.13),
+    /// em que a RLS libera as linhas por outra política e a consulta filtra o dono explicitamente. Uso novo entra aqui.
+    private static readonly Dictionary<string, int> QueryFilterExceptions = new()
+    {
+        ["Deliverei.Modules.Identity/Application/AuthSessionIssuer.cs"] = 2, // vínculos do próprio usuário (app.user_id)
+        ["Deliverei.Modules.Identity/Application/ManagementHandlers.cs"] = 1, // convite pelo código (invitation_by_code)
+    };
+
+    [Fact]
+    public void Rule5_query_filters_are_ignored_only_in_the_documented_places()
+    {
+        var src = FindRepoDirectory("backend", "src");
+        var uses = Directory.GetFiles(src, "*.cs", SearchOption.AllDirectories)
+            .Select(f => (File: Path.GetRelativePath(src, f).Replace('\\', '/'), Count: Regex.Count(File.ReadAllText(f), @"\.IgnoreQueryFilters\(")))
+            .Where(x => x.Count > 0)
+            .ToDictionary(x => x.File, x => x.Count);
+
+        uses.ShouldBe(QueryFilterExceptions, ignoreOrder: true);
+    }
+
+    /// Toda ação declara quem pode chamar: `[HasPermission]`/`[Authorize]` ou, de propósito, `[AllowAnonymous]`, na ação
+    /// ou no controller. Sem isso, uma rota esquecida ficaria pública em silêncio.
+    [Fact]
+    public void Rule7_every_action_declares_its_authorization()
+    {
+        static bool Declares(MemberInfo member) => member.GetCustomAttributes(inherit: true)
+            .Any(a => a is Microsoft.AspNetCore.Authorization.IAuthorizeData or Microsoft.AspNetCore.Authorization.IAllowAnonymous);
+
+        var actions = typeof(Program).Assembly.GetTypes()
+            .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(Microsoft.AspNetCore.Mvc.ControllerBase).IsAssignableFrom(t))
+            .SelectMany(t => t.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+                .Where(m => m.GetCustomAttributes<Microsoft.AspNetCore.Mvc.Routing.HttpMethodAttribute>().Any())
+                .Select(m => (Controller: t, Action: m)))
+            .ToList();
+        actions.ShouldNotBeEmpty();
+
+        actions.Where(x => !Declares(x.Controller) && !Declares(x.Action))
+            .Select(x => $"{x.Controller.Name}.{x.Action.Name}")
+            .ShouldBeEmpty("Marque com [HasPermission], [Authorize] ou [AllowAnonymous].");
+    }
+
     /// Tabelas sem RLS de tenant por decisão documentada (05 §5.12, grupo 4): ficam fora da regra.
     private static readonly string[] TenantRuleExceptions =
     [

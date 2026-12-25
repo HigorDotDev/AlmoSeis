@@ -1,4 +1,3 @@
-using System.Buffers.Text;
 using System.Globalization;
 using Deliverei.Infrastructure.Audit;
 using Deliverei.Infrastructure.Concurrency;
@@ -211,7 +210,7 @@ internal sealed class ListClosingHistoryQueryHandler(AppDbContext db, IEmployeeD
 {
     public async Task<PageDto<ClosingHistoryItemDto>> HandleAsync(ListClosingHistoryQuery query, CancellationToken cancellationToken)
     {
-        ClosingPaging.EnsureLimit(query.Limit);
+        Paging.EnsureLimit(query.Limit);
         var closings = db.Set<DailyClosing>().AsNoTracking();
         if (query.From is { } from)
         {
@@ -225,7 +224,7 @@ internal sealed class ListClosingHistoryQueryHandler(AppDbContext db, IEmployeeD
 
         if (query.Cursor is { } cursor)
         {
-            var after = ClosingPaging.DecodeCursor(cursor);
+            var after = Paging.DecodeCursor(cursor);
             closings = closings.Where(c => c.Id.CompareTo(after) < 0);
         }
 
@@ -243,7 +242,7 @@ internal sealed class ListClosingHistoryQueryHandler(AppDbContext db, IEmployeeD
                 r.Id, r.BusinessDayId, r.BusinessDate, r.TotalSold, r.TotalReceived, r.TotalPending, r.CashDifference, r.ClosedAt,
                 new AuthorDto(r.ClosedByEmployeeId, names.GetValueOrDefault(r.ClosedByEmployeeId, string.Empty)), r.AdjustmentCount))
             .ToList();
-        return new PageDto<ClosingHistoryItemDto>(items, rows.Count > query.Limit ? ClosingPaging.EncodeCursor(items[^1].DailyClosingId) : null);
+        return new PageDto<ClosingHistoryItemDto>(items, rows.Count > query.Limit ? Paging.EncodeCursor(items[^1].DailyClosingId) : null);
     }
 }
 
@@ -357,35 +356,6 @@ internal sealed class ClosingDtoBuilder(AppDbContext db, IEmployeeDirectory empl
     }
 
     private static ClosingBusinessDayDto Day(BusinessDay d) => new(d.Id, d.Version, d.BusinessDate, d.Status);
-}
-
-/// Cursor opaco (06 §6.0): base64url do último id (UUID v7) da página.
-internal static class ClosingPaging
-{
-    public const int MaxLimit = 100;
-
-    public static void EnsureLimit(int limit)
-    {
-        if (limit is < 1 or > MaxLimit)
-        {
-            throw BusinessException.Validation("limit", $"Use um limite entre 1 e {MaxLimit}.");
-        }
-    }
-
-    public static string EncodeCursor(Guid id) => Base64Url.EncodeToString(id.ToByteArray());
-
-    public static Guid DecodeCursor(string cursor)
-    {
-        try
-        {
-            var bytes = Base64Url.DecodeFromChars(cursor);
-            return bytes.Length == 16 ? new Guid(bytes) : throw new FormatException();
-        }
-        catch (FormatException)
-        {
-            throw new BusinessException(ErrorCodes.MalformedRequest, "Cursor inválido.");
-        }
-    }
 }
 
 internal sealed class RegisterCashMovementCommandValidator : AbstractValidator<RegisterCashMovementCommand>

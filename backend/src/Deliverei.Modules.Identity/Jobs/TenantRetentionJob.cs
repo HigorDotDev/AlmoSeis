@@ -1,9 +1,9 @@
+using Deliverei.Infrastructure.Jobs;
 using Deliverei.Infrastructure.Persistence;
 using Deliverei.Infrastructure.Retention;
 using Deliverei.SharedKernel.Application;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -27,38 +27,23 @@ internal sealed class TenantRetentionJob(
     IServiceScopeFactory scopes,
     IOptions<TenantRetentionOptions> options,
     TimeProvider time,
-    ILogger<TenantRetentionJob> logger) : BackgroundService
+    ILogger<TenantRetentionJob> logger) : PeriodicJob(time, logger)
 {
     public static readonly TimeSpan DataRetention = TimeSpan.FromDays(90);
     public static readonly TimeSpan SessionRetention = TimeSpan.FromDays(7);
 
     public sealed record Result(int TenantsAnonymized, int SessionsDeleted);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        if (!options.Value.Enabled)
-        {
-            return;
-        }
+    protected override bool Enabled => options.Value.Enabled;
 
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(options.Value.IntervalMinutes), time);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Falha no job de retenção dos estabelecimentos cancelados.");
-            }
-        }
-    }
+    protected override TimeSpan Interval => TimeSpan.FromMinutes(options.Value.IntervalMinutes);
+
+    protected override Task RunAsync(CancellationToken cancellationToken) => RunOnceAsync(cancellationToken);
 
     /// Público para os testes.
     public async Task<Result> RunOnceAsync(CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow();
+        var now = Time.GetUtcNow();
         var anonymized = 0;
         foreach (var tenantId in await DueAsync(now, cancellationToken))
         {
@@ -72,7 +57,7 @@ internal sealed class TenantRetentionJob(
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // Um estabelecimento com erro não segura os outros; a transação dele foi desfeita inteira.
-                logger.LogError(ex, "Falha ao anonimizar o estabelecimento {TenantId}.", tenantId);
+                Logger.LogError(ex, "Falha ao anonimizar o estabelecimento {TenantId}.", tenantId);
             }
         }
 
@@ -127,7 +112,7 @@ internal sealed class TenantRetentionJob(
             UPDATE tenants SET anonymized_at = {now} WHERE id = {tenantId};
             """, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        logger.LogInformation("Estabelecimento {TenantId} anonimizado (cancelado há mais de 90 dias).", tenantId);
+        Logger.LogInformation("Estabelecimento {TenantId} anonimizado (cancelado há mais de 90 dias).", tenantId);
         return true;
     }
 

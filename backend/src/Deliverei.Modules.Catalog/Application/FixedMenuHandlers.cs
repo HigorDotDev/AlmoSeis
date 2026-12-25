@@ -407,7 +407,8 @@ internal sealed class RequestFixedMenuImageUploadHandler(AppDbContext db, ITenan
             BeverageType.EntityType => await db.Set<BeverageType>().AnyAsync(t => t.Id == id, cancellationToken),
             BeverageFlavor.EntityType => await db.Set<BeverageFlavor>().AnyAsync(f => f.Id == id, cancellationToken),
             AddonOption.EntityType => await db.Set<AddonOption>().AnyAsync(o => o.Id == id, cancellationToken),
-            _ => await db.Set<Dish>().AnyAsync(d => d.Id == id, cancellationToken),
+            Dish.EntityType => await db.Set<Dish>().AnyAsync(d => d.Id == id, cancellationToken),
+            _ => throw FixedMenuRules.UnknownImageOwner(command.EntityType),
         };
         if (!exists)
         {
@@ -416,9 +417,7 @@ internal sealed class RequestFixedMenuImageUploadHandler(AppDbContext db, ITenan
 
         var request = command.Request;
         ImageRules.EnsureAllowed(request.ContentType, request.SizeBytes, "contentType", "sizeBytes");
-        var suffix = Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(3));
-        var key = FixedMenuRules.ImagePrefix(tenant.TenantId!.Value, command.EntityType, command.EntityId)
-            + $"{time.GetUtcNow():yyyyMMddHHmmss}-{suffix}.{ImageRules.Extensions[request.ContentType]}";
+        var key = ImageRules.NewKey(FixedMenuRules.ImagePrefix(tenant.TenantId!.Value, command.EntityType, id), request.ContentType, time.GetUtcNow());
         var upload = storage.CreateUploadUrl(key, request.ContentType);
         return new ImageUploadDto(upload.Url, upload.Method, upload.Headers, key, upload.ExpiresAt);
     }

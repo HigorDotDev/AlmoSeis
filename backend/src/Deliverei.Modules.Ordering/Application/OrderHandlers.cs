@@ -1,4 +1,3 @@
-using System.Buffers.Text;
 using System.Text.Json;
 using Deliverei.Infrastructure.Audit;
 using Deliverei.Infrastructure.Concurrency;
@@ -602,35 +601,4 @@ internal sealed class GetOrderHistoryQueryHandler(AppDbContext db, IEmployeeDire
     }
 
     private static JsonElement? Json(string? value) => value is null ? null : JsonDocument.Parse(value).RootElement.Clone();
-}
-
-/// Paginação por cursor opaco (06 §6.0): base64url do último id (UUID v7) da página.
-internal static class Paging
-{
-    public const int MaxLimit = 100;
-
-    public static void EnsureLimit(int limit)
-    {
-        if (limit is < 1 or > MaxLimit)
-        {
-            throw BusinessException.Validation("limit", $"Use um limite entre 1 e {MaxLimit}.");
-        }
-    }
-
-    public static string EncodeCursor(Guid id) => Base64Url.EncodeToString(id.ToByteArray());
-
-    public static Guid DecodeCursor(string cursor)
-    {
-        try
-        {
-            var bytes = Base64Url.DecodeFromChars(cursor);
-            return bytes.Length == 16 ? new Guid(bytes) : throw new FormatException();
-        }
-        catch (FormatException)
-        {
-            throw new BusinessException(ErrorCodes.MalformedRequest, "Cursor inválido.");
-        }
-    }
-
-    public static string EscapeLike(string value) => value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 }

@@ -1,4 +1,3 @@
-using System.Buffers.Text;
 using System.Text.Json;
 using Deliverei.Infrastructure.Persistence;
 using Deliverei.Infrastructure.Persistence.Entities;
@@ -26,14 +25,9 @@ public static class AuditModule
 internal sealed class ListAuditLogsQueryHandler(AppDbContext db, ITenantContext tenant, IEmployeeDirectory directory)
     : IQueryHandler<ListAuditLogsQuery, PageDto<AuditLogDto>>
 {
-    private const int MaxLimit = 100;
-
     public async Task<PageDto<AuditLogDto>> HandleAsync(ListAuditLogsQuery query, CancellationToken cancellationToken)
     {
-        if (query.Limit is < 1 or > MaxLimit)
-        {
-            throw BusinessException.Validation("limit", $"Use um limite entre 1 e {MaxLimit}.");
-        }
+        Paging.EnsureLimit(query.Limit);
 
         var tenantId = tenant.TenantId;
         var logs = db.Set<AuditLog>().AsNoTracking().Where(a => a.TenantId == tenantId);
@@ -64,7 +58,7 @@ internal sealed class ListAuditLogsQueryHandler(AppDbContext db, ITenantContext 
 
         if (query.Cursor is { } cursor)
         {
-            var after = DecodeCursor(cursor);
+            var after = Paging.DecodeCursor(cursor);
             logs = logs.Where(a => a.Id.CompareTo(after) < 0);
         }
 
@@ -79,21 +73,8 @@ internal sealed class ListAuditLogsQueryHandler(AppDbContext db, ITenantContext 
                 r.SharedDeviceId is { } d ? new AuditDeviceDto(d, devices.GetValueOrDefault(d, string.Empty)) : null,
                 Json(r.Before), Json(r.After), r.CorrelationId))
             .ToList();
-        return new PageDto<AuditLogDto>(items, rows.Count > query.Limit ? Base64Url.EncodeToString(page[^1].Id.ToByteArray()) : null);
+        return new PageDto<AuditLogDto>(items, rows.Count > query.Limit ? Paging.EncodeCursor(page[^1].Id) : null);
     }
 
     private static JsonElement? Json(string? value) => value is null ? null : JsonDocument.Parse(value).RootElement.Clone();
-
-    private static Guid DecodeCursor(string cursor)
-    {
-        try
-        {
-            var bytes = Base64Url.DecodeFromChars(cursor);
-            return bytes.Length == 16 ? new Guid(bytes) : throw new FormatException();
-        }
-        catch (FormatException)
-        {
-            throw new BusinessException(ErrorCodes.MalformedRequest, "Cursor inválido.");
-        }
-    }
 }

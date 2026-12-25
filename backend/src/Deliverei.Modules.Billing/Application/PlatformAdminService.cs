@@ -1,4 +1,3 @@
-using System.Buffers.Text;
 using System.Text.Json;
 using Deliverei.Infrastructure.Audit;
 using Deliverei.Infrastructure.Persistence;
@@ -22,18 +21,14 @@ internal sealed class PlatformAdminService(
     IOptions<BillingOptions> options,
     TimeProvider time) : IPlatformAdminService
 {
-    private const int MaxLimit = 100;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<PageDto<AdminTenantDto>> ListTenantsAsync(string? status, string? search, int limit, string? cursor, CancellationToken cancellationToken)
     {
-        if (limit is < 1 or > MaxLimit)
-        {
-            throw BusinessException.Validation("limit", $"Use um limite entre 1 e {MaxLimit}.");
-        }
+        Paging.EnsureLimit(limit);
 
-        var after = cursor is null ? (Guid?)null : DecodeCursor(cursor);
-        var pattern = string.IsNullOrWhiteSpace(search) ? null : $"%{search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+        var after = cursor is null ? (Guid?)null : Paging.DecodeCursor(cursor);
+        var pattern = string.IsNullOrWhiteSpace(search) ? null : $"%{Paging.EscapeLike(search.Trim())}%";
         var rows = await db.Database.SqlQuery<TenantRow>(
             $"""
             SELECT t.id, t.name, t.document_number, t.created_at, s.status, s.trial_ends_at, s.current_period_ends_at,
@@ -49,7 +44,7 @@ internal sealed class PlatformAdminService(
             """).ToListAsync(cancellationToken);
 
         var page = rows.Take(limit).Select(ToDto).ToList();
-        return new PageDto<AdminTenantDto>(page, rows.Count > limit ? Base64Url.EncodeToString(page[^1].Id.ToByteArray()) : null);
+        return new PageDto<AdminTenantDto>(page, rows.Count > limit ? Paging.EncodeCursor(page[^1].Id) : null);
     }
 
     public async Task<AdminTenantDetailDto> GetTenantAsync(Guid tenantId, CancellationToken cancellationToken)
@@ -147,19 +142,6 @@ internal sealed class PlatformAdminService(
     private static AdminTenantDto ToDto(TenantRow r) => new(
         r.Id, r.Name, r.DocumentNumber, r.CreatedAt, new AdminSubscriptionSummaryDto(r.Status, r.TrialEndsAt, r.CurrentPeriodEndsAt),
         r.ActiveEmployeeCount, r.LastOrderAt);
-
-    private static Guid DecodeCursor(string cursor)
-    {
-        try
-        {
-            var bytes = Base64Url.DecodeFromChars(cursor);
-            return bytes.Length == 16 ? new Guid(bytes) : throw new FormatException();
-        }
-        catch (FormatException)
-        {
-            throw new BusinessException(ErrorCodes.MalformedRequest, "Cursor inválido.");
-        }
-    }
 
     private sealed record TenantRow(
         Guid Id, string Name, string DocumentNumber, DateTimeOffset CreatedAt, string Status, DateTimeOffset TrialEndsAt,

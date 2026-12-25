@@ -149,7 +149,7 @@ internal sealed class FixedMenuImageCleanup(IObjectStorage storage, ILogger<Fixe
             return;
         }
 
-        if (key is null || !key.StartsWith(FixedMenuRules.ImagePrefix(tenantId, entityType, entityId), StringComparison.Ordinal))
+        if (key is null || !FixedMenuRules.OwnsImage(key, tenantId, entityType, entityId))
         {
             logger.LogWarning("Imagem descartada fora do prefixo do item {EntityId}: nada apagado.", entityId);
             return;

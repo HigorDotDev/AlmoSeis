@@ -3,6 +3,7 @@ using Deliverei.Modules.Billing.Contracts;
 using Deliverei.SharedKernel.Application;
 using Deliverei.SharedKernel.Errors;
 using Deliverei.SharedKernel.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Deliverei.Api.Controllers;
@@ -22,6 +23,7 @@ public sealed class SubscriptionController : ControllerBase
 /// POST /webhooks/asaas (06 §6.15): público, autenticado pelo header `asaas-access-token`. Responde antes de processar.
 [ApiController]
 [Route("webhooks/asaas")]
+[AllowAnonymous]
 public sealed class AsaasWebhookController : ControllerBase
 {
     [HttpPost]

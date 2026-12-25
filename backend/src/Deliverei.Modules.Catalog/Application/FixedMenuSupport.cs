@@ -343,10 +343,18 @@ internal static class FixedMenuRules
             BeverageType.EntityType => "bt",
             BeverageFlavor.EntityType => "bf",
             AddonOption.EntityType => "ao",
-            _ => "d",
+            Dish.EntityType => "d",
+            _ => throw UnknownImageOwner(entityType),
         };
-        return $"t/{tenantId}/{folder}/{id}-";
+        return $"t/{tenantId}/{folder}/{id}";
     }
+
+    /// A chave é deste item? (o hífen separa o id da data)
+    public static bool OwnsImage(string key, Guid tenantId, string entityType, Guid id) =>
+        key.StartsWith(ImagePrefix(tenantId, entityType, id) + "-", StringComparison.Ordinal);
+
+    /// Erro de programação: os tipos vêm das rotas, nunca do cliente.
+    public static InvalidOperationException UnknownImageOwner(string entityType) => new($"Tipo sem imagem no cardápio fixo: {entityType}.");
 
     /// Fotos dos filhos (`flavorImages`, `optionImages`): cada chave é do próprio item e já foi enviada.
     public static async Task<Optional<IReadOnlyList<ChildImage>>> ResolveChildImagesAsync(
@@ -378,7 +386,7 @@ internal static class FixedMenuRules
             return;
         }
 
-        if (!value.StartsWith(ImagePrefix(tenantId, entityType, id), StringComparison.Ordinal))
+        if (!OwnsImage(value, tenantId, entityType, id))
         {
             throw BusinessException.Validation(field, "A imagem não pertence a este item.");
         }

@@ -11,7 +11,6 @@ namespace Deliverei.Modules.Payments;
 
 public static class PaymentsModule
 {
-    /// Registrar depois do Ordering: substitui o `IOrderPaymentsReader` vazio de lá.
     public static IServiceCollection AddPaymentsModule(this IServiceCollection services)
     {
         services.AddSingleton<IModuleModelConfiguration, PaymentsModelConfiguration>();

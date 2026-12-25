@@ -284,7 +284,7 @@ internal sealed class FixedMenuItems(FixedMenuSnapshot menu, ItemResolution cont
     /// Página: a unidade pedida precisa vender no site (ADR-0057 item 3). Para a página, é como se estivesse indisponível.
     private void EnsureOnSite(FixedMenuPrice price, string name)
     {
-        if (siteOnly && !(price.SellsOnSite && price.Site is not null))
+        if (siteOnly && !price.IsOnSite)
         {
             throw Unavailable($"{name} não é vendido pelo site.");
         }

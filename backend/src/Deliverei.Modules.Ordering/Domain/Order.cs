@@ -879,7 +879,7 @@ internal sealed class Order : AggregateRoot, ITenantOwned, ISyncTracked
 
         var wasPaid = IsPaid;
         PaidAmount += amount;
-        IsPaid = TotalAmount > Money.Zero && PaidAmount == TotalAmount;
+        UpdateSettlement();
         UpdatedAt = now;
         Touch(new OrderPaymentRegistered(Id, OrderNumber, PaidAmount, Balance, now));
         if (IsPaid && !wasPaid)
@@ -898,7 +898,7 @@ internal sealed class Order : AggregateRoot, ITenantOwned, ISyncTracked
         }
 
         PaidAmount -= amount;
-        IsPaid = TotalAmount > Money.Zero && PaidAmount == TotalAmount;
+        UpdateSettlement();
         UpdatedAt = now;
         Touch(new OrderPaymentReversed(Id, OrderNumber, IsPaid, now));
     }
@@ -1066,8 +1066,11 @@ internal sealed class Order : AggregateRoot, ITenantOwned, ISyncTracked
         }
 
         TotalAmount = total;
-        IsPaid = TotalAmount > Money.Zero && PaidAmount == TotalAmount;
+        UpdateSettlement();
     }
+
+    /// Quitado: tem valor e o pago cobre tudo (ADR-0021).
+    private void UpdateSettlement() => IsPaid = TotalAmount > Money.Zero && PaidAmount == TotalAmount;
 
     private void Changed(DateTimeOffset now)
     {

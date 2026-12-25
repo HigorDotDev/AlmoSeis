@@ -1,9 +1,9 @@
+using Deliverei.Infrastructure.Jobs;
 using Deliverei.Infrastructure.Persistence;
 using Deliverei.Infrastructure.Tenancy;
 using Deliverei.Modules.Notifications.Application;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -18,30 +18,15 @@ internal sealed class PushMaintenanceJob(
     IServiceScopeFactory scopes,
     IOptions<PushOptions> options,
     TimeProvider time,
-    ILogger<PushMaintenanceJob> logger) : BackgroundService
+    ILogger<PushMaintenanceJob> logger) : PeriodicJob(time, logger)
 {
     public const int ReceiptBatch = 1000;
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        if (!options.Value.MaintenanceJobEnabled || options.Value.Provider == PushProvider.None)
-        {
-            return;
-        }
+    protected override bool Enabled => options.Value.MaintenanceJobEnabled && options.Value.Provider != PushProvider.None;
 
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(options.Value.MaintenanceIntervalMinutes), time);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Falha na manutenção do push.");
-            }
-        }
-    }
+    protected override TimeSpan Interval => TimeSpan.FromMinutes(options.Value.MaintenanceIntervalMinutes);
+
+    protected override Task RunAsync(CancellationToken cancellationToken) => RunOnceAsync(cancellationToken);
 
     /// Quantos recibos conferiu; `null` quando outra réplica já está rodando. Público para os testes.
     public async Task<int?> RunOnceAsync(CancellationToken cancellationToken)
@@ -51,15 +36,12 @@ internal sealed class PushMaintenanceJob(
         var platform = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
         await using var transaction = await platform.Database.BeginTransactionAsync(cancellationToken);
 
-        var locked = (await platform.Database
-            .SqlQuery<bool>($"SELECT pg_try_advisory_xact_lock(hashtextextended('job:push-maintenance', 0)) AS \"Value\"")
-            .ToListAsync(cancellationToken)).Single();
-        if (!locked)
+        if (!await TryLockAsync(platform, "push-maintenance", cancellationToken))
         {
             return null;
         }
 
-        var now = time.GetUtcNow();
+        var now = Time.GetUtcNow();
         var receiptsDue = now.AddMinutes(-o.ReceiptDelayMinutes);
         var due = await platform.Database.SqlQuery<DueTicket>(
             $"""
@@ -83,7 +65,7 @@ internal sealed class PushMaintenanceJob(
             catch (PushUnavailableException ex)
             {
                 // Fica para a próxima rodada; o recibo vale 24 h na Expo.
-                logger.LogWarning("Recibos de push não conferidos agora: {Reason}", ex.Message);
+                Logger.LogWarning("Recibos de push não conferidos agora: {Reason}", ex.Message);
                 break;
             }
         }

@@ -269,7 +269,7 @@ internal sealed class SwitchTenantHandler(
         var installationId = tenant.InstallationId ?? throw new BusinessException(ErrorCodes.Unauthenticated);
 
         var employee = await sessions.FindActiveEmployeeAsync(userId, command.TenantId, cancellationToken)
-            ?? throw new NotFoundException("Estabelecimento", command.TenantId);
+            ?? throw new NotFoundException("TENANT", command.TenantId);
 
         var now = time.GetUtcNow();
         await db.Set<RefreshToken>()
