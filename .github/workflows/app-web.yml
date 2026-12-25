@@ -1,7 +1,9 @@
 # App do restaurante no navegador (ADR-0053, ADR-0060): `expo export --platform web` → Caddy da VM ou Cloudflare Pages.
 #   - chamado pelo deploy.yml depois da API (homologação na main, produção na tag v*);
-#   - push na main só com mudança em mobile/ ou infra/pages/ → homologação;
+#   - push na main só com mudança em mobile/ ou infra/pages/ → homologação. Se o mesmo push também dispara o deploy.yml,
+#     quem publica é ele, depois da API (job `gate`);
 #   - manual → o ambiente escolhido (produção com aprovação do Environment).
+# Nos três casos só publica depois do mobile-ci (tipos, lint e testes).
 #
 # Onde publica: variável do repositório HOMOLOG_APP_WEB_HOSTING / PRODUCTION_APP_WEB_HOSTING (.github/scripts/env-hosts.sh):
 #   vm    → scripts/app-web-publish.sh na VM, por SSH (mesmos DEPLOY_HOST, DEPLOY_SSH_KEY e DEPLOY_SSH_KNOWN_HOSTS do
@@ -37,7 +39,40 @@ permissions:
   contents: read
 
 jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      publish: ${{ steps.g.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      # Os caminhos são os do gatilho do deploy.yml: mudou lá, muda aqui. Chamado pelo deploy.yml ou manual, `ENVIRONMENT`
+      # vem preenchido e publica sempre. Sem o commit anterior (push forçado), publica.
+      - id: g
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          publish=true
+          if [ -z "$ENVIRONMENT" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- backend web infra/vm infra/db 'docs/05-ddl*' \
+              .github/workflows/deploy.yml .github/scripts)
+            if [ -n "$changed" ]; then
+              publish=false
+              echo "::notice::o deploy.yml deste push publica o app web depois da API"
+            fi
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: gate
+    if: needs.gate.outputs.publish == 'true'
+    uses: ./.github/workflows/mobile-ci.yml
+
   publish:
+    needs: ci
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment:

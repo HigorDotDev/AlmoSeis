@@ -1,7 +1,7 @@
 # CI do app (mobile/, docs/08-mobile.md): tipos, lint e testes. O export web é conferido também (ADR-0053).
 name: mobile-ci
 
-# Push na main: rodado pelo mobile-release.yml (workflow_call), para não duplicar.
+# Push na main: rodado pelo mobile-release.yml e pelo app-web.yml (workflow_call), antes de publicar.
 on:
   pull_request:
     paths:
@@ -13,8 +13,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: mobile-ci-${{ github.ref }}
-  cancel-in-progress: true
+  # `github.workflow` é o de quem chamou: sem ele, o mobile-release e o app-web do mesmo push se cancelariam.
+  group: mobile-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
