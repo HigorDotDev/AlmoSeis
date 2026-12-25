@@ -23,6 +23,7 @@ import type {
   OrderItem,
   Uuid,
 } from '@/api/types';
+import { beverageSizeStatus, comboStatus, dishStatus } from '@/features/fixedMenu/fixedMenu';
 import { formatBRL, toCents } from '@/lib/money';
 
 /** ADR-0056 item 19: de 1 a 10 por opção, sem mínimo nem máximo por grupo nesta fase. */
@@ -164,26 +165,16 @@ export function dishAddonGroups(book: FixedMenuBook, dishId: Uuid | null): Addon
 
 /** Motivo de um item fora de venda, para mostrar ao lado do item desabilitado. `null` = vendável. */
 export function dishUnavailableReason(dish: Dish): string | null {
-  if (dish.isSellable) return null;
-  if (!dish.isActive) return 'Inativo';
-  if (dish.isPaused) return 'Pausado';
-  return 'Indisponível: todos os tamanhos pausados';
+  return dish.isSellable ? null : (dishStatus(dish)?.text ?? null);
 }
 
 export function beverageSizeUnavailableReason(size: BeverageSize): string | null {
-  if (size.isSellable) return null;
-  if (!size.isActive) return 'Inativo';
-  if (size.isPaused) return 'Pausado';
-  return 'Indisponível: todos os sabores pausados';
+  return size.isSellable ? null : (beverageSizeStatus(size)?.text ?? null);
 }
 
-/** Combo fora de venda pela pausa derivada: os `name` dos componentes com `isSellable: false` (06 §6.5). */
+/** Pela pausa derivada, o motivo são os componentes com `isSellable: false` (06 §6.5). */
 export function comboUnavailableReason(combo: Combo): string | null {
-  if (combo.isSellable) return null;
-  if (!combo.isActive) return 'Inativo';
-  if (combo.isPaused) return 'Pausado';
-  const blocked = combo.components.filter((c) => !c.isSellable).map((c) => c.name);
-  return blocked.length ? `Indisponível: ${blocked.join(', ')} ${blocked.length === 1 ? 'pausado' : 'pausados'}` : 'Indisponível';
+  return combo.isSellable ? null : (comboStatus(combo)?.text ?? null);
 }
 
 // ---------------------------------------------------------------- Linhas novas

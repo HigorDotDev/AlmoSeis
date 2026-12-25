@@ -1,4 +1,4 @@
-import { digitsToCents, formatBRL, fromCents, splitEvenly, sumCents, toCents } from '@/lib/money';
+import { digitsToCents, formatBRL, fromCents, splitEvenly, toCents } from '@/lib/money';
 
 describe('money (ADR-0030, 08 §8.12)', () => {
   it('converte string em centavos sem float', () => {
@@ -8,7 +8,7 @@ describe('money (ADR-0030, 08 §8.12)', () => {
     expect(toCents('1234')).toBe(123400);
     expect(toCents('-10.00')).toBe(-1000);
     // 0.1 + 0.2 em float daria 0.30000000000000004.
-    expect(sumCents(['0.10', '0.20'])).toBe(30);
+    expect(toCents('0.10') + toCents('0.20')).toBe(30);
   });
 
   it('recusa formato inválido', () => {

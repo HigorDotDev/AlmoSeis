@@ -25,10 +25,6 @@ export function fromCents(cents: number): MoneyString {
   return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
 }
 
-export function sumCents(values: readonly MoneyString[]): number {
-  return values.reduce((total, v) => total + toCents(v), 0);
-}
-
 /** "R$ 1.234,56". Formata a partir dos centavos para não passar por float na casa decimal. */
 export function formatBRL(value: MoneyString | number): string {
   const cents = typeof value === 'number' ? value : toCents(value);

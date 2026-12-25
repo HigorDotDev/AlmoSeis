@@ -1,6 +1,5 @@
-import { router, Stack } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Stack } from 'expo-router';
+import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
 import type { Customer } from '@/api/types';
@@ -21,42 +20,36 @@ import {
 } from '@/components/ui';
 import { useMarmitaSizes, useProducts } from '@/features/catalog/hooks';
 import { CustomerPicker } from '@/features/customers/CustomerPicker';
-import { useDraft } from '@/features/drafts/useDraft';
 import { useCurrentMenu } from '@/features/menu/hooks';
 import { useSettings } from '@/features/session/hooks';
 import { formatBusinessDate } from '@/lib/dates';
 import { formatBRL, fromCents } from '@/lib/money';
 import { newKey } from '@/lib/ids';
 import { toE164 } from '@/lib/phone';
-import { useIsOnline } from '@/stores/connectivity';
 import { paymentMethodNames } from '@/lib/strings';
-import { useSession } from '@/stores/session';
 
 import { MenuMissingCard } from '../components';
 import { beverageLines, buildMarmitaBody, emptyMarmitaForm, marmitaLineCents, marmitaLineLabel, previewMarmitaCents, priceBook, repeatOrder, type MarmitaForm, type MarmitaLine } from '../compose';
 import { changeForIssue, changeToCarryText, expectedPaymentIssue, fieldMessage } from '../delivery';
 import { AddressFields, DeliveryFeeField, ExpectedPaymentFields } from '../deliveryComponents';
 import { BeverageGrid, DraftOffer, SizeTiles, SubmitFooter } from '../formParts';
-import { useCreateOrder, useLastMarmitaOrder } from '../hooks';
+import { useLastMarmitaOrder } from '../hooks';
 import { MarmitaBuilderSheet } from '../MarmitaBuilderSheet';
 import { firstIssue, marmitaFormSchema } from '../schemas';
+import { useOrderDraftForm, useOrderSubmit } from '../useOrderDraftForm';
 
 /** 08 §8.9 `orders/new/marmita`: uma página, rascunho automático, prévia no rodapé. */
 export default function NewMarmitaScreen() {
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
-  const online = useIsOnline();
   const sizes = useMarmitaSizes();
   const products = useProducts();
   const settings = useSettings();
   const menu = useCurrentMenu('MARMITA');
-  const draft = useDraft<MarmitaForm>('NEW_ORDER_MARMITA');
-  const form = useForm<MarmitaForm>({ defaultValues: emptyMarmitaForm() });
-  const v = useWatch({ control: form.control }) as MarmitaForm;
+  const draftForm = useOrderDraftForm<MarmitaForm>('NEW_ORDER_MARMITA', emptyMarmitaForm);
+  const { form, v, set, offer } = draftForm;
   const [selected, setSelected] = useState<Customer | null>(null);
   const [builder, setBuilder] = useState<{ open: boolean; line: MarmitaLine | null; sizeId: string | null }>({ open: false, line: null, sizeId: null });
   const [repeatNote, setRepeatNote] = useState<string | null>(null);
   const lastOrder = useLastMarmitaOrder(selected?.id ?? null);
-  const [confirming, setConfirming] = useState(false);
   // Depois do primeiro "Registrar", os problemas são recalculados a cada mudança (somem quando a pessoa corrige).
   const [tried, setTried] = useState(false);
 
@@ -66,15 +59,8 @@ export default function NewMarmitaScreen() {
   const beverages = (products.data ?? []).filter((p) => p.kind === 'BEVERAGE' && p.isActive && p.isAvailable);
   const addons = (products.data ?? []).filter((p) => p.kind === 'ADDON' && p.isActive && p.isAvailable);
 
-  const create = useCreateOrder({ draftId: draft.draftId, previewCents: preview, onCreated: (o) => router.replace(`/orders/${o.id}`) });
+  const { fieldErrors: server, askConfirm, footer, dialog } = useOrderSubmit(draftForm, preview, (f) => buildMarmitaBody(f, f.customer.phone ? toE164(f.customer.phone) : null));
 
-  // Rascunho a cada mudança (RN-014.3).
-  const { save } = draft;
-  useEffect(() => {
-    if (form.formState.isDirty) save(v);
-  }, [v, save, form.formState.isDirty]);
-
-  const set = <K extends keyof MarmitaForm>(key: K, value: MarmitaForm[K]) => form.setValue(key, value as never, { shouldDirty: true });
 
   const saveLine = (line: MarmitaLine) => {
     const exists = v.lines.some((l) => l.key === line.key);
@@ -106,19 +92,11 @@ export default function NewMarmitaScreen() {
   };
   const review = () => {
     setTried(true);
-    if (!check().first) setConfirming(true);
-  };
-
-  const submit = async () => {
-    const body = buildMarmitaBody(v, v.customer.phone ? toE164(v.customer.phone) : null);
-    await draft.flush(v);
-    const outcome = await create.run(body);
-    if (outcome.kind !== 'unknown' && outcome.kind !== 'ignored') setConfirming(false);
+    if (!check().first) askConfirm();
   };
 
   const errors = form.formState.errors;
   const delivery = v.fulfillmentType === 'DELIVERY';
-  const server = create.fieldErrors;
   // Erros locais só depois do primeiro "Registrar", e os do `422` do servidor por campo.
   const checked = tried ? check() : null;
   const issue = checked?.first ?? null;
@@ -129,16 +107,7 @@ export default function NewMarmitaScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: 'Nova marmita' }} />
       <Screen>
-        <DraftOffer
-          offer={draft.offer}
-          timeZone={timeZone}
-          onResume={() => {
-            const value = draft.resume();
-            // Rascunho de antes da fatia 4 não tem a forma prevista nem o troco.
-            if (value) form.reset({ ...emptyMarmitaForm(), ...value });
-          }}
-          onDiscard={() => void draft.discardOffer()}
-        />
+        <DraftOffer {...offer} />
         {menu.data?.missing ? <MenuMissingCard menuType="MARMITA" sources={menu.data.missing.sources} businessDate={menu.data.missing.businessDate} /> : null}
 
         {/* Marmita primeiro (docs/10-ux.md D5): o tamanho é o primeiro toque. */}
@@ -257,12 +226,8 @@ export default function NewMarmitaScreen() {
       </Screen>
 
       <SubmitFooter
-        previewCents={preview}
+        {...footer}
         label={preview > 0 ? `Registrar ${formatBRL(preview)}` : 'Registrar pedido'}
-        online={online}
-        loading={create.busy}
-        unknown={create.state === 'unknown'}
-        error={create.error}
         onPress={review}
       />
 
@@ -279,7 +244,6 @@ export default function NewMarmitaScreen() {
       />
 
       <ConfirmDialog
-        visible={confirming}
         title="Registrar pedido?"
         lines={[
           { label: 'Cliente', value: v.customer.name || 'Sem nome' },
@@ -292,9 +256,7 @@ export default function NewMarmitaScreen() {
           { label: 'Prévia do total', value: formatBRL(preview) },
         ]}
         confirmLabel={`Registrar ${formatBRL(preview)}`}
-        {...create.dialog}
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => void submit()}
+        {...dialog}
       />
     </KeyboardAvoidingView>
   );

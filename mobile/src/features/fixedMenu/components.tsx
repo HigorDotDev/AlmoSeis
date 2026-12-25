@@ -10,22 +10,7 @@ import { FIXED_MENU_CONFLICT_TEXT, type ItemStatus } from './fixedMenu';
 import { useFixedMenuPhoto, usePauseFixedMenuItem, type PauseRequest, type PhotoOwner } from './hooks';
 
 export { SiteSaleField } from '@/components/SiteSaleField';
-
-export function ToggleRow({ label, hint, value, disabled, onChange }: { label: string; hint?: string; value: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <Row style={{ justifyContent: 'space-between', minHeight: 48 }}>
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontWeight: '600' }}>{label}</Text>
-        {hint ? (
-          <Text variant="small" muted>
-            {hint}
-          </Text>
-        ) : null}
-      </View>
-      <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} />
-    </Row>
-  );
-}
+export { ToggleRow } from '@/components/ToggleRow';
 
 export function StatusText({ status }: { status: ItemStatus | null }) {
   const c = useColors();

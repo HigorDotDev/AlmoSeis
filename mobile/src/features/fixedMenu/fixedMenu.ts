@@ -587,13 +587,6 @@ export function moveRow<T>(rows: readonly T[], index: number, direction: -1 | 1)
 export const FIXED_MENU_CONFLICT_TEXT =
   'Outra pessoa alterou este item enquanto você editava. Nada foi gravado. O formulário foi recarregado com o que está salvo: confira e refaça a alteração.';
 
-/** Combos da extensão `combos` do `409 UsedInActiveCombos` (06 §6.5). */
-export function usedInCombos(e: unknown): { id: Uuid; name: string }[] | null {
-  if (!isApiError(e, 'UsedInActiveCombos')) return null;
-  const list = e.extensions.combos;
-  return Array.isArray(list) ? list.filter((c): c is { id: Uuid; name: string } => !!c && typeof c.name === 'string') : [];
-}
-
 /** Erro de um campo: local (depois de tentar salvar) ou do `422` do servidor. */
 export function fieldErrorOf(local: Record<string, string>, tried: boolean, serverError: unknown, field: string): string | undefined {
   return (tried ? local[field] : undefined) ?? (isApiError(serverError, 'ValidationFailed') ? serverError.fieldError(field) : undefined);

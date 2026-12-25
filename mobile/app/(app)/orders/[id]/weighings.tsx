@@ -1,1 +1,1 @@
-export { WeighingsScreen as default } from '@/features/orders/screens/OrderSubScreens';
+export { WeighingsScreen as default } from '@/features/orders/screens/WeighingsScreen';

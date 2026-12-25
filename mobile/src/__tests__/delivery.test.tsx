@@ -46,7 +46,7 @@ import { marmitaFormSchema } from '@/features/orders/schemas';
 import NewDeliveryScreen from '@/features/orders/screens/NewDeliveryScreen';
 import NewMarmitaScreen from '@/features/orders/screens/NewMarmitaScreen';
 import OrderDetailScreen from '@/features/orders/screens/OrderDetailScreen';
-import { EditOrderScreen } from '@/features/orders/screens/OrderSubScreens';
+import { EditOrderScreen } from '@/features/orders/screens/EditOrderScreen';
 import PayScreen from '@/features/payments/screens/PayScreen';
 import { useConnectivity } from '@/stores/connectivity';
 import { usePendingOps } from '@/stores/pendingOps';

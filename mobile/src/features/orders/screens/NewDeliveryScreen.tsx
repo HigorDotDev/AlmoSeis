@@ -1,20 +1,16 @@
-import { router, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
 import { errorMessage } from '@/api/errors';
 import { Banner, Button, Card, ConfirmDialog, ErrorState, Screen, Section, SegmentedControl, Skeleton, Text, TextField, space, useColors } from '@/components/ui';
 import { useCustomerByPhone } from '@/features/customers/hooks';
-import { useDraft } from '@/features/drafts/useDraft';
 import { EMPTY_MENU } from '@/features/fixedMenu/fixedMenu';
 import { useFixedMenu } from '@/features/fixedMenu/hooks';
 import { useSettings } from '@/features/session/hooks';
 import { formatBRL, fromCents, toCents } from '@/lib/money';
 import { formatPhone, maskBR, toE164 } from '@/lib/phone';
 import { paymentMethodNames } from '@/lib/strings';
-import { useIsOnline } from '@/stores/connectivity';
-import { useSession } from '@/stores/session';
 
 import { confirmLines, fixedMenuBook, type ALaCarteLine } from '../aLaCarte';
 import { ALaCarteLineCard, ALaCarteLineSheet, FixedMenuPicker, lineEditable } from '../aLaCarteComponents';
@@ -33,7 +29,7 @@ import {
 } from '../delivery';
 import { AddressFields, DeliveryFeeField, ExpectedPaymentFields } from '../deliveryComponents';
 import { DraftOffer, SubmitFooter } from '../formParts';
-import { useCreateOrder } from '../hooks';
+import { useOrderDraftForm, useOrderSubmit } from '../useOrderDraftForm';
 
 /**
  * 08 §8.9 `orders/new/delivery`: pedido por telefone da lanchonete (EP-003 fatia 4, ADR-0059). Telefone primeiro
@@ -43,15 +39,11 @@ import { useCreateOrder } from '../hooks';
  */
 export default function NewDeliveryScreen() {
   const c = useColors();
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
-  const online = useIsOnline();
   const fixedMenu = useFixedMenu(false);
   const settings = useSettings();
-  const draft = useDraft<DeliveryForm>('NEW_ORDER_DELIVERY');
-  const form = useForm<DeliveryForm>({ defaultValues: emptyDeliveryForm() });
-  const v = useWatch({ control: form.control }) as DeliveryForm;
+  const draftForm = useOrderDraftForm<DeliveryForm>('NEW_ORDER_DELIVERY', emptyDeliveryForm);
+  const { form, v, set, offer } = draftForm;
   const [sheet, setSheet] = useState<{ line: ALaCarteLine; editing: boolean } | null>(null);
-  const [confirming, setConfirming] = useState(false);
   // Depois do primeiro "Registrar", os problemas são recalculados a cada mudança.
   const [tried, setTried] = useState(false);
 
@@ -59,14 +51,8 @@ export default function NewDeliveryScreen() {
   const defaultFee = settings.data?.defaultDeliveryFee ?? null;
   const methods = settings.data?.enabledPaymentMethods;
   const preview = previewDeliveryCents(v, book, defaultFee);
-  const create = useCreateOrder({ draftId: draft.draftId, previewCents: preview, onCreated: (o) => router.replace(`/orders/${o.id}`) });
+  const { fieldErrors: server, askConfirm, footer, dialog } = useOrderSubmit(draftForm, preview, (f) => buildDeliveryBody(f, book));
 
-  const { save } = draft;
-  useEffect(() => {
-    if (form.formState.isDirty) save(v);
-  }, [v, save, form.formState.isDirty]);
-
-  const set = <K extends keyof DeliveryForm>(key: K, value: DeliveryForm[K]) => form.setValue(key, value as never, { shouldDirty: true });
   const putLine = (line: ALaCarteLine) => set('lines', v.lines.some((l) => l.key === line.key) ? v.lines.map((l) => (l.key === line.key ? line : l)) : [...v.lines, line]);
 
   // Telefone completo → cliente do telefone (ADR-0059 item 14). O nome é preenchido uma vez por cliente achado e só
@@ -84,18 +70,11 @@ export default function NewDeliveryScreen() {
 
   const delivery = v.fulfillmentType === 'DELIVERY';
   const issues = tried ? deliveryFormIssues(v, book, preview, methods) : null;
-  const server = create.fieldErrors;
   const err = (field: DeliveryField, serverKey: string) => issues?.[field] ?? fieldMessage(server, serverKey);
 
   const review = () => {
     setTried(true);
-    if (!firstDeliveryIssue(deliveryFormIssues(v, book, preview, methods))) setConfirming(true);
-  };
-
-  const submit = async () => {
-    await draft.flush(v);
-    const outcome = await create.run(buildDeliveryBody(v, book));
-    if (outcome.kind !== 'unknown' && outcome.kind !== 'ignored') setConfirming(false);
+    if (!firstDeliveryIssue(deliveryFormIssues(v, book, preview, methods))) askConfirm();
   };
 
   const feeCents = deliveryFeeCents(v, defaultFee);
@@ -107,15 +86,7 @@ export default function NewDeliveryScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: 'Pedido por telefone' }} />
       <Screen>
-        <DraftOffer
-          offer={draft.offer}
-          timeZone={timeZone}
-          onResume={() => {
-            const d = draft.resume();
-            if (d) form.reset({ ...emptyDeliveryForm(), ...d });
-          }}
-          onDiscard={() => void draft.discardOffer()}
-        />
+        <DraftOffer {...offer} />
 
         <Section title="Cliente">
           <TextField label="Telefone" value={v.phone} onChangeText={(t) => set('phone', maskBR(t))} keyboardType="phone-pad" error={err('phone', 'customerPhone')} placeholder="(34) 99999-1234" />
@@ -204,19 +175,14 @@ export default function NewDeliveryScreen() {
       </Screen>
 
       <SubmitFooter
-        previewCents={preview}
+        {...footer}
         label={preview > 0 ? `Registrar ${formatBRL(preview)}` : 'Registrar pedido'}
-        online={online}
-        loading={create.busy}
-        unknown={create.state === 'unknown'}
-        error={create.error}
         onPress={review}
       />
 
       {sheet ? <ALaCarteLineSheet key={sheet.line.key} initial={sheet.line} editing={sheet.editing} book={book} onSave={putLine} onClose={() => setSheet(null)} /> : null}
 
       <ConfirmDialog
-        visible={confirming}
         title="Registrar pedido por telefone?"
         lines={[
           { label: 'Cliente', value: `${v.name.trim()} · ${formatPhone(phoneE164)}` },
@@ -229,9 +195,7 @@ export default function NewDeliveryScreen() {
           { label: 'Prévia do total', value: formatBRL(preview) },
         ]}
         confirmLabel={`Registrar ${formatBRL(preview)}`}
-        {...create.dialog}
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => void submit()}
+        {...dialog}
       >
         <Text variant="small" muted>
           Preço de balcão. O total oficial vem do servidor. A forma prevista não registra pagamento.

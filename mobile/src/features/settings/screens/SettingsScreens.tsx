@@ -41,7 +41,7 @@ import { formatBRL, toCents } from '@/lib/money';
 import { paymentMethodNames, roleNames } from '@/lib/strings';
 import { usePendingOps } from '@/stores/pendingOps';
 import { usePreferences } from '@/stores/preferences';
-import { useCanWrite, useSession } from '@/stores/session';
+import { useCanWrite, useSession, useTimeZone } from '@/stores/session';
 import { toast } from '@/stores/toast';
 
 export function ProfileScreen() {
@@ -248,7 +248,7 @@ function PaymentMethodsForm({ settings: st }: { settings: TenantSettings }) {
 }
 
 export function AuditScreen() {
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
+  const timeZone = useTimeZone();
   const [entityType, setEntityType] = useState<string | undefined>(undefined);
   const logs = useAuditLogs({ entityType });
   return (
@@ -305,7 +305,7 @@ export function GeneralSettingsScreen() {
 /** ADR-0017: situação e orientação, sem preço, plano ou link de compra. */
 export function SubscriptionScreen() {
   const sub = useSubscription();
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
+  const timeZone = useTimeZone();
   const names = { TRIALING: 'Período de teste', ACTIVE: 'Ativa', PAST_DUE: 'Pagamento pendente', SUSPENDED: 'Suspensa', CANCELED: 'Cancelada' } as const;
   if (!sub.data) return <Skeleton />;
   const s = sub.data;

@@ -41,19 +41,19 @@ const op = (over: Partial<PendingOperation> = {}): PendingOperation => ({
 describe('draftsRepo (web)', () => {
   it('upsert pelo id: só o formulário e a hora mudam', async () => {
     await draftsRepo.save({ id: 'd1', tenantId: 't1', kind: 'NEW_ORDER_MARMITA', targetId: null, formJson: '{"a":1}' }, new Date('2026-11-19T10:00:00Z'));
-    await draftsRepo.save({ id: 'd1', tenantId: 'outro', kind: 'PAYMENT', targetId: 'x', formJson: '{"a":2}' }, new Date('2026-11-19T10:05:00Z'));
+    await draftsRepo.save({ id: 'd1', tenantId: 'outro', kind: 'ADD_ITEMS', targetId: 'x', formJson: '{"a":2}' }, new Date('2026-11-19T10:05:00Z'));
     const d = await draftsRepo.get('d1');
     expect(d).toEqual({ id: 'd1', tenantId: 't1', kind: 'NEW_ORDER_MARMITA', targetId: null, formJson: '{"a":2}', updatedAt: '2026-11-19T10:05:00.000Z' });
   });
 
   it('latest filtra por tenant, tipo e alvo (null casa com null) e pega o mais novo', async () => {
-    await draftsRepo.save({ id: 'a', tenantId: 't1', kind: 'PAYMENT', targetId: 'o1', formJson: '{}' }, new Date('2026-11-19T10:00:00Z'));
-    await draftsRepo.save({ id: 'b', tenantId: 't1', kind: 'PAYMENT', targetId: 'o1', formJson: '{}' }, new Date('2026-11-19T11:00:00Z'));
-    await draftsRepo.save({ id: 'c', tenantId: 't1', kind: 'PAYMENT', targetId: 'o2', formJson: '{}' }, new Date('2026-11-19T12:00:00Z'));
-    await draftsRepo.save({ id: 'd', tenantId: 't2', kind: 'PAYMENT', targetId: 'o1', formJson: '{}' }, new Date('2026-11-19T13:00:00Z'));
+    await draftsRepo.save({ id: 'a', tenantId: 't1', kind: 'ADD_ITEMS', targetId: 'o1', formJson: '{}' }, new Date('2026-11-19T10:00:00Z'));
+    await draftsRepo.save({ id: 'b', tenantId: 't1', kind: 'ADD_ITEMS', targetId: 'o1', formJson: '{}' }, new Date('2026-11-19T11:00:00Z'));
+    await draftsRepo.save({ id: 'c', tenantId: 't1', kind: 'ADD_ITEMS', targetId: 'o2', formJson: '{}' }, new Date('2026-11-19T12:00:00Z'));
+    await draftsRepo.save({ id: 'd', tenantId: 't2', kind: 'ADD_ITEMS', targetId: 'o1', formJson: '{}' }, new Date('2026-11-19T13:00:00Z'));
     await draftsRepo.save({ id: 'e', tenantId: 't1', kind: 'NEW_ORDER_PF', targetId: null, formJson: '{}' }, new Date('2026-11-19T09:00:00Z'));
 
-    expect((await draftsRepo.latest('t1', 'PAYMENT', 'o1'))?.id).toBe('b');
+    expect((await draftsRepo.latest('t1', 'ADD_ITEMS', 'o1'))?.id).toBe('b');
     expect((await draftsRepo.latest('t1', 'NEW_ORDER_PF', null))?.id).toBe('e');
     expect(await draftsRepo.latest('t1', 'NEW_ORDER_KILO', null)).toBeNull();
     expect((await draftsRepo.list('t1')).map((d) => d.id)).toEqual(['c', 'b', 'a', 'e']);
@@ -62,9 +62,9 @@ describe('draftsRepo (web)', () => {
 
   it('descarta rascunhos com mais de 3 dias, apaga e limpa o tenant', async () => {
     const now = new Date('2026-11-19T12:00:00Z');
-    await draftsRepo.save({ id: 'velho', tenantId: 't1', kind: 'PAYMENT', targetId: null, formJson: '{}' }, new Date(now.getTime() - 73 * 3600 * 1000));
-    await draftsRepo.save({ id: 'novo', tenantId: 't1', kind: 'PAYMENT', targetId: null, formJson: '{}' }, new Date(now.getTime() - 3600 * 1000));
-    await draftsRepo.save({ id: 'outro', tenantId: 't2', kind: 'PAYMENT', targetId: null, formJson: '{}' }, now);
+    await draftsRepo.save({ id: 'velho', tenantId: 't1', kind: 'ADD_ITEMS', targetId: null, formJson: '{}' }, new Date(now.getTime() - 73 * 3600 * 1000));
+    await draftsRepo.save({ id: 'novo', tenantId: 't1', kind: 'ADD_ITEMS', targetId: null, formJson: '{}' }, new Date(now.getTime() - 3600 * 1000));
+    await draftsRepo.save({ id: 'outro', tenantId: 't2', kind: 'ADD_ITEMS', targetId: null, formJson: '{}' }, now);
     await draftsRepo.purgeOld(now);
     expect(await draftsRepo.get('velho')).toBeNull();
     expect(await draftsRepo.get('novo')).not.toBeNull();

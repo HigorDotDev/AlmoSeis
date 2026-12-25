@@ -9,13 +9,12 @@ import { useMemo, useState } from 'react';
 
 import { errorMessage } from '@/api/errors';
 import type { Order } from '@/api/types';
-import { Banner, Button, Chip, ConfirmDialog, ConflictSheet, ErrorState, Row, Screen, Section, Skeleton, Text } from '@/components/ui';
+import { Banner, Button, Chip, ConfirmDialog, ErrorState, Row, Screen, Section, Skeleton, Text } from '@/components/ui';
 import { useDraft } from '@/features/drafts/useDraft';
 import { EMPTY_MENU } from '@/features/fixedMenu/fixedMenu';
 import { useFixedMenu } from '@/features/fixedMenu/hooks';
 import { formatBRL } from '@/lib/money';
 import { useIsOnline } from '@/stores/connectivity';
-import { useSession } from '@/stores/session';
 
 import {
   addItemsBody,
@@ -34,11 +33,11 @@ import { fixedMenuAt } from '../priceList';
 import { ALaCarteLineCard, ALaCarteLineSheet, FixedMenuPicker, GroupAddonPicker, lineEditable } from '../aLaCarteComponents';
 import { DraftOffer } from '../formParts';
 import { isDispatched } from '../fulfillment';
-import { summarizeOrder, useAddItems } from '../hooks';
+import { useAddItems } from '../hooks';
+import { useOrderConflict } from '../useOrderConflict';
 
 export function AddALaCarteItems({ order: o }: { order: Order }) {
   const online = useIsOnline();
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
   const fixedMenu = useFixedMenu(false);
   const book = useMemo(() => fixedMenuBook(fixedMenuAt(fixedMenu.data ?? EMPTY_MENU, o.priceList)), [fixedMenu.data, o.priceList]);
   const draft = useDraft<ALaCarteAddItemsForm>('ADD_ITEMS', o.id);
@@ -47,7 +46,7 @@ export function AddALaCarteItems({ order: o }: { order: Order }) {
   const [addonFor, setAddonFor] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [issue, setIssue] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<Order | null>(null);
+  const conflict = useOrderConflict();
   const add = useAddItems(o, draft.draftId, () => router.back());
   const dispatched = isDispatched(o.fulfillmentStatus);
 
@@ -72,7 +71,7 @@ export function AddALaCarteItems({ order: o }: { order: Order }) {
   return (
     <Screen>
       <Stack.Screen options={{ title: `Adicionar itens · #${o.orderNumber}` }} />
-      <DraftOffer offer={draft.offer} timeZone={timeZone} onResume={() => { const d = draft.resume(); if (d) setForm(d); }} onDiscard={() => void draft.discardOffer()} />
+      <DraftOffer offer={draft.offer} onResume={() => { const d = draft.resume(); if (d) setForm(d); }} onDiscard={() => void draft.discardOffer()} />
       {form.lines.length ? (
         <Section title="Para incluir">
           {form.lines.map((l) => (
@@ -138,11 +137,11 @@ export function AddALaCarteItems({ order: o }: { order: Order }) {
         onConfirm={async () => {
           await draft.flush(form);
           const outcome = await add.run({ items, version: o.version });
-          if (outcome.kind === 'conflict') setConflict(outcome.current as Order);
+          conflict.check(outcome);
           if (outcome.kind !== 'unknown' && outcome.kind !== 'ignored') setConfirm(false);
         }}
       />
-      <ConflictSheet visible={conflict !== null} summary={conflict ? summarizeOrder(conflict) : []} onClose={() => setConflict(null)} onRedo={() => setConflict(null)} />
+      {conflict.sheet}
     </Screen>
   );
 }

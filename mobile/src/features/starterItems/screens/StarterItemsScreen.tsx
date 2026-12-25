@@ -4,20 +4,14 @@
  * tem "Pular por agora". A gravação é [I]: tudo ou nada, com a mesma chave no reenvio (08 §8.5).
  */
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { apiRequest } from '@/api/client';
-import { critical } from '@/api/critical';
 import { errorMessage } from '@/api/errors';
-import { qk } from '@/api/queryKeys';
-import type { ImportStarterItemsBody, StarterImport, StarterItem, StarterItems, StarterSection } from '@/api/types';
+import type { StarterItem, StarterSection } from '@/api/types';
 import { Banner, Button, Card, Chip, EmptyState, ErrorState, ItemThumb, MoneyInput, Row, Screen, Section, Skeleton, Text, radius, space, useColors } from '@/components/ui';
-import { ToggleRow } from '@/features/fixedMenu/components';
-import { invalidateForPath } from '@/features/sync/operations';
-import { useCriticalMutation } from '@/features/sync/useCriticalMutation';
+import { ToggleRow } from '@/components/ToggleRow';
 import { formatBRL, toCents } from '@/lib/money';
 import { useCanWrite } from '@/stores/session';
 import { useStarterPrompt } from '@/stores/starterPrompt';
@@ -37,14 +31,13 @@ import {
   visibleSections,
   type Prices,
 } from '../starterItems';
+import { useImportStarterItems, useStarterItems } from '../hooks';
 
 export default function StarterItemsScreen() {
   // Fixo enquanto a tela está aberta: sair limpa a marca.
   const [first] = useState(() => useStarterPrompt.getState().pending);
   const canManage = useCanWrite('catalog.manage');
-  const client = useQueryClient();
-  // Sempre relido ao abrir: o que já está no cardápio muda em outras telas.
-  const bank = useQuery({ queryKey: qk.starterItems, queryFn: async () => (await apiRequest<StarterItems>('GET', '/starter-items')).data, enabled: canManage, staleTime: 0 });
+  const bank = useStarterItems(canManage);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [prices, setPrices] = useState<Prices>({});
   const [showAll, setShowAll] = useState(false);
@@ -63,15 +56,10 @@ export default function StarterItemsScreen() {
   const count = picked.reduce((n, s) => n + s.items.length, 0);
   const needsPrices = picked.some(asksPrice) || asksSiteSale(picked);
 
-  const send = useCriticalMutation<ImportStarterItemsBody, StarterImport>({
-    request: (body) => critical.importStarterItems(body),
-    describe: (body) => `Adicionar ${body.items.length} itens prontos ao cardápio`,
-    onConfirmed: (result) => {
-      invalidateForPath(client, '/starter-items/import');
-      toast(importedText(result.created), 'success');
-      if (result.unlinkedAddonGroups.length > 0) setUnlinked(result.unlinkedAddonGroups);
-      else leave();
-    },
+  const send = useImportStarterItems((result) => {
+    toast(importedText(result.created), 'success');
+    if (result.unlinkedAddonGroups.length > 0) setUnlinked(result.unlinkedAddonGroups);
+    else leave();
   });
 
   const toggle = (codes: string[], on: boolean) =>

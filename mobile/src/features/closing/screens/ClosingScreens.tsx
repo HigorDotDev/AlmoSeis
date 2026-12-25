@@ -30,7 +30,7 @@ import { formatBusinessDate, formatMonth, todayIn } from '@/lib/dates';
 import { formatBRL, fromCents, toCents } from '@/lib/money';
 import { orderTypeNames, paymentMethodNames } from '@/lib/strings';
 import { useIsOnline } from '@/stores/connectivity';
-import { useCanWrite, useSession } from '@/stores/session';
+import { useCanWrite, useSession, useTimeZone } from '@/stores/session';
 
 import { autoRejectWarning, ClosingSummaryView, differenceText, SiteSalesLines, visibleOrderTypeRows } from '../components';
 import { useAddAdjustment, useAddCashMovement, useCashMovements, useClosing, useClosingHistory, useClosingSummary, useFinalizeClosing, useMonthlyClosing } from '../hooks';
@@ -315,7 +315,7 @@ function shiftMonth(month: string, delta: number): string {
 
 export function MonthlyScreen() {
   // O mês do estabelecimento: em UTC, a noite do dia 30 já seria o mês seguinte.
-  const timeZone = useSession((st) => st.me?.tenant.timeZone ?? 'America/Sao_Paulo');
+  const timeZone = useTimeZone();
   const [month, setMonth] = useState(() => todayIn(timeZone).slice(0, 7));
   const monthly = useMonthlyClosing(month);
   const me = useSession((st) => st.me);

@@ -29,7 +29,7 @@ import { useCurrentBusinessDay } from '@/features/businessDay/hooks';
 import { addDays, formatBusinessDate, isoDayOfWeek, todayIn, WEEKDAYS } from '@/lib/dates';
 import { formatBRL } from '@/lib/money';
 import { productKindNames } from '@/lib/strings';
-import { useCanWrite, useSession } from '@/stores/session';
+import { useCanWrite, useTimeZone } from '@/stores/session';
 
 import { toItemInputs, useCloneMenu, useCreateMenu, useCurrentMenu, useMenu, useMenus, useReplaceMenuItems, useUpdateMenuItem } from '../hooks';
 
@@ -72,7 +72,7 @@ export function TodayMenuScreen() {
   const params = useLocalSearchParams<{ menuType?: MenuType }>();
   const [menuType, setMenuType] = useState<MenuType>(params.menuType ?? 'MARMITA');
   const day = useCurrentBusinessDay();
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
+  const timeZone = useTimeZone();
   const current = useCurrentMenu(menuType, !!day.data);
   const date = day.data?.businessDate ?? todayIn(timeZone);
   // Sem expediente aberto, o "cardápio de hoje" é o DAILY da data de hoje.
@@ -125,7 +125,7 @@ export function WeeklyMenuScreen() {
 
 export function MenuHistoryScreen() {
   const [menuType, setMenuType] = useState<MenuType>('MARMITA');
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
+  const timeZone = useTimeZone();
   const today = todayIn(timeZone);
   const menus = useMenus({ menuType, kind: 'DAILY', from: addDays(today, -30), to: addDays(today, 7) });
   const clone = useCloneMenu();

@@ -33,7 +33,7 @@ import {
 } from '@/features/orders/aLaCarte';
 import OrderDetailScreen from '@/features/orders/screens/OrderDetailScreen';
 import NewALaCarteScreen from '@/features/orders/screens/NewALaCarteScreen';
-import { AddItemsScreen } from '@/features/orders/screens/OrderSubScreens';
+import { AddItemsScreen } from '@/features/orders/screens/AddItemsScreen';
 import { ProductionCard } from '@/features/production/screens/ProductionTab';
 import { useConnectivity } from '@/stores/connectivity';
 import { usePendingOps } from '@/stores/pendingOps';

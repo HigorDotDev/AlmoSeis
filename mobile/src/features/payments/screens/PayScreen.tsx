@@ -9,7 +9,6 @@ import {
   Card,
   Chip,
   ConfirmDialog,
-  ConflictSheet,
   KeyValue,
   MoneyInput,
   QuantityStepper,
@@ -28,7 +27,8 @@ import {
 import { useCurrentBusinessDay } from '@/features/businessDay/hooks';
 import { itemWithChildrenCents } from '@/features/orders/aLaCarte';
 import { cashSuggestions } from '@/features/orders/compose';
-import { summarizeOrder, useOrder } from '@/features/orders/hooks';
+import { useOrder } from '@/features/orders/hooks';
+import { useOrderConflict } from '@/features/orders/useOrderConflict';
 import { useSettings } from '@/features/session/hooks';
 import { formatBusinessDate } from '@/lib/dates';
 import { formatBRL, fromCents, splitEvenly, toCents } from '@/lib/money';
@@ -73,7 +73,7 @@ function PayForm({ order: o }: { order: Order }) {
   const [paidParcels, setPaidParcels] = useState<number[]>([]);
   const parcelIndex = paidParcels.length;
   const [confirm, setConfirm] = useState(false);
-  const [conflict, setConflict] = useState<Order | null>(null);
+  const conflict = useOrderConflict();
 
   // Parcelas (RN-009): iguais com o resto nos últimos centavos, ou pela soma dos itens marcados. O saldo já desconta quem
   // pagou, então ele é dividido só entre quem falta.
@@ -115,7 +115,7 @@ function PayForm({ order: o }: { order: Order }) {
     });
     if (outcome.kind === 'conflict') {
       setConfirm(false);
-      setConflict(outcome.current as Order);
+      conflict.check(outcome);
     } else if (outcome.kind !== 'confirmed' && outcome.kind !== 'ignored') setConfirm(false); // o aviso fica na tela
   };
 
@@ -262,7 +262,7 @@ function PayForm({ order: o }: { order: Order }) {
         onCancel={() => setConfirm(false)}
         onConfirm={() => void submit()}
       />
-      <ConflictSheet visible={conflict !== null} summary={conflict ? summarizeOrder(conflict) : []} onClose={() => setConflict(null)} onRedo={() => setConflict(null)} />
+      {conflict.sheet}
     </Screen>
   );
 }

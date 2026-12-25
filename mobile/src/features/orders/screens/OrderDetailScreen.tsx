@@ -11,7 +11,6 @@ import {
   Button,
   Card,
   ConfirmDialog,
-  ConflictSheet,
   Divider,
   ErrorState,
   FulfillmentBadge,
@@ -39,16 +38,17 @@ import { toast } from '@/stores/toast';
 import { gramsToKgLabel } from '@/lib/weight';
 import { useIsOnline } from '@/stores/connectivity';
 import { useBlockedBy } from '@/stores/pendingOps';
-import { useCanWrite, useSession } from '@/stores/session';
+import { useCanWrite, useTimeZone } from '@/stores/session';
 
 import { itemWithChildrenCents } from '../aLaCarte';
 import { orderLabel } from '../components';
 import { changeToCarryText } from '../delivery';
 import { ChangeBelowTotalAlert } from '../deliveryComponents';
 import { isDispatched } from '../fulfillment';
-import { summarizeOrder, useCancelOrder, useOrder, useRemoveItem, useRemoveWeighing, useUpdateItem } from '../hooks';
+import { useCancelOrder, useOrder, useRemoveItem, useRemoveWeighing, useUpdateItem } from '../hooks';
 import { AcceptanceCountdown, acceptanceOutcomeText, AcceptRejectActions, DistanceFeeLine, FulfillmentActions, PhoneLine, WebOrderPaymentInfo } from '../webOrderComponents';
 import { orderNumberLabel } from '../webOrders';
+import { useOrderConflict } from '../useOrderConflict';
 
 /** 08 §8.9 `orders/[id]`. */
 export default function OrderDetailScreen() {
@@ -77,7 +77,7 @@ export default function OrderDetailScreen() {
 }
 
 function OrderHeader({ order: o, pending }: { order: Order; pending: boolean }) {
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
+  const timeZone = useTimeZone();
   const canceled = o.cancellationStatus === 'CANCELED';
   const accepted = o.acceptanceStatus === 'ACCEPTED';
   const dayClosed = useIsDayClosed(o.businessDayId);
@@ -140,7 +140,7 @@ function ChangeToCarry({ order: o }: { order: Order }) {
  * estimado; recusado, expirado ou desistência → o desfecho (o pedido não é venda e não aceita escrita).
  */
 function AcceptanceBlock({ order: o }: { order: Order }) {
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
+  const timeZone = useTimeZone();
   if (o.origin !== 'WEB') return null;
   if (o.acceptanceStatus === 'AWAITING_ACCEPTANCE') {
     return (
@@ -177,7 +177,7 @@ function AcceptanceBlock({ order: o }: { order: Order }) {
 /** Atendimento de entrega/retirada (ADR-0046 item 18), em pedidos do site e do app; uso opcional. */
 function FulfillmentBlock({ order: o }: { order: Order }) {
   const dayClosed = useIsDayClosed(o.businessDayId);
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
+  const timeZone = useTimeZone();
   if (o.acceptanceStatus !== 'ACCEPTED' || o.cancellationStatus !== 'ACTIVE' || o.fulfillmentType === 'DINE_IN' || o.fulfillmentStatus === null) return null;
   const status = o.isReadyForPickup ? READY_FOR_PICKUP : fulfillmentStatusNames[o.fulfillmentStatus];
   const at = o.deliveredAt ?? o.pickedUpAt ?? o.outForDeliveryAt;
@@ -202,14 +202,10 @@ function ItemsBlock({ order: o }: { order: Order }) {
   const editable = canEdit && online && !dayClosed && !o.isPaid && o.cancellationStatus === 'ACTIVE' && o.acceptanceStatus === 'ACCEPTED';
   const [editing, setEditing] = useState<OrderItem | null>(null);
   const [removing, setRemoving] = useState<{ kind: 'item' | 'weighing'; id: string; label: string; combo?: boolean } | null>(null);
-  const [conflict, setConflict] = useState<Order | null>(null);
+  const conflict = useOrderConflict();
   const update = useUpdateItem(o.id);
   const removeItem = useRemoveItem(o.id);
   const removeWeighing = useRemoveWeighing(o.id);
-
-  const onOutcome = (outcome: { kind: string; current?: unknown }) => {
-    if (outcome.kind === 'conflict' && outcome.current) setConflict(outcome.current as Order);
-  };
 
   return (
     <Card>
@@ -254,7 +250,7 @@ function ItemsBlock({ order: o }: { order: Order }) {
             error={update.error}
             onSave={async (body) => {
               const outcome = await update.run({ itemId: editing.id, body, version: o.version });
-              onOutcome(outcome as never);
+              conflict.check(outcome);
               if (outcome.kind === 'confirmed') setEditing(null);
             }}
             onRemove={() => {
@@ -280,11 +276,11 @@ function ItemsBlock({ order: o }: { order: Order }) {
             removing!.kind === 'item'
               ? await removeItem.run({ itemId: removing!.id, version: o.version })
               : await removeWeighing.run({ weighingId: removing!.id, version: o.version });
-          onOutcome(outcome as never);
+          conflict.check(outcome);
           if (outcome.kind === 'confirmed' || outcome.kind === 'conflict') setRemoving(null);
         }}
       />
-      <ConflictSheet visible={conflict !== null} summary={conflict ? summarizeOrder(conflict) : []} onClose={() => setConflict(null)} onRedo={() => setConflict(null)} />
+      {conflict.sheet}
     </Card>
   );
 }

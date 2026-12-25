@@ -1,49 +1,36 @@
 import { router, Stack } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
 import { Banner, Button, Card, ConfirmDialog, IconButton, Row, Screen, Section, Text, TextField, WeightInput } from '@/components/ui';
 import { useProducts } from '@/features/catalog/hooks';
-import { useDraft } from '@/features/drafts/useDraft';
 import { useSettings } from '@/features/session/hooks';
 import { formatBRL } from '@/lib/money';
 import { gramsToKgLabel, previewKiloAmountCents } from '@/lib/weight';
-import { useIsOnline } from '@/stores/connectivity';
-import { usePermission, useSession } from '@/stores/session';
+import { usePermission } from '@/stores/session';
 
 import { beverageLines, buildKiloBody, emptyKiloForm, previewKiloCents, priceBook, type KiloForm } from '../compose';
 import { BeverageGrid, DraftOffer, SubmitFooter } from '../formParts';
-import { useCreateOrder } from '../hooks';
 import { firstIssue, kiloFormSchema } from '../schemas';
+import { useOrderDraftForm, useOrderSubmit } from '../useOrderDraftForm';
 
 /** 08 §8.9 `orders/new/kilo`: mesa e comanda, pesagens em kg → gramas, prévia pelo preço/kg. */
 export default function NewKiloScreen() {
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
-  const online = useIsOnline();
   const canPricing = usePermission('settings.manage');
   const products = useProducts();
   const settings = useSettings();
-  const draft = useDraft<KiloForm>('NEW_ORDER_KILO');
-  const form = useForm<KiloForm>({ defaultValues: emptyKiloForm() });
-  const v = useWatch({ control: form.control }) as KiloForm;
+  const draftForm = useOrderDraftForm<KiloForm>('NEW_ORDER_KILO', emptyKiloForm);
+  const { v, set, offer } = draftForm;
   const [grams, setGrams] = useState<number | null>(null);
   const [inputKey, setInputKey] = useState(0);
-  const [confirming, setConfirming] = useState(false);
   const [issue, setIssue] = useState<string | null>(null);
 
   const pricePerKg = settings.data?.kiloPricePerKg ?? null;
   const book = useMemo(() => priceBook([], products.data), [products.data]);
   const preview = previewKiloCents(v, book, pricePerKg);
   const beverages = (products.data ?? []).filter((p) => p.kind === 'BEVERAGE' && p.isActive && p.isAvailable);
-  const create = useCreateOrder({ draftId: draft.draftId, previewCents: preview, onCreated: (o) => router.replace(`/orders/${o.id}`) });
+  const { askConfirm, footer, dialog } = useOrderSubmit(draftForm, preview, buildKiloBody);
 
-  const { save } = draft;
-  useEffect(() => {
-    if (form.formState.isDirty) save(v);
-  }, [v, save, form.formState.isDirty]);
-
-  const set = <K extends keyof KiloForm>(key: K, value: KiloForm[K]) => form.setValue(key, value as never, { shouldDirty: true });
 
   const addWeighing = () => {
     if (grams === null) return;
@@ -55,20 +42,14 @@ export default function NewKiloScreen() {
   const review = () => {
     const parsed = kiloFormSchema.safeParse(v);
     setIssue(firstIssue(parsed));
-    if (parsed.success) setConfirming(true);
-  };
-
-  const submit = async () => {
-    await draft.flush(v);
-    const outcome = await create.run(buildKiloBody(v));
-    if (outcome.kind !== 'unknown' && outcome.kind !== 'ignored') setConfirming(false);
+    if (parsed.success) askConfirm();
   };
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: 'Nova comanda (quilo)' }} />
       <Screen>
-        <DraftOffer offer={draft.offer} timeZone={timeZone} onResume={() => { const d = draft.resume(); if (d) form.reset(d); }} onDiscard={() => void draft.discardOffer()} />
+        <DraftOffer {...offer} />
         {!pricePerKg && settings.isSuccess ? (
           <Banner tone="warning" text="Configure o preço do quilo antes de registrar pesagens." action={canPricing ? { label: 'Configurar preços', onPress: () => router.push('/menu/pricing') } : undefined} />
         ) : null}
@@ -101,10 +82,9 @@ export default function NewKiloScreen() {
         {issue ? <Banner tone="danger" text={issue} /> : null}
       </Screen>
 
-      <SubmitFooter previewCents={preview} label="Registrar comanda" online={online} loading={create.busy} unknown={create.state === 'unknown'} error={create.error} onPress={review} />
+      <SubmitFooter {...footer} label="Registrar comanda" onPress={review} />
 
       <ConfirmDialog
-        visible={confirming}
         title="Registrar comanda?"
         lines={[
           { label: 'Mesa / comanda', value: [v.tableLabel && `Mesa ${v.tableLabel}`, v.tabNumber && `Comanda ${v.tabNumber}`].filter(Boolean).join(' · ') },
@@ -113,9 +93,7 @@ export default function NewKiloScreen() {
           { label: 'Prévia do total', value: formatBRL(preview) },
         ]}
         confirmLabel={`Registrar ${formatBRL(preview)}`}
-        {...create.dialog}
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => void submit()}
+        {...dialog}
       />
     </KeyboardAvoidingView>
   );

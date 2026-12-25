@@ -4,7 +4,7 @@ import { Controller } from 'react-hook-form';
 import type { TextInputProps } from 'react-native';
 
 import type { ApiError } from '@/api/errors';
-import { MoneyInput, TextField } from '@/components/ui';
+import { TextField } from '@/components/ui';
 
 export function FormTextField<T extends FieldValues>({
   control,
@@ -34,18 +34,6 @@ export function FormTextField<T extends FieldValues>({
           onBlur={field.onBlur}
           error={fieldState.error?.message ?? serverError}
         />
-      )}
-    />
-  );
-}
-
-export function FormMoneyField<T extends FieldValues>({ control, name, label, serverError }: { control: Control<T>; name: FieldPath<T>; label: string; serverError?: string }) {
-  return (
-    <Controller
-      control={control}
-      name={name}
-      render={({ field, fieldState }) => (
-        <MoneyInput label={label} value={(field.value as string | null) ?? '0.00'} onChange={field.onChange} error={fieldState.error?.message ?? serverError} />
       )}
     />
   );

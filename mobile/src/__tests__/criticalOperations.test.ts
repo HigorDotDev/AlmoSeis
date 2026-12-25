@@ -43,7 +43,7 @@ const header = (i: number, name: string) => (calls[i]!.init.headers as Record<st
 
 describe('runCritical', () => {
   it('grava a pendência antes de enviar e apaga pendência e rascunho no 2xx', async () => {
-    memory.drafts.set('d1', { id: 'd1', tenantId: TENANT, kind: 'PAYMENT', targetId: 'o1', formJson: '{}', updatedAt: '' });
+    memory.drafts.set('d1', { id: 'd1', tenantId: TENANT, kind: 'ADD_ITEMS', targetId: 'o1', formJson: '{}', updatedAt: '' });
     handler = () => {
       // No momento do envio a pendência já existe (sobrevive a o app morrer no meio).
       expect([...memory.ops.values()][0]).toMatchObject({ status: 'SENDING', path: '/orders/o1/payments', ifMatch: 4 });
@@ -58,7 +58,7 @@ describe('runCritical', () => {
   });
 
   it('4xx de negócio: sem pendência, rascunho fica', async () => {
-    memory.drafts.set('d1', { id: 'd1', tenantId: TENANT, kind: 'PAYMENT', targetId: 'o1', formJson: '{}', updatedAt: '' });
+    memory.drafts.set('d1', { id: 'd1', tenantId: TENANT, kind: 'ADD_ITEMS', targetId: 'o1', formJson: '{}', updatedAt: '' });
     handler = () => respond(422, { errorCode: 'PaymentExceedsBalance', balance: '20.00' });
     const outcome = await runCritical({ tenantId: TENANT, employeeId: EMP, request: payment(), description: 'Pagamento', draftId: 'd1' });
     expect(outcome.kind).toBe('rejected');

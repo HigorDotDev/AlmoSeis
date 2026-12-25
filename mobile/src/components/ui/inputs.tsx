@@ -9,10 +9,6 @@ import { gramsToKgLabel, kgInputToGrams, MAX_WEIGHT_GRAMS } from '@/lib/weight';
 import { Text } from './primitives';
 import { font, radius, space, TOUCH, useColors } from './theme';
 
-export function MoneyText({ value, style, strong }: { value: MoneyString; style?: object; strong?: boolean }) {
-  return <Text style={[strong ? { fontWeight: '700' } : null, style]}>{formatBRL(value)}</Text>;
-}
-
 /**
  * Teclado numérico, digitação da direita para a esquerda em centavos ("3550" → R$ 35,50). Devolve `MoneyString`.
  */

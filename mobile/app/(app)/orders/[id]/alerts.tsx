@@ -1,1 +1,1 @@
-export { AlertsScreen as default } from '@/features/orders/screens/OrderSubScreens';
+export { AlertsScreen as default } from '@/features/orders/screens/OrderAlertsScreen';

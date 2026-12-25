@@ -197,10 +197,7 @@ export function useCanWrite(permission?: Permission): boolean {
   return useSession((s) => !s.readOnly && (permission === undefined || hasPermission(s.me, permission)));
 }
 
-export function useMe(): Me {
-  const me = useSession((s) => s.me);
-  if (!me) {
-    throw new Error('useMe fora de uma sessão.');
-  }
-  return me;
+/** Fuso do estabelecimento: todo horário na tela sai nele (08 §8.12). */
+export function useTimeZone(): string {
+  return useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
 }

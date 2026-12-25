@@ -1,35 +1,27 @@
-import { router, Stack } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Stack } from 'expo-router';
+import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
 import type { MenuItem } from '@/api/types';
 import { BottomSheet, Banner, Button, Card, ConfirmDialog, IconButton, QuantityStepper, Row, Screen, Section, Text, TextField, space } from '@/components/ui';
 import { useProducts } from '@/features/catalog/hooks';
-import { useDraft } from '@/features/drafts/useDraft';
 import { useCurrentMenu } from '@/features/menu/hooks';
 import { formatBRL } from '@/lib/money';
 import { newKey } from '@/lib/ids';
-import { useIsOnline } from '@/stores/connectivity';
-import { useSession } from '@/stores/session';
 
 import { MenuMissingCard } from '../components';
 import { beverageLines, buildPfBody, emptyPfForm, pfLineCents, previewPfCents, priceBook, type PfForm, type PfLine } from '../compose';
 import { AddonPicker, BeverageGrid, DraftOffer, SubmitFooter } from '../formParts';
-import { useCreateOrder } from '../hooks';
 import { firstIssue, pfFormSchema } from '../schemas';
+import { useOrderDraftForm, useOrderSubmit } from '../useOrderDraftForm';
 
 /** 08 §8.9 `orders/new/pf`: mesa, pratos do cardápio PF com preço, bebidas, "Abrir mesa". */
 export default function NewPfScreen() {
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
-  const online = useIsOnline();
   const products = useProducts();
   const menu = useCurrentMenu('PF');
-  const draft = useDraft<PfForm>('NEW_ORDER_PF');
-  const form = useForm<PfForm>({ defaultValues: emptyPfForm() });
-  const v = useWatch({ control: form.control }) as PfForm;
+  const draftForm = useOrderDraftForm<PfForm>('NEW_ORDER_PF', emptyPfForm);
+  const { v, set, offer } = draftForm;
   const [editing, setEditing] = useState<PfLine | null>(null);
-  const [confirming, setConfirming] = useState(false);
   const [issue, setIssue] = useState<string | null>(null);
 
   const book = useMemo(() => priceBook([], products.data, menu.data?.menu), [products.data, menu.data]);
@@ -37,14 +29,8 @@ export default function NewPfScreen() {
   const dishes = (menu.data?.menu?.items ?? []).filter((i) => i.section === 'MAIN_DISH');
   const beverages = (products.data ?? []).filter((p) => p.kind === 'BEVERAGE' && p.isActive && p.isAvailable);
   const addons = (products.data ?? []).filter((p) => p.kind === 'ADDON' && p.isActive && p.isAvailable);
-  const create = useCreateOrder({ draftId: draft.draftId, previewCents: preview, onCreated: (o) => router.replace(`/orders/${o.id}`) });
+  const { askConfirm, footer, dialog } = useOrderSubmit(draftForm, preview, buildPfBody);
 
-  const { save } = draft;
-  useEffect(() => {
-    if (form.formState.isDirty) save(v);
-  }, [v, save, form.formState.isDirty]);
-
-  const set = <K extends keyof PfForm>(key: K, value: PfForm[K]) => form.setValue(key, value as never, { shouldDirty: true });
   const qtyOf = (dish: MenuItem) => v.lines.filter((l) => l.productId === dish.productId).reduce((s, l) => s + l.quantity, 0);
   const addDish = (dish: MenuItem) => set('lines', [...v.lines, { key: newKey(), productId: dish.productId, quantity: 1, notes: '', addons: [] }]);
   const saveLine = (line: PfLine) => set('lines', v.lines.map((l) => (l.key === line.key ? line : l)));
@@ -52,13 +38,7 @@ export default function NewPfScreen() {
   const review = () => {
     const parsed = pfFormSchema.safeParse(v);
     setIssue(firstIssue(parsed));
-    if (parsed.success) setConfirming(true);
-  };
-
-  const submit = async () => {
-    await draft.flush(v);
-    const outcome = await create.run(buildPfBody(v));
-    if (outcome.kind !== 'unknown' && outcome.kind !== 'ignored') setConfirming(false);
+    if (parsed.success) askConfirm();
   };
 
   const name = (productId: string) => book.products.get(productId)?.name ?? '?';
@@ -67,7 +47,7 @@ export default function NewPfScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: 'Nova mesa (PF)' }} />
       <Screen>
-        <DraftOffer offer={draft.offer} timeZone={timeZone} onResume={() => { const d = draft.resume(); if (d) form.reset(d); }} onDiscard={() => void draft.discardOffer()} />
+        <DraftOffer {...offer} />
         {menu.data?.missing ? <MenuMissingCard menuType="PF" sources={menu.data.missing.sources} businessDate={menu.data.missing.businessDate} /> : null}
         <Row>
           <View style={{ flex: 1 }}>
@@ -116,7 +96,7 @@ export default function NewPfScreen() {
         {issue ? <Banner tone="danger" text={issue} /> : null}
       </Screen>
 
-      <SubmitFooter previewCents={preview} label="Abrir mesa" online={online} loading={create.busy} unknown={create.state === 'unknown'} error={create.error} onPress={review} />
+      <SubmitFooter {...footer} label="Abrir mesa" onPress={review} />
 
       <BottomSheet visible={editing !== null} title={editing ? `PF ${name(editing.productId)}` : ''} onClose={() => setEditing(null)} footer={<Button title="Salvar" onPress={() => { if (editing) saveLine(editing); setEditing(null); }} />}>
         {editing ? (
@@ -128,7 +108,6 @@ export default function NewPfScreen() {
       </BottomSheet>
 
       <ConfirmDialog
-        visible={confirming}
         title="Abrir mesa?"
         lines={[
           { label: 'Mesa / comanda', value: [v.tableLabel && `Mesa ${v.tableLabel}`, v.tabNumber && `Comanda ${v.tabNumber}`].filter(Boolean).join(' · ') },
@@ -137,9 +116,7 @@ export default function NewPfScreen() {
           { label: 'Prévia do total', value: formatBRL(preview) },
         ]}
         confirmLabel={`Abrir mesa · ${formatBRL(preview)}`}
-        {...create.dialog}
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => void submit()}
+        {...dialog}
       />
     </KeyboardAvoidingView>
   );

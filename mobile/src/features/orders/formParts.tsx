@@ -7,10 +7,12 @@ import { Banner, Button, Card, QuantityStepper, Row, SyncStatePill, Text, radius
 import type { Draft } from '@/db/schema';
 import { formatBRL } from '@/lib/money';
 import { formatTime } from '@/lib/dates';
+import { useTimeZone } from '@/stores/session';
 
 import type { AddonLine } from './compose';
 
-export function DraftOffer({ offer, timeZone, onResume, onDiscard }: { offer: Draft | null; timeZone: string; onResume: () => void; onDiscard: () => void }) {
+export function DraftOffer({ offer, onResume, onDiscard }: { offer: Draft | null; onResume: () => void; onDiscard: () => void }) {
+  const timeZone = useTimeZone();
   if (!offer) return null;
   return (
     <Card>

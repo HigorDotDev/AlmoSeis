@@ -29,7 +29,7 @@ import { formatDateTime } from '@/lib/dates';
 import { formatPhone } from '@/lib/phone';
 import { roleNames } from '@/lib/strings';
 import { useBaseVersion } from '@/lib/useBaseVersion';
-import { useSession } from '@/stores/session';
+import { useSession, useTimeZone } from '@/stores/session';
 
 import { useDevices, useEmployee, useEmployeeMutations, useEmployees, useInvitations, useInvite, useRevokeDevice, useRevokeInvitation } from '../hooks';
 
@@ -89,7 +89,7 @@ export function EmployeeDetailScreen() {
 
 function EmployeeDetail({ employee: e, mutations: m, onConflict }: { employee: Employee; mutations: ReturnType<typeof useEmployeeMutations>; onConflict: () => void }) {
   const base = useBaseVersion(e.version);
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
+  const timeZone = useTimeZone();
   const [name, setName] = useState(e.displayName);
   const [roles, setRoles] = useState<Role[]>(e.roles);
   const [confirm, setConfirm] = useState<'deactivate' | 'reactivate' | null>(null);
@@ -157,7 +157,7 @@ function EmployeeDetail({ employee: e, mutations: m, onConflict }: { employee: E
 }
 
 export function InviteScreen() {
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
+  const timeZone = useTimeZone();
   const tenantName = useSession((s) => s.me?.tenant.name ?? '');
   const [roles, setRoles] = useState<Role[]>(['ATTENDANT']);
   const invite = useInvite();
@@ -256,7 +256,7 @@ const permissionText: Record<string, string> = {
 };
 
 export function DevicesScreen() {
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
+  const timeZone = useTimeZone();
   const devices = useDevices();
   const revoke = useRevokeDevice();
   const register = useRegisterSharedDevice();

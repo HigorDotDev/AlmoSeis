@@ -1,1 +1,1 @@
-export { EditOrderScreen as default } from '@/features/orders/screens/OrderSubScreens';
+export { EditOrderScreen as default } from '@/features/orders/screens/EditOrderScreen';

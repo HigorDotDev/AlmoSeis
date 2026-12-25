@@ -7,7 +7,7 @@ import { Card, Divider, KeyValue, Row, Text, space, useColors } from '@/componen
 import { formatDateTime } from '@/lib/dates';
 import { formatBRL, toCents, type MoneyString } from '@/lib/money';
 import { orderTypeNames, paymentMethodNames } from '@/lib/strings';
-import { useSession } from '@/stores/session';
+import { useSession, useTimeZone } from '@/stores/session';
 
 /**
  * "Vendido pelo site" e "Taxa de entrega do site" (ADR-0057 item 12, complementado em 2026-11-23, M1): o primeiro é
@@ -85,7 +85,7 @@ export function visibleOrderTypeRows<T extends { orderType: OrderType; sold: Mon
 
 export function ClosingSummaryView({ summary: s }: { summary: ClosingSummary }) {
   const c = useColors();
-  const timeZone = useSession((st) => st.me?.tenant.timeZone ?? 'America/Sao_Paulo');
+  const timeZone = useTimeZone();
   const me = useSession((st) => st.me);
   const rows = visibleOrderTypeRows(s.byOrderType, me);
   const total = s.byOrderType.reduce(

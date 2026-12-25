@@ -4,6 +4,7 @@
  */
 import { tenantApi } from '@/api/endpoints/tenant';
 import type { TenantImageKind } from '@/api/types';
+import { uploadImageFile } from '@/api/uploadImage';
 
 /** Proporção (largura/altura) e largura final. A logo mantém a proporção e a transparência. */
 export const IMAGE_SPECS: Record<TenantImageKind, { ratio: number | null; width: number; format: 'jpeg' | 'png' }> = {
@@ -31,9 +32,5 @@ export async function uploadTenantImage(kind: TenantImageKind, uri: string): Pro
   const rendered = await context.renderAsync();
   const saved = await rendered.saveAsync(spec.format === 'png' ? { format: SaveFormat.PNG } : { compress: 0.82, format: SaveFormat.JPEG });
 
-  const blob = await (await fetch(saved.uri)).blob();
-  const upload = (await tenantApi.imageUpload(kind, `image/${spec.format}`, blob.size)).data;
-  const put = await fetch(upload.uploadUrl, { method: upload.method, headers: upload.headers, body: blob });
-  if (!put.ok) throw new Error(`Falha no envio da imagem (${put.status}).`);
-  return upload.storageKey;
+  return uploadImageFile(saved.uri, `image/${spec.format}`, (contentType, size) => tenantApi.imageUpload(kind, contentType, size));
 }

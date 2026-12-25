@@ -28,7 +28,7 @@ import { formatBRL } from '@/lib/money';
 import { fulfillmentNames } from '@/lib/strings';
 import { formatTime } from '@/lib/dates';
 import { useBlockedBy } from '@/stores/pendingOps';
-import { usePermission, useSession } from '@/stores/session';
+import { usePermission, useSession, useTimeZone } from '@/stores/session';
 
 import { ChangeBelowTotalAlert, ExpectedPaymentLine } from './deliveryComponents';
 import { FulfillmentActions } from './webOrderComponents';
@@ -46,7 +46,7 @@ export function orderLabel(o: Pick<OrderSummary, 'customerName' | 'tableLabel' |
  * Pedido do site leva o selo "Site"; entrega/retirada mostra o selo de atendimento e o próximo passo (ADR-0046).
  */
 export function OrderCard({ order }: { order: OrderSummary }) {
-  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
+  const timeZone = useTimeZone();
   const pending = useBlockedBy(`/orders/${order.id}`);
   const canceled = order.cancellationStatus === 'CANCELED';
   return (

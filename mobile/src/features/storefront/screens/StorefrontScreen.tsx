@@ -6,7 +6,7 @@
  */
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Switch, View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { errorMessage, isApiError } from '@/api/errors';
 import type { DeliveryFeeMode, Storefront, UpdateStorefrontBody } from '@/api/types';
@@ -26,6 +26,7 @@ import {
   space,
   useColors,
 } from '@/components/ui';
+import { ToggleRow } from '@/components/ToggleRow';
 import { PUBLIC_PAGE_BASE_URL } from '@/config';
 import { useMarmitaSizes } from '@/features/catalog/hooks';
 import { useFixedMenu } from '@/features/fixedMenu/hooks';
@@ -460,22 +461,6 @@ function LinkSection({ storefront: s, url }: { storefront: Storefront; url: stri
         ) : null}
       </Card>
     </Section>
-  );
-}
-
-function ToggleRow({ label, hint, value, disabled, onChange }: { label: string; hint?: string; value: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <Row style={{ justifyContent: 'space-between', minHeight: 48 }}>
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontWeight: '600' }}>{label}</Text>
-        {hint ? (
-          <Text variant="small" muted>
-            {hint}
-          </Text>
-        ) : null}
-      </View>
-      <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} />
-    </Row>
   );
 }
 
