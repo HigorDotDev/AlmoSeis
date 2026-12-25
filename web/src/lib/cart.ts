@@ -597,12 +597,13 @@ export function expectedTotal(preview: CartPreview): string {
  * Cardápio fixo: sai a linha cujo prato, tamanho, bebida, sabor ou combo saiu (o sabor é escolha obrigatória); os
  * adicionais que saíram são tirados do prato e das partes do combo.
  */
-export function applyCartChanged(cart: Cart, recalculated: RecalculatedCart): Cart {
-  const unavailableIndexes = new Set(recalculated.items.filter((i) => !i.available).map((i) => i.index));
+export function applyCartChanged(cart: Cart, recalculated: RecalculatedCart, sentLineIds: string[]): Cart {
+  // O `index` da API é a posição no carrinho **enviado**; o de agora pode ter mudado (outra aba, item removido).
+  const unavailableIds = new Set(recalculated.items.filter((i) => !i.available).map((i) => sentLineIds[i.index]));
   const gone = new Set(recalculated.unavailableProductIds);
   const lines: CartLine[] = [];
-  cart.lines.forEach((line, index) => {
-    if (unavailableIndexes.has(index)) return;
+  cart.lines.forEach((line) => {
+    if (unavailableIds.has(line.id)) return;
     switch (line.kind) {
       case 'FIXED_DISH':
         if (gone.has(line.dishId) || (line.sizeId && gone.has(line.sizeId))) return;

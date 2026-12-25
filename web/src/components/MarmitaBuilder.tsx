@@ -32,7 +32,6 @@ export function MarmitaBuilder({ menu, limits, readOnly, onAdd, title = 'Monte s
   const [addons, setAddons] = useState<Record<string, number>>({});
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState('');
-  const [announcement, setAnnouncement] = useState('');
   const [showMissingMain, setShowMissingMain] = useState(false);
 
   // Algo acabou desde a escolha: tira da montagem em andamento.
@@ -67,7 +66,6 @@ export function MarmitaBuilder({ menu, limits, readOnly, onAdd, title = 'Monte s
       return;
     }
     if (!onAdd({ ...line, id: newLineId(), notes: notes.trim() })) return;
-    setAnnouncement(`${quantity > 1 ? `${quantity} marmitas adicionadas` : 'Marmita adicionada'} ao pedido.`);
     setMainIds([]);
     setSideIds(initialSides(menu));
     setAddons({});
@@ -209,9 +207,6 @@ export function MarmitaBuilder({ menu, limits, readOnly, onAdd, title = 'Monte s
           Adicionar ao pedido · <span className="price">{formatBRL(preview.lineCents)}</span>
         </button>
       </div>
-      <p className="visually-hidden" aria-live="polite">
-        {announcement}
-      </p>
     </section>
   );
 }

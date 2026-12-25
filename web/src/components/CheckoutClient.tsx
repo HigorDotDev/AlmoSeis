@@ -14,6 +14,7 @@ import {
   removeLine,
   setQuantity,
   validateCart,
+  type Cart,
   type CartIssue,
 } from '@/lib/cart';
 import {
@@ -72,6 +73,13 @@ const INITIAL_FORM: CheckoutForm = {
   website: '',
 };
 
+/** Campos do formulário com outro nome no corpo da API (a chave dos erros). */
+const ERROR_KEYS: Partial<Record<keyof CheckoutForm, string>> = {
+  name: 'customerName',
+  phone: 'customerPhone',
+  paymentMethod: 'expectedPaymentMethod',
+};
+
 function FieldError({ id, message }: { id: string; message: string | undefined }) {
   if (!message) return null;
   return (
@@ -90,12 +98,13 @@ export function CheckoutClient({ initialStore }: { initialStore: PublicStore }) 
   const [form, setForm] = useState<CheckoutForm>(INITIAL_FORM);
   const [remember, setRemember] = useState(true);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [lineErrors, setLineErrors] = useState<Record<number, string>>({});
+  /** Por `id` da linha: a posição muda quando o cliente tira um item. */
+  const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
   /** 422 em `items` ou `orderType` (um tipo por pedido, pelo menos 1 prato ou combo). */
   const [itemsError, setItemsError] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: 'danger' | 'warning' | 'success'; text: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [cartChanged, setCartChanged] = useState<RecalculatedCart | null>(null);
+  const [cartChanged, setCartChanged] = useState<{ cart: RecalculatedCart; sentLineIds: string[] } | null>(null);
   const [quoteChanged, setQuoteChanged] = useState<DeliveryQuote | null>(null);
   const [retryUntil, setRetryUntil] = useState<number | null>(null);
   const [quoteRetryUntil, setQuoteRetryUntil] = useState<number | null>(null);
@@ -179,8 +188,19 @@ export function CheckoutClient({ initialStore }: { initialStore: PublicStore }) 
 
   function setField<K extends keyof CheckoutForm>(key: K, value: CheckoutForm[K]) {
     setForm((f) => ({ ...f, [key]: value }));
-    setErrors((e) => ({ ...e, [key === 'name' ? 'customerName' : key === 'phone' ? 'customerPhone' : key]: undefined }));
+    setErrors((e) => ({ ...e, [ERROR_KEYS[key] ?? key]: undefined }));
     if (key === 'fulfillmentType') setOfferPickup(false);
+  }
+
+  /** Mexeu nos itens: o recálculo e os erros da API eram do carrinho de antes. */
+  function editCart(change: (c: Cart) => Cart) {
+    update(change);
+    setLineErrors({});
+    setItemsError(null);
+    if (cartChanged) {
+      setCartChanged(null);
+      setMessage(null);
+    }
   }
 
   function setAddress<K extends keyof DeliveryAddressInput>(key: K, value: string) {
@@ -261,6 +281,7 @@ export function CheckoutClient({ initialStore }: { initialStore: PublicStore }) 
       return;
     }
 
+    const sentLineIds = cart.lines.map((l) => l.id);
     const body = buildOrderRequest(form, cart, preview);
     const bodyJson = JSON.stringify(body);
     // Mesma chave em todo reenvio do mesmo corpo, inclusive depois de recarregar a página (§6.19). Corpo diferente
@@ -303,7 +324,7 @@ export function CheckoutClient({ initialStore }: { initialStore: PublicStore }) 
     const outcome = interpretSubmitFailure(result);
     switch (outcome.kind) {
       case 'cartChanged':
-        setCartChanged(outcome.cart);
+        setCartChanged({ cart: outcome.cart, sentLineIds });
         setMessage({ tone: 'warning', text: outcome.message });
         void refresh();
         break;
@@ -329,7 +350,7 @@ export function CheckoutClient({ initialStore }: { initialStore: PublicStore }) 
           fields.deliveryQuoteId ??= 'Calcule a entrega de novo.';
         }
         setErrors(fields);
-        setLineErrors(items);
+        setLineErrors(Object.fromEntries(Object.entries(items).map(([index, text]) => [sentLineIds[Number(index)] ?? index, text])));
         setMessage({ tone: 'danger', text: outcome.message });
         break;
       }
@@ -381,7 +402,7 @@ export function CheckoutClient({ initialStore }: { initialStore: PublicStore }) 
 
   async function confirmCartChanged() {
     if (!cartChanged) return;
-    update((c) => applyCartChanged(c, cartChanged));
+    update((c) => applyCartChanged(c, cartChanged.cart, cartChanged.sentLineIds));
     setCartChanged(null);
     await refresh();
     setMessage({ tone: 'success', text: 'Pedido atualizado. Confira os valores e toque em "Enviar pedido".' });
@@ -436,7 +457,7 @@ export function CheckoutClient({ initialStore }: { initialStore: PublicStore }) 
         </div>
       )}
 
-      <div ref={messageRef} tabIndex={-1} aria-live="assertive">
+      <div ref={messageRef} tabIndex={-1}>
         {message && (
           <div className={`notice notice-${message.tone}`} role={message.tone === 'danger' ? 'alert' : 'status'}>
             {message.text}
@@ -450,7 +471,7 @@ export function CheckoutClient({ initialStore }: { initialStore: PublicStore }) 
           <h2 id="cart-changed-title">Seu pedido mudou</h2>
           <p>Confira os itens e os valores atualizados pelo restaurante:</p>
           <ul className="list">
-            {cartChanged.items.map((item) => (
+            {cartChanged.cart.items.map((item) => (
               <li key={item.index} className="row-between">
                 <span>
                   {item.name}
@@ -467,7 +488,7 @@ export function CheckoutClient({ initialStore }: { initialStore: PublicStore }) 
           </ul>
           <p className="row-between">
             <strong>Novo total</strong>
-            <span className="price">{formatApiMoney(cartChanged.totalAmount)}</span>
+            <span className="price">{formatApiMoney(cartChanged.cart.totalAmount)}</span>
           </p>
           <div className="stack">
             <button type="button" className="btn btn-primary btn-block" onClick={confirmCartChanged}>
@@ -511,16 +532,16 @@ export function CheckoutClient({ initialStore }: { initialStore: PublicStore }) 
                     {describeIssue(issue)}
                   </p>
                 ))}
-                {lineErrors[index] && <p className="field-error">{lineErrors[index]}</p>}
+                {lineErrors[line.id] && <p className="field-error">{lineErrors[line.id]}</p>}
                 <div className="row-between">
                   <Stepper
                     label={title}
                     value={line.quantity}
                     min={1}
                     max={store.limits.maxQuantityPerLine}
-                    onChange={(q) => update((c) => setQuantity(c, line.id, q, store.limits.maxQuantityPerLine))}
+                    onChange={(q) => editCart((c) => setQuantity(c, line.id, q, store.limits.maxQuantityPerLine))}
                   />
-                  <button type="button" className="btn-link" onClick={() => update((c) => removeLine(c, line.id))}>
+                  <button type="button" className="btn-link" onClick={() => editCart((c) => removeLine(c, line.id))}>
                     Remover <span className="visually-hidden">{title}</span>
                   </button>
                 </div>

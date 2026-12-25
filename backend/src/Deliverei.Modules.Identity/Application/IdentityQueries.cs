@@ -101,14 +101,15 @@ internal sealed class TenantCalendar(AppDbContext db, ITenantContext tenant, Tim
 {
     public async Task<DateOnly> TodayAsync(CancellationToken cancellationToken)
     {
-        var tenantId = tenant.TenantId ?? throw new InvalidOperationException("Data local sem tenant.");
-        var timeZone = await db.Set<Tenant>().AsNoTracking()
-            .Where(t => t.Id == tenantId)
-            .Select(t => t.TimeZone)
-            .SingleAsync(cancellationToken);
-
+        var timeZone = await TimeZoneAsync(cancellationToken);
         var local = TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timeZone));
         return DateOnly.FromDateTime(local.DateTime);
+    }
+
+    public Task<string> TimeZoneAsync(CancellationToken cancellationToken)
+    {
+        var tenantId = tenant.TenantId ?? throw new InvalidOperationException("Data local sem tenant.");
+        return db.Set<Tenant>().AsNoTracking().Where(t => t.Id == tenantId).Select(t => t.TimeZone).SingleAsync(cancellationToken);
     }
 }
 

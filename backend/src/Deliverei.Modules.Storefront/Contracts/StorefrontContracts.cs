@@ -199,7 +199,8 @@ public sealed record PublicStoreDto(
     DateOnly? BusinessDate,
     PublicMenuDto? Menu,
     PublicFixedMenuDto? FixedMenu,
-    PublicOrderLimitsDto Limits);
+    PublicOrderLimitsDto Limits,
+    string TimeZone);
 
 public sealed record GetPublicStoreQuery(string Slug);
 
@@ -287,6 +288,7 @@ public sealed record StorefrontOrderingContext(
     bool PickupAvailable,
     bool DeliveryAvailable,
     DateOnly? BusinessDate,
+    string TimeZone,
     int SettingsVersion = 0,
     IReadOnlyList<StoreSection>? Sections = null)
 {

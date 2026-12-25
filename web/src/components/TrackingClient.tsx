@@ -173,11 +173,11 @@ export function TrackingClient({ slug, token, justSubmitted }: Props) {
         <h1 className="status-title">{TRACKING_STATUS_TEXT[data.status]}</h1>
         <p className="muted">
           Pedido de {data.customerFirstName}
-          {data.orderNumber != null && <> · nº {data.orderNumber}</>} · enviado às {formatTime(data.submittedAt)}
+          {data.orderNumber != null && <> · nº {data.orderNumber}</>} · enviado às {formatTime(data.submittedAt, data.store.timeZone)}
         </p>
 
         {data.status === 'AWAITING_ACCEPTANCE' && data.acceptanceDeadline && (
-          <p>O restaurante tem até as {formatTime(data.acceptanceDeadline)} para confirmar.</p>
+          <p>O restaurante tem até as {formatTime(data.acceptanceDeadline, data.store.timeZone)} para confirmar.</p>
         )}
         {data.estimatedReadyMinutes != null && !isFinal && data.acceptanceStatus === 'ACCEPTED' && (
           <p>Tempo estimado: {data.estimatedReadyMinutes} min.</p>
@@ -237,7 +237,7 @@ export function TrackingClient({ slug, token, justSubmitted }: Props) {
         <ol className="timeline">
           {data.timeline.map((t, i) => (
             <li key={`${t.step}-${i}`}>
-              <strong>{TIMELINE_TEXT[t.step] ?? t.step}</strong> <span className="muted">· {formatTime(t.at)}</span>
+              <strong>{TIMELINE_TEXT[t.step] ?? t.step}</strong> <span className="muted">· {formatTime(t.at, data.store.timeZone)}</span>
             </li>
           ))}
         </ol>
@@ -322,7 +322,7 @@ export function TrackingClient({ slug, token, justSubmitted }: Props) {
             {data.expectedPaymentMethod === 'CASH' && data.changeFor && <> · troco para {formatApiMoney(data.changeFor)}</>}
           </p>
         )}
-        <p className="muted small">Este link vale até {formatDateTime(data.trackingExpiresAt)}.</p>
+        <p className="muted small">Este link vale até {formatDateTime(data.trackingExpiresAt, data.store.timeZone)}.</p>
       </section>
 
       <dialog ref={dialog} aria-labelledby="desistir-title">

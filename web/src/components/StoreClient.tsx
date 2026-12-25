@@ -186,7 +186,7 @@ export function StoreClient({ initialStore }: { initialStore: PublicStore }) {
               {ongoing.map((o) => (
                 <li key={o.trackingToken}>
                   <Link href={`/${store.slug}/pedido/${o.trackingToken}`}>
-                    Pedido das {formatTime(o.submittedAt)} · {formatApiMoney(o.totalAmount)}
+                    Pedido das {formatTime(o.submittedAt, store.timeZone)} · {formatApiMoney(o.totalAmount)}
                   </Link>
                 </li>
               ))}

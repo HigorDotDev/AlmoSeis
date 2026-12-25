@@ -145,6 +145,9 @@ public interface IEmployeeDirectory
 public interface ITenantCalendar
 {
     Task<DateOnly> TodayAsync(CancellationToken cancellationToken);
+
+    /// Nome IANA do fuso do tenant ("America/Sao_Paulo").
+    Task<string> TimeZoneAsync(CancellationToken cancellationToken);
 }
 
 /// Configuração operacional do tenant corrente (06 §6.4): preço do quilo, taxa padrão e formas de pagamento.

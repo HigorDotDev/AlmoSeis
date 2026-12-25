@@ -740,7 +740,7 @@ internal static class WebOrderTracking
         var etag = $"\"{order.Version}-{UpperSnakeEnumConverter<TrackingStatus>.ToText(status)}-{store.SettingsVersion}-{store.Slug}\"";
         return new WebOrderTrackingDto(
             order.Version,
-            new TrackingStoreDto(store.Slug, store.PublicName, store.ContactPhone, address),
+            new TrackingStoreDto(store.Slug, store.PublicName, store.ContactPhone, address, store.TimeZone),
             order.OrderNumber,
             order.CreatedAt,
             status,

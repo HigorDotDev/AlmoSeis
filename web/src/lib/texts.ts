@@ -109,24 +109,26 @@ export function formatAddress(address: PublicAddress | null | undefined): string
   return [first, second].filter(Boolean).join(' · ');
 }
 
-const TIME_ZONE = 'America/Sao_Paulo';
+/** API anterior ao campo `timeZone` do perfil e do acompanhamento. */
+const DEFAULT_TIME_ZONE = 'America/Sao_Paulo';
 
-export function formatTime(iso: string): string {
+/** Hora no fuso do restaurante, não no do aparelho. */
+export function formatTime(iso: string, timeZone: string = DEFAULT_TIME_ZONE): string {
   try {
-    return new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: TIME_ZONE }).format(new Date(iso));
+    return new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone }).format(new Date(iso));
   } catch {
     return iso.slice(11, 16);
   }
 }
 
-export function formatDateTime(iso: string): string {
+export function formatDateTime(iso: string, timeZone: string = DEFAULT_TIME_ZONE): string {
   try {
     return new Intl.DateTimeFormat('pt-BR', {
       day: '2-digit',
       month: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
-      timeZone: TIME_ZONE,
+      timeZone,
     }).format(new Date(iso));
   } catch {
     return iso;

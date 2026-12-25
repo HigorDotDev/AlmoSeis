@@ -69,6 +69,11 @@ describe('money', () => {
     expect(parseUserMoney('50')).toBe(5000);
     expect(parseUserMoney('50,5')).toBe(5050);
     expect(parseUserMoney('R$ 1.000,00')).toBe(100000);
+    expect(parseUserMoney('1.000')).toBe(100000);
+    // Teclado com ponto: 50 reais, não 5 mil.
+    expect(parseUserMoney('50.00')).toBe(5000);
+    expect(parseUserMoney('50.5')).toBe(5050);
+    expect(parseUserMoney('1.00.0')).toBeNull();
     expect(parseUserMoney('abc')).toBeNull();
     expect(parseUserMoney('')).toBeNull();
   });
@@ -200,7 +205,7 @@ describe('409 CartChanged', () => {
       itemsTotal: '46.00',
       deliveryFee: '0.00',
       totalAmount: '46.00',
-    });
+    }, cart.lines.map((l) => l.id));
     expect(next.lines.map((l) => l.id)).toEqual(['b', 'c']);
     const b = next.lines[0] as MarmitaLine;
     expect(b.sideDishIds).toEqual(['arroz']);
@@ -244,6 +249,20 @@ describe('bebida de preço zero (§6.5: sitePrice >= 0 na bebida do restaurante)
     expect(sanitizeCart(JSON.parse(JSON.stringify(cart)))).toEqual(cart);
   });
 
+  it('o 409 CartChanged tira a linha enviada, mesmo se o carrinho mudou depois do envio', () => {
+    const sent = addLine(contractCart, agua);
+    const sentIds = sent.lines.map((l) => l.id);
+    const now = { ...sent, lines: sent.lines.slice(1) };
+    const next = applyCartChanged(now, {
+      items: [{ index: 1, name: 'Coca-Cola 350ml', available: false, unitPrice: '6.00', lineTotal: '6.00' }],
+      unavailableProductIds: [],
+      itemsTotal: '44.00',
+      deliveryFee: '0.00',
+      totalAmount: '44.00',
+    }, sentIds);
+    expect(next.lines.map((l) => l.id)).toEqual([sentIds[2]]);
+  });
+
   it('o 409 CartChanged mantém a bebida de graça disponível', () => {
     const cart = addLine(contractCart, agua);
     const next = applyCartChanged(cart, {
@@ -256,7 +275,7 @@ describe('bebida de preço zero (§6.5: sitePrice >= 0 na bebida do restaurante)
       itemsTotal: '50.00',
       deliveryFee: '0.00',
       totalAmount: '50.00',
-    });
+    }, cart.lines.map((l) => l.id));
     expect(next).toEqual(cart);
   });
 });

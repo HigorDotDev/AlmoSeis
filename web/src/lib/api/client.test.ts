@@ -51,6 +51,14 @@ describe('cliente da API pública', () => {
     expect(f.calls[0]!.init.redirect).toBe('manual');
   });
 
+  it('rede que cai no meio do corpo vira { kind: "network" }, sem exceção', async () => {
+    const broken = () =>
+      new Response(new ReadableStream({ start: (c) => c.error(new TypeError('terminated')) }), { status: 201 });
+    const api = createPublicApi({ baseUrl: 'http://api', fetch: fakeFetch(broken).fn });
+    expect(await api.placeOrder('ana', body, { idempotencyKey: 'k', turnstileToken: null })).toMatchObject({ ok: false, kind: 'network' });
+    expect(await api.getTracking('tok', null)).toMatchObject({ ok: false, kind: 'network' });
+  });
+
   it('envia o pedido com Idempotency-Key e X-Turnstile-Token', async () => {
     const f = fakeFetch(() => json(201, { trackingToken: 'tok', totalAmount: '50.00' }));
     const api = createPublicApi({ baseUrl: 'http://api', fetch: f.fn });

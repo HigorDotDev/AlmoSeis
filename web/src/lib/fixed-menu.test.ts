@@ -346,7 +346,7 @@ describe('erros do envio', () => {
       itemsTotal: '32.90',
       deliveryFee: '0.00',
       totalAmount: '32.90',
-    });
+    }, cart.lines.map((l) => l.id));
     expect(next.lines.map((l) => l.id)).toEqual(['l-x', 'l-lata']);
     expect((next.lines[0] as FixedDishLine).addons).toEqual([{ optionId: 'ovo', quantity: 1 }]);
   });

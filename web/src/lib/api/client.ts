@@ -64,19 +64,21 @@ export function createPublicApi(options: PublicApiOptions) {
   const doFetch = options.fetch ?? fetch;
   const timeoutMs = options.timeoutMs ?? 15000;
 
-  async function request(path: string, init: RequestInit): Promise<Response | ApiFailure> {
+  /** O tempo limite e o `network` valem também para o corpo: a rede pode cair depois dos headers. */
+  async function request<T>(path: string, init: RequestInit, read: (response: Response) => Promise<T>): Promise<T | ({ ok: false } & ApiFailure)> {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
     try {
-      return await doFetch(`${baseUrl}${API_PREFIX}${path}`, {
+      const response = await doFetch(`${baseUrl}${API_PREFIX}${path}`, {
         ...options.init,
         ...init,
         redirect: options.redirect ?? 'follow',
         signal: controller?.signal,
         headers: { Accept: 'application/json', ...options.headers, ...(init.headers as Record<string, string>) },
       });
+      return await read(response);
     } catch (err) {
-      return { kind: 'network', message: err instanceof Error ? err.message : String(err) };
+      return { ok: false, kind: 'network', message: err instanceof Error ? err.message : String(err) };
     } finally {
       if (timer) clearTimeout(timer);
     }
@@ -103,11 +105,11 @@ export function createPublicApi(options: PublicApiOptions) {
   }
 
   async function json<T>(path: string, init: RequestInit): Promise<ApiResult<T>> {
-    const response = await request(path, init);
-    if (!(response instanceof Response)) return { ok: false, ...response };
-    if (!response.ok) return { ok: false, ...(await failureFrom(response)) };
-    const data = (await response.json()) as T;
-    return { ok: true, status: response.status, data, headers: response.headers };
+    return request<ApiResult<T>>(path, init, async (response) => {
+      if (!response.ok) return { ok: false, ...(await failureFrom(response)) };
+      const data = (await response.json()) as T;
+      return { ok: true, status: response.status, data, headers: response.headers };
+    });
   }
 
   const enc = encodeURIComponent;
@@ -149,13 +151,13 @@ export function createPublicApi(options: PublicApiOptions) {
       const headers: Record<string, string> = {};
       if (etag) headers['If-None-Match'] = etag;
       // `no-store`: o navegador não usa cache próprio e devolve o 304 do If-None-Match manual ao JavaScript.
-      const response = await request(`/tracking/${enc(token)}`, { method: 'GET', headers, cache: 'no-store' });
-      if (!(response instanceof Response)) return { ok: false, ...response };
-      const newEtag = response.headers.get('ETag') ?? etag;
-      if (response.status === 304) return { ok: true, status: 304, notModified: true, etag: newEtag };
-      if (!response.ok) return { ok: false, ...(await failureFrom(response)) };
-      const data = (await response.json()) as WebOrderTracking;
-      return { ok: true, status: 200, data, etag: response.headers.get('ETag') ?? `"${data.version}"` };
+      return request<TrackingResult>(`/tracking/${enc(token)}`, { method: 'GET', headers, cache: 'no-store' }, async (response) => {
+        const newEtag = response.headers.get('ETag') ?? etag;
+        if (response.status === 304) return { ok: true, status: 304, notModified: true, etag: newEtag };
+        if (!response.ok) return { ok: false, ...(await failureFrom(response)) };
+        const data = (await response.json()) as WebOrderTracking;
+        return { ok: true, status: 200, data, etag: response.headers.get('ETag') ?? `"${data.version}"` };
+      });
     },
 
     withdraw(token: string): Promise<ApiResult<WebOrderTracking>> {

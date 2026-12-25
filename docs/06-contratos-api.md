@@ -3498,7 +3498,7 @@ Perfil, estado e cardápio do dia. Estado calculado a cada requisição (ADR-004
 
 | `status` | Condição | Cardápio |
 |---|---|---|
-| `UNAVAILABLE` | página inativa, ou assinatura `SUSPENDED`/`CANCELED` (o motivo não aparece) | não; só `slug`, `status`, `name` e `limits` (sem imagens) |
+| `UNAVAILABLE` | página inativa, ou assinatura `SUSPENDED`/`CANCELED` (o motivo não aparece) | não; só `slug`, `status`, `name`, `limits` e `timeZone` (sem imagens) |
 | `CLOSED` | sem expediente aberto | não |
 | `PAUSED` | `isAcceptingOrders = false` | sim (para consulta; o envio é recusado) |
 | `OPEN` | os demais casos | sim |
@@ -3540,7 +3540,8 @@ Perfil, estado e cardápio do dia. Estado calculado a cada requisição (ADR-004
     ]
   },
   "fixedMenu": null,
-  "limits": { "maxMarmitas": 20, "maxDishesAndCombos": 20, "maxLines": 30, "maxQuantityPerLine": 20, "maxAddonQuantity": 10, "notesMaxLength": 200 }
+  "limits": { "maxMarmitas": 20, "maxDishesAndCombos": 20, "maxLines": 30, "maxQuantityPerLine": 20, "maxAddonQuantity": 10, "notesMaxLength": 200 },
+  "timeZone": "America/Sao_Paulo"
 }
 ```
 
@@ -3618,7 +3619,8 @@ Perfil, estado e cardápio do dia. Estado calculado a cada requisição (ADR-004
       }
     ]
   },
-  "limits": { "maxMarmitas": 20, "maxDishesAndCombos": 20, "maxLines": 30, "maxQuantityPerLine": 20, "maxAddonQuantity": 10, "notesMaxLength": 200 }
+  "limits": { "maxMarmitas": 20, "maxDishesAndCombos": 20, "maxLines": 30, "maxQuantityPerLine": 20, "maxAddonQuantity": 10, "notesMaxLength": 200 },
+  "timeZone": "America/Sao_Paulo"
 }
 ```
 
@@ -3632,6 +3634,7 @@ Perfil, estado e cardápio do dia. Estado calculado a cada requisição (ADR-004
 - `limits`: marmita `maxMarmitas`; lanchonete `maxDishesAndCombos` (EP-003 Q-318: pratos e combos somados); `maxLines` e `maxQuantityPerLine` valem para as duas; `maxAddonQuantity` por opção de adicional de grupo.
 - Pausar ou tirar do site no app reflete na próxima leitura (o `Cache-Control: no-cache` abaixo garante os 30 s de RF-316).
 
+- `timeZone`: fuso do estabelecimento (IANA), também em `store.timeZone` do acompanhamento. A página mostra os horários nele, não no fuso do aparelho.
 - `menu` (só com a seção `MARMITA`; senão `null`): o `DAILY` de `MARMITA` da `businessDate` (ADR-0038) + tamanhos ativos **que vendem no site** + adicionais e bebidas ativos com `isVisibleOnPage`. **Todo preço é o de site** (EP-003, ADR-0057 item 6): `marmitaSizes[].price` = `sitePrice` do tamanho; `beverages[].price` = `sitePrice` da bebida (o `defaultPrice` só para bebida ainda sem preço de site, §6.5); `addons[].price` = `defaultPrice` (Q-308). O envio recalcula com os mesmos preços, e o pedido nasce com `priceList: "SITE"`. `isAvailable: false` → "Acabou" (desabilitado). Sem cardápio publicado → `menu: null`. PF e quilo nunca aparecem.
 - `pickupAvailable` / `deliveryAvailable`: o que a página oferece agora. `deliveryAvailable` = entrega ligada (`offersDelivery` e `isDeliveryEnabled`) e, no modo `DISTANCE`, preço por km, ponto do restaurante confirmado e provedor de mapas configurado na API (o mesmo que `pageDelivery.available`, §6.18). Uma falha momentânea do provedor **não** muda este campo: a cotação responde `422 DeliveryUnavailable` e a página oferece retirada. `deliveryRule` (só com `deliveryAvailable: true`): `DISTANCE` → `{ "feeMode": "DISTANCE", "pricePerKm": "0.80", "minimumFee": "3.00", "maxDistanceKm": "6.0", "fixedFee": null }` ("R$ 0,80/km, mínimo R$ 3,00, até 6 km"); `FIXED` → `{ "feeMode": "FIXED", "pricePerKm": null, "minimumFee": null, "maxDistanceKm": null, "fixedFee": "5.00" }`.
 - `privacy` (ADR-0052 item 1): dados variáveis do aviso "Seus dados são usados por **{controllerName}** para preparar e entregar o pedido". O texto completo é da página (revisão jurídica). `thirdParties`: `ANTI_BOT` (Cloudflare Turnstile, quando ligado); `MAPS` (entrega por distância disponível e provedor externo, `Osm` ou `Google`; o `Fake` não manda o endereço a ninguém) e `PAYMENTS` com a Fase 2.
@@ -3874,7 +3877,8 @@ No envio com entrega, o pedido grava a taxa da cotação e o snapshot (`delivery
     "slug": "marmitaria-da-ana",
     "name": "Marmitaria da Ana",
     "contactPhone": "+5534999990000",
-    "address": { "street": "Rua das Flores", "number": "123", "complement": null, "neighborhood": "Centro", "city": "Uberlândia", "state": "MG" }
+    "address": { "street": "Rua das Flores", "number": "123", "complement": null, "neighborhood": "Centro", "city": "Uberlândia", "state": "MG" },
+    "timeZone": "America/Sao_Paulo"
   },
   "orderNumber": 13,
   "submittedAt": "2026-10-27T12:00:00Z",

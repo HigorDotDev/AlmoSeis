@@ -42,12 +42,12 @@ export function formatApiMoney(value: string | null | undefined): string {
 }
 
 /**
- * Texto digitado pelo cliente ("50", "50,00", "R$ 50,5") → centavos, ou null se não for um valor.
- * Usado no "troco para".
+ * Texto digitado pelo cliente ("50", "50,00", "50.00", "R$ 1.000,00") → centavos, ou null se não for um valor. O ponto só
+ * é de milhar quando separa grupos de três dígitos; antes de um ou dois, são os centavos. Usado no "troco para".
  */
 export function parseUserMoney(input: string): Cents | null {
-  const cleaned = input.replace(/R\$\s?/i, '').replace(/\s/g, '').replace(/\./g, '').replace(',', '.');
-  if (cleaned === '') return null;
-  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
-  return parseMoney(cleaned);
+  const typed = input.replace(/R\$\s?/i, '').replace(/\s/g, '');
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(typed)) return parseMoney(typed.replace(/\./g, '').replace(',', '.'));
+  if (/^\d+([.,]\d{1,2})?$/.test(typed)) return parseMoney(typed.replace(',', '.'));
+  return null;
 }

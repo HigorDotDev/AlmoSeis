@@ -48,7 +48,8 @@ internal sealed class StorefrontGate(
     StorefrontStatusCalculator status,
     PublicMenuBuilder menus,
     IMapsAvailability maps,
-    ITenantModules modules) : IStorefrontGate
+    ITenantModules modules,
+    ITenantCalendar calendar) : IStorefrontGate
 {
     public async Task<StorefrontOrderingContext> GetAsync(CancellationToken cancellationToken)
     {
@@ -58,7 +59,7 @@ internal sealed class StorefrontGate(
         var slug = await UpdateStorefrontHandler.CurrentSlugAsync(db, tenantId, cancellationToken);
         return new StorefrontOrderingContext(
             storeStatus, slug, settings.PublicName, settings.ContactPhone, settings.PublicAddress,
-            settings.OffersPickup, settings.IsDeliveryAvailableOnPage(maps.IsConfigured), date, settings.Version,
+            settings.OffersPickup, settings.IsDeliveryAvailableOnPage(maps.IsConfigured), date, await calendar.TimeZoneAsync(cancellationToken), settings.Version,
             StoreSections.For([.. await modules.GetAsync(cancellationToken)]));
     }
 
@@ -196,6 +197,7 @@ internal sealed class GetPublicStoreQueryHandler(
     ITenantSettingsReader tenantSettings,
     ITenantModules modules,
     ITenantBrandingReader branding,
+    ITenantCalendar calendar,
     IOptions<TurnstileOptions> turnstile) : IQueryHandler<GetPublicStoreQuery, PublicStoreDto>, IPublicHandler
 {
     public const string OperatorName = "Deliverei";
@@ -207,10 +209,12 @@ internal sealed class GetPublicStoreQueryHandler(
         var slug = await UpdateStorefrontHandler.CurrentSlugAsync(db, tenantId, cancellationToken);
         var (storeStatus, date) = await status.ComputeWithDateAsync(settings, cancellationToken);
 
+        var timeZone = await calendar.TimeZoneAsync(cancellationToken);
+
         if (storeStatus == StoreStatus.Unavailable)
         {
             // "Página indisponível", sem dizer o motivo (ADR-0044 item 6, ADR-0045 item 16).
-            return new PublicStoreDto(slug, storeStatus, settings.PublicName, null, null, [], null, null, null, false, false, null, null, null, null, null, PublicOrderLimits.Dto);
+            return new PublicStoreDto(slug, storeStatus, settings.PublicName, null, null, [], null, null, null, false, false, null, null, null, null, null, PublicOrderLimits.Dto, timeZone);
         }
 
         // Seções pelos módulos (EP-003 Q-317): marmita, cardápio fixo ou as duas. Cardápio só com o expediente aberto.
@@ -223,7 +227,7 @@ internal sealed class GetPublicStoreQueryHandler(
             slug, storeStatus, settings.PublicName, images.BannerUrl, images.ProfileImageUrl, sections, settings.PublicAddress, settings.ContactPhone, settings.HoursText,
             settings.OffersPickup, delivery, delivery ? await DeliveryRuleAsync(settings, cancellationToken) : null,
             new PublicPrivacyDto(settings.PublicName, settings.ContactPhone, OperatorName, ThirdParties(settings, delivery)),
-            date, menu, fixedMenu, PublicOrderLimits.Dto);
+            date, menu, fixedMenu, PublicOrderLimits.Dto, timeZone);
     }
 
     /// A regra da taxa só aparece com a entrega pela página disponível.

@@ -191,6 +191,8 @@ export interface PublicStore {
   /** Seção `A_LA_CARTE`, só em `OPEN`/`PAUSED` (senão `null`). */
   fixedMenu: PublicFixedMenu | null;
   limits: PublicLimits;
+  /** IANA, ex.: `America/Sao_Paulo`. Ausente numa API anterior. */
+  timeZone?: string;
 }
 
 export type FulfillmentType = 'PICKUP' | 'DELIVERY';
@@ -369,7 +371,7 @@ export interface TrackingItem {
 
 export interface WebOrderTracking {
   version: number;
-  store: { slug: string; name: string; contactPhone: string | null; address: PublicAddress | null };
+  store: { slug: string; name: string; contactPhone: string | null; address: PublicAddress | null; timeZone?: string };
   orderNumber: number | null;
   submittedAt: string;
   status: TrackingStatus;

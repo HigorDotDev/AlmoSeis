@@ -79,6 +79,7 @@ public sealed class PublicStorefrontFlowTests(PostgresFixture db) : IDisposable
         var store = await PublicGet(slug);
         store.GetProperty("status").GetString().ShouldBe("OPEN");
         store.GetProperty("name").GetString().ShouldBe("Marmitaria da Ana");
+        store.GetProperty("timeZone").GetString().ShouldBe("America/Sao_Paulo");
         store.GetProperty("pickupAvailable").GetBoolean().ShouldBeTrue();
         store.GetProperty("deliveryAvailable").GetBoolean().ShouldBeFalse("sem o ponto do restaurante confirmado no mapa");
         store.GetProperty("deliveryRule").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -426,6 +427,7 @@ public sealed class PublicStorefrontFlowTests(PostgresFixture db) : IDisposable
         var tracking = await response.ExpectAsync(HttpStatusCode.OK, _api);
         tracking.GetProperty("customerFirstName").GetString().ShouldBe("Carla");
         tracking.GetProperty("store").GetProperty("name").GetString().ShouldBe("Marmitaria da Ana");
+        tracking.GetProperty("store").GetProperty("timeZone").GetString().ShouldBe("America/Sao_Paulo");
         tracking.GetProperty("items")[0].GetProperty("addons")[0].GetProperty("name").GetString().ShouldBe("Ovo frito");
         tracking.GetProperty("totalAmount").GetString().ShouldBe("50.00");
         tracking.GetProperty("deliveryAddress").ValueKind.ShouldBe(JsonValueKind.Null);

@@ -163,7 +163,7 @@ public sealed record TrackingStepDto(TrackingStep Step, DateTimeOffset At);
 
 public sealed record TrackingStoreAddressDto(string Street, string? Number, string? Complement, string? Neighborhood, string? City, string? State);
 
-public sealed record TrackingStoreDto(string Slug, string Name, string? ContactPhone, TrackingStoreAddressDto? Address);
+public sealed record TrackingStoreDto(string Slug, string Name, string? ContactPhone, TrackingStoreAddressDto? Address, string TimeZone);
 
 /// `message` nula em `SUSPECTED_PRANK` (o texto não é mostrado ao cliente, ADR-0046 item 12).
 public sealed record TrackingRejectionDto(RejectionReason ReasonCode, string? Message);
