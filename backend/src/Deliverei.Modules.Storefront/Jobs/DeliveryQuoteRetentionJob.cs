@@ -10,8 +10,8 @@ using Microsoft.Extensions.Options;
 namespace Deliverei.Modules.Storefront.Jobs;
 
 /// Retenção da taxa por distância (ADR-0052 item 5), de hora em hora, no papel de plataforma (todos os tenants):
-/// cotações 24 h depois de vencer e entradas do cache por tenant depois dos 30 dias. Só apaga dado técnico; nada é
-/// gravado no contexto de um tenant.
+/// cotações 24 h depois de vencer e entradas do cache vencidas. Também libera os slugs de estabelecimento anonimizado
+/// depois da quarentena (ADR-0044 item 15). Só apaga dado técnico; nada é gravado no contexto de um tenant.
 internal sealed class DeliveryQuoteRetentionJob(
     IServiceScopeFactory scopes,
     IOptions<MapsOptions> options,
@@ -60,6 +60,7 @@ internal sealed class DeliveryQuoteRetentionJob(
         var quotesCutoff = now - DeliveryQuote.Retention;
         var quotes = await platform.Database.ExecuteSqlAsync($"DELETE FROM delivery_quotes WHERE expires_at <= {quotesCutoff}", cancellationToken);
         var cache = await platform.Database.ExecuteSqlAsync($"DELETE FROM geocode_cache_entries WHERE expires_at <= {now}", cancellationToken);
+        await platform.Database.ExecuteSqlAsync($"DELETE FROM store_slugs WHERE blocked_until <= {now}", cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return new Result(quotes, cache);

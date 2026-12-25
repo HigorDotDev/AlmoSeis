@@ -40,6 +40,7 @@ public static class NotificationsModule
         });
 
         services.AddSingleton<IOutboxConsumer, WebOrderPushConsumer>();
+        services.AddScoped<Deliverei.Infrastructure.Retention.ITenantEraser, NotificationsEraser>();
         services.AddSingleton<PushMaintenanceJob>();
         services.AddHostedService(sp => sp.GetRequiredService<PushMaintenanceJob>());
 

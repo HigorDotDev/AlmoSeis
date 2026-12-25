@@ -1246,7 +1246,7 @@ ALTER TABLE audit_logs ADD CONSTRAINT audit_logs_origin_check
 Página de pedidos pela web (EP-002 fatia 2: F-201 a F-204, F-208, F-210, F-212):
 
 - **`storefront_settings`** [T][V] (1:1 com o tenant, como `tenant_settings`): perfil público, chave da página (`is_page_active`, nasce `false`), pausa rápida (`is_accepting_orders`, `is_delivery_enabled`), modos oferecidos, endereço do restaurante e os campos da taxa por distância do ADR-0048 (`latitude`/`longitude`, `delivery_fee_mode`, `price_per_km`, `minimum_delivery_fee`, `max_delivery_distance_km`), que nascem agora e só são usados na fatia 4. Página ativa exige endereço completo (`ck_storefront_settings_active_address`); "pelo menos um tamanho de marmita ativo" depende de outra tabela e fica na aplicação.
-- **`store_slugs`** (plataforma, ADR-0045 item 4): slug único **global** (a PK), um atual por tenant (`ux_store_slugs_current`) e os antigos, que redirecionam (301) e continuam reservados ao mesmo tenant. `blocked_until` é a quarentena de 12 meses depois da anonimização do tenant (ADR-0044 item 15), preenchida pelo job de retenção do ADR-0024 quando ele existir.
+- **`store_slugs`** (plataforma, ADR-0045 item 4): slug único **global** (a PK), um atual por tenant (`ux_store_slugs_current`) e os antigos, que redirecionam (301) e continuam reservados ao mesmo tenant. `blocked_until` é a quarentena de 12 meses depois da anonimização do tenant (ADR-0044 item 15), preenchida pelo `TenantRetentionJob` (0018); depois dela, o slug é apagado e volta a ficar livre.
 - **`order_tracking_tokens`** (plataforma, ADR-0047): só o SHA-256 do token, um por pedido, válido por 7 dias.
 - **RLS das duas tabelas de plataforma:** a resolução acontece **antes** de o tenant ser conhecido, então a leitura é aberta ao papel da aplicação (o slug é público e o token está em hash, ADR-0045 item 5). **Desde a 0007, a leitura aberta vale só para `store_slugs`**: `order_tracking_tokens` passou a ser lida no tenant da sessão, e a resolução do token antes do tenant é pela função `resolve_tracking_token`. A escrita continua presa ao tenant da sessão (`WITH CHECK (tenant_id = app_tenant_id())`): uma página de A nunca grava slug nem token de B. É mais restrito que o "sem RLS" do ADR-0045, com o mesmo efeito para a leitura.
 - **`web_order_intakes`** [T] (ADR-0045 item 14, ADR-0052 item 5): hash do IP (SHA-256 com sal diário) de cada pedido da página, para o limite de 3 pedidos aguardando aceite por IP e para investigar trote. Apagado em 7 dias.
@@ -2406,4 +2406,26 @@ ALTER TABLE beverage_flavors ADD CONSTRAINT ux_beverage_flavors_active_name
 DROP INDEX ux_addon_options_active_name;
 ALTER TABLE addon_options ADD CONSTRAINT ux_addon_options_active_name
   EXCLUDE USING btree (addon_group_id WITH =, lower(name) WITH =) WHERE (is_active) DEFERRABLE INITIALLY DEFERRED;
+```
+
+### 0018_TenantRetention — 2026-12-25 (ADR-0024 item 4)
+
+Anonimização do estabelecimento cancelado há 90 dias pelo `TenantRetentionJob`, no papel de plataforma: a data em `tenants.anonymized_at` e as permissões que faltavam, **por coluna**, só do que guarda dado pessoal ou texto livre. Valores, datas e situações dos registros financeiros continuam sem permissão de alteração, e `audit_logs` só pode ter os textos retirados pela plataforma (o papel da aplicação continua só inserindo, ADR-0031). `store_slugs`: a quarentena de 12 meses e a liberação depois dela (ADR-0044 item 15). Só acrescenta.
+
+```sql
+ALTER TABLE tenants ADD COLUMN anonymized_at timestamptz;
+
+GRANT UPDATE (anonymized_at) ON tenants TO deliverei_platform;
+GRANT UPDATE (full_name, email, normalized_email, email_confirmed, phone_number, phone_number_confirmed, password_hash, security_stamp)
+  ON users TO deliverei_platform;
+GRANT UPDATE (name, revoked_at) ON shared_devices TO deliverei_platform;
+GRANT UPDATE (notes) ON order_items TO deliverei_platform;
+GRANT UPDATE (details) ON order_change_events TO deliverei_platform;
+GRANT UPDATE (label) ON payments TO deliverei_platform;
+GRANT UPDATE (before, after) ON audit_logs TO deliverei_platform;
+GRANT UPDATE (is_page_active, contact_phone, address_street, address_number, address_complement, address_neighborhood,
+              address_zip_code, latitude, longitude, location_confirmed_at)
+  ON storefront_settings TO deliverei_platform;
+GRANT UPDATE (blocked_until) ON store_slugs TO deliverei_platform;
+GRANT DELETE ON store_slugs TO deliverei_platform;
 ```

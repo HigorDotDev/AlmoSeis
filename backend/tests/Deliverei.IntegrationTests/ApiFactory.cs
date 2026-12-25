@@ -56,6 +56,7 @@ public sealed class ApiFactory(PostgresFixture db, Action<IServiceCollection>? s
             // Página de pedidos (ADR-0045): CORS próprio, retenção só por RunOnceAsync, Turnstile ligado só no teste dedicado.
             ["Cors:PublicPageOrigins:0"] = PublicPageOrigin,
             ["WebOrders:RetentionJobEnabled"] = "false",
+            ["TenantRetention:Enabled"] = "false",
             ["Turnstile:Enabled"] = "false",
             // Segredos da página (fora de Development a API não sobe sem eles, 05 §5.17 0007).
             ["PublicPage:IpHashSecret"] = "test-ip-hash-secret-0123456789abcdef",

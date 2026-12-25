@@ -40,6 +40,7 @@ public static class OrderingModule
         services.AddScoped<TrackedOrderLoader>();
         services.AddScoped<ITrackingTokenResolver, TrackingTokenResolver>();
         services.AddSingleton<Deliverei.Infrastructure.Idempotency.IReplaySecretSource, TrackingTokenReplaySource>();
+        services.AddScoped<Deliverei.Infrastructure.Retention.ITenantEraser, OrderingEraser>();
         services.AddSingleton<WebOrderRetentionJob>();
         services.AddHostedService(sp => sp.GetRequiredService<WebOrderRetentionJob>());
         // O Payments registra a implementação real; até lá, pedidos sem pagamentos.

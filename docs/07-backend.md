@@ -709,13 +709,14 @@ O `IAuditWriter` vive em Infrastructure (§7.3). O módulo Audit tem só leitura
 | `OutboxDispatcher` | contínuo (250 ms) | `SKIP LOCKED` (seguro com N réplicas) |
 | `BillingWebhookProcessor` | contínuo (5 s) | `SKIP LOCKED` |
 | `SubscriptionLifecycleJob` | 1 h | advisory lock |
-| `InvitationExpiryJob` | 15 min | advisory lock |
 | `WebOrderRetentionJob` (Ordering, ADR-0052 itens 3 e 5, ADR-0047 item 4) | 60 min (`WebOrders:RetentionIntervalMinutes`) | advisory lock. Como o de expiração: o `PlatformDbContext` acha os pedidos `WEB` `REJECTED`/`EXPIRED`/`WITHDRAWN` há 7 dias e ainda não anonimizados (`ix_orders_web_retention`), e cada um é anonimizado por `ICommandHandler<AnonymizeWebOrderCommand>` no contexto do tenant. Depois apaga, no papel de plataforma, os `order_tracking_tokens` vencidos e os `web_order_intakes` com mais de 7 dias |
 | `WebOrderExpiryJob` (Ordering, ADR-0046 item 14) | 30 s (`WebOrders:ExpiryIntervalSeconds`) | advisory lock. O `PlatformDbContext` só acha os vencidos de todos os tenants (`ix_orders_acceptance_deadline`, lote de 500); cada pedido é expirado por `ICommandHandler<ExpireWebOrderCommand>` num escopo com `InitializeForSystem(tenant)`: RLS, auditoria `SYSTEM`, feed e outbox normais, um pedido por transação. `VersionConflict` (o aceite gravou antes) é registrado em log e ignorado |
 | `DeliveryQuoteRetentionJob` (Storefront, ADR-0052 item 5) | 60 min (`Maps:RetentionIntervalMinutes`) | advisory lock. No papel de plataforma: apaga `delivery_quotes` vencidas há 24 h e `geocode_cache_entries` vencidas (7 dias por padrão). Só dado técnico, nada gravado no tenant |
 | `PushMaintenanceJob` (Notifications, ADR-0049 itens 4 e 8) | 5 min (`Push:MaintenanceIntervalMinutes`) | advisory lock. O `PlatformDbContext` só acha os tickets enviados há `Push:ReceiptDelayMinutes` (15) e ainda não conferidos (`ix_push_deliveries_receipt`, lote de 1000); a conferência é no contexto de cada tenant (`PushReceiptChecker`; Expo fora do ar → fica para a próxima rodada). Depois, no papel de plataforma, apaga só dado técnico vencido: registros sem uso há 30 dias e entregas com mais de 7 |
-| `SyncRetentionJob`, `RefreshTokenCleanupJob` | diário, 04:00 UTC | advisory lock |
-| `TenantRetentionJob` (ADR-0024: 90 dias após `CANCELED`) | diário | advisory lock |
+| `SyncRetentionJob` | ao subir e a cada 24 h | advisory lock |
+| `TenantRetentionJob` (Identity, ADR-0024 item 4) | 6 h (`TenantRetention:IntervalMinutes`) | `FOR UPDATE SKIP LOCKED` na linha do tenant. Cada estabelecimento `CANCELED` há 90 dias é anonimizado numa transação, por todos os `ITenantEraser` (um por módulo com dado pessoal: Identity, Ordering, Payments, Storefront, Notifications), em SQL no papel de plataforma; termina com `TenantAnonymized` na auditoria e `tenants.anonymized_at`. **Tabela nova com dado pessoal entra no `ITenantEraser` do módulo** (`TenantRetentionFlowTests` procura os dados em todas as tabelas do tenant). Também apaga as sessões vencidas há 7 dias |
+
+Convite vencido não tem job: `EXPIRED` é calculado na leitura (`EmployeeInvitation`).
 
 **Configuração** (`IOptions<T>` validadas com `ValidateOnStart`):
 

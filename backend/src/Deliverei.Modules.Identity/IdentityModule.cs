@@ -3,6 +3,7 @@ using Deliverei.Modules.Identity.Application;
 using Deliverei.Modules.Identity.Contracts;
 using Deliverei.Modules.Identity.Domain;
 using Deliverei.Modules.Identity.Infrastructure;
+using Deliverei.Modules.Identity.Jobs;
 using Deliverei.SharedKernel.Application;
 using Deliverei.SharedKernel.Security;
 using FluentValidation;
@@ -39,6 +40,10 @@ public static class IdentityModule
         services.AddOptions<SignupVerificationOptions>().BindConfiguration(SignupVerificationOptions.Section).ValidateOnStart();
         services.AddSingleton<IValidateOptions<SignupVerificationOptions>, SignupVerificationOptionsValidator>();
         services.AddScoped<SignupCodes>();
+        services.AddOptions<TenantRetentionOptions>().BindConfiguration(TenantRetentionOptions.Section);
+        services.AddScoped<Deliverei.Infrastructure.Retention.ITenantEraser, IdentityEraser>();
+        services.AddSingleton<TenantRetentionJob>();
+        services.AddHostedService(sp => sp.GetRequiredService<TenantRetentionJob>());
 
         services.Scan(scan => scan
             .FromAssemblyOf<AuthSessionIssuer>()

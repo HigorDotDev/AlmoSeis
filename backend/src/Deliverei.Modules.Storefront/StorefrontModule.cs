@@ -34,6 +34,7 @@ public static class StorefrontModule
         services.AddScoped<GeocodeCacheWriter>();
         services.AddSingleton<DetachedTenantWork>();
         services.AddScoped<IDeliveryQuoteRedeemer, DeliveryQuoteRedeemer>();
+        services.AddScoped<Deliverei.Infrastructure.Retention.ITenantEraser, StorefrontEraser>();
         services.AddSingleton<DeliveryQuoteRetentionJob>();
         services.AddHostedService(sp => sp.GetRequiredService<DeliveryQuoteRetentionJob>());
 

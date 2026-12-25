@@ -2,6 +2,7 @@ using Deliverei.Infrastructure.Persistence;
 using Deliverei.Modules.Ordering.Contracts;
 using Deliverei.Modules.Payments.Application;
 using Deliverei.Modules.Payments.Infrastructure;
+using Deliverei.Modules.Payments.Jobs;
 using Deliverei.SharedKernel.Application;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +17,7 @@ public static class PaymentsModule
         services.AddSingleton<IModuleModelConfiguration, PaymentsModelConfiguration>();
         services.AddScoped<PaymentDtoBuilder>();
         services.AddScoped<IOrderPaymentsReader, OrderPaymentsReader>();
+        services.AddScoped<Deliverei.Infrastructure.Retention.ITenantEraser, PaymentsEraser>();
 
         services.Scan(scan => scan
             .FromAssemblyOf<PaymentDtoBuilder>()
