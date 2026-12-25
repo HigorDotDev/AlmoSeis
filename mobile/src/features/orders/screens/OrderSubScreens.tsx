@@ -33,6 +33,7 @@ import { useCurrentMenu } from '@/features/menu/hooks';
 import { useSettings } from '@/features/session/hooks';
 import { formatDateTime } from '@/lib/dates';
 import { formatBRL, toCents } from '@/lib/money';
+import { changeText, operationLabel } from '@/lib/auditText';
 import { PHONE_ERROR, formatPhone, maskBR, phoneEdit } from '@/lib/phone';
 import { gramsToKgLabel, previewKiloAmountCents } from '@/lib/weight';
 import { useIsOnline } from '@/stores/connectivity';
@@ -295,36 +296,6 @@ export function WeighingsScreen() {
   );
 }
 
-const operationNames: Record<string, string> = {
-  OrderCreated: 'Pedido criado',
-  OrderDetailsUpdated: 'Dados alterados',
-  OrderItemAdded: 'Item incluído',
-  OrderItemChanged: 'Item alterado',
-  OrderItemRemoved: 'Item removido',
-  WeighingAdded: 'Pesagem incluída',
-  WeighingRemoved: 'Pesagem removida',
-  OrderStatusChanged: 'Status de produção',
-  OrderCanceled: 'Pedido cancelado',
-  PaymentRegistered: 'Pagamento',
-  PaymentReversed: 'Estorno',
-  // Pedido do site e atendimento (06 §6.9 histórico, ADR-0046 item 24).
-  WebOrderSubmitted: 'Enviado pelo site',
-  WebOrderWithdrawn: 'Cliente desistiu',
-  OrderAccepted: 'Pedido aceito',
-  OrderRejected: 'Pedido recusado',
-  WebOrderExpired: 'Expirou sem aceite',
-  WebOrderAutoRejected: 'Recusado no fechamento',
-  OrderFulfillmentChanged: 'Atendimento',
-};
-
-function describeChange(after: Record<string, unknown> | null): string | null {
-  if (!after) return null;
-  return Object.entries(after)
-    .filter(([k]) => !k.endsWith('Id'))
-    .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
-    .join(' · ');
-}
-
 export function HistoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
@@ -338,7 +309,7 @@ export function HistoryScreen() {
       {items.map((h, i) => (
         <Card key={`${h.occurredAt}-${i}`}>
           <Row style={{ justifyContent: 'space-between' }}>
-            <Text style={{ fontWeight: '700' }}>{operationNames[h.operationType] ?? h.operationType}</Text>
+            <Text style={{ fontWeight: '700' }}>{operationLabel(h.operationType)}</Text>
             <Text variant="small" muted>
               {formatDateTime(h.occurredAt, timeZone)}
             </Text>
@@ -346,7 +317,7 @@ export function HistoryScreen() {
           <Text variant="small" muted>
             {h.actor?.displayName ?? (h.origin === 'WEB' ? 'Cliente, pelo site' : 'Sistema')}
           </Text>
-          {describeChange(h.after) ? <Text variant="small">{describeChange(h.after)}</Text> : null}
+          {changeText(h.before, h.after) ? <Text variant="small">{changeText(h.before, h.after)}</Text> : null}
         </Card>
       ))}
       {history.hasNextPage ? <Button title="Carregar mais" variant="secondary" onPress={() => void history.fetchNextPage()} loading={history.isFetchingNextPage} /> : null}

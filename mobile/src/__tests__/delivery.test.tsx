@@ -864,6 +864,24 @@ describe('dividir a conta (RN-009) e edição simultânea (ADR-0034)', () => {
   });
 });
 
+describe('cancelar: motivo curto e conflito avisam (ADR-0034)', () => {
+  it('diz o que falta no motivo; no 409, avisa que nada foi gravado', async () => {
+    const me = useSession.getState().me!;
+    useSession.setState({ me: { ...me, permissions: [...me.permissions, 'orders.cancel'] } as Me });
+    writeHandler = () => problem(409, 'VersionConflict', { current: { ...ORDER, version: 3 } });
+    await renderWith(<OrderDetailScreen />);
+    await fireEvent.press(await screen.findByLabelText('Mais ações'));
+    await fireEvent.press(screen.getAllByLabelText('Cancelar pedido')[0]!);
+    await confirm();
+    expect(screen.getByText('Escreva o motivo (pelo menos 3 letras).')).toBeTruthy();
+    expect(writes).toHaveLength(0);
+    await fireEvent.changeText(screen.getByLabelText('Motivo (obrigatório)'), 'desistiu');
+    await confirm();
+    await waitFor(() => expect(useToast.getState().toasts.map((t) => t.message)).toContain('Alterado em outro aparelho, e nada foi gravado. Confira como está agora e refaça.'));
+    expect(screen.queryByText('Cancelar pedido?')).toBeNull();
+  });
+});
+
 describe('preço de site nos itens incluídos depois (ADR-0057)', () => {
   it('só num pedido SITE, e só no que vende no site', () => {
     const menu: FixedMenu = { ...MENU, combos: MENU.combos.map((c) => ({ ...c, sellsOnSite: true, sitePrice: '35.00' })) };

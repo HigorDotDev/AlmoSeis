@@ -31,6 +31,7 @@ export function useRegisterPayment(order: Order | undefined, onConfirmed: (resul
     },
     onConflict: (current) => {
       if (current) client.setQueryData(qk.order(order!.id), current as Order);
+      void client.invalidateQueries({ queryKey: qk.orderPayments(order!.id) });
     },
     successMessage: (r) =>
       r.payment.changeGiven && toCents(r.payment.changeGiven) > 0
@@ -50,6 +51,7 @@ export function useReversePayment(order: Order | undefined) {
     },
     onConflict: (current) => {
       if (current) client.setQueryData(qk.order(order!.id), current as Order);
+      void client.invalidateQueries({ queryKey: qk.orderPayments(order!.id) });
     },
     successMessage: (r) => `Estorno de ${formatBRL(r.reversal.amount)} registrado`,
   });

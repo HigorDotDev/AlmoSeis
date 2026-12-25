@@ -28,7 +28,8 @@ import { useOrderSound } from '@/features/production/orderSound';
 import { onRealtimeEvent } from '@/features/realtime/realtime';
 import { relativeTime } from '@/lib/dates';
 import { useKeepAwake } from '@/lib/keepAwake';
-import { productionNames } from '@/lib/strings';
+import { CHANGED_ELSEWHERE, productionNames } from '@/lib/strings';
+import { toast } from '@/stores/toast';
 import { useIsOnline } from '@/stores/connectivity';
 import { usePreferences } from '@/stores/preferences';
 import { useCanWrite, useSession } from '@/stores/session';
@@ -225,7 +226,8 @@ export function ProductionCard({ order: o, status, flash, onFlashed }: { order: 
         onCancel={() => setTarget(null)}
         onConfirm={async () => {
           const outcome = await setStatus.run({ status: target!, version: o.version });
-          if (outcome.kind !== 'rejected' && outcome.kind !== 'ignored') setTarget(null);
+          if (outcome.kind === 'conflict') toast(CHANGED_ELSEWHERE, 'error');
+          if (outcome.kind === 'confirmed' || outcome.kind === 'conflict') setTarget(null);
         }}
       />
     </Animated.View>

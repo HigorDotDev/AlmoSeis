@@ -34,7 +34,8 @@ import {
 import { useIsDayClosed } from '@/features/businessDay/hooks';
 import { formatBusinessDate, formatTime } from '@/lib/dates';
 import { formatBRL, toCents } from '@/lib/money';
-import { errorMessages, fulfillmentNames, fulfillmentStatusNames, orderTypeNames, paymentMethodNames, READY_FOR_PICKUP } from '@/lib/strings';
+import { CHANGED_ELSEWHERE, errorMessages, fulfillmentNames, fulfillmentStatusNames, orderTypeNames, paymentMethodNames, READY_FOR_PICKUP, reasonError } from '@/lib/strings';
+import { toast } from '@/stores/toast';
 import { gramsToKgLabel } from '@/lib/weight';
 import { useIsOnline } from '@/stores/connectivity';
 import { useBlockedBy } from '@/stores/pendingOps';
@@ -280,7 +281,7 @@ function ItemsBlock({ order: o }: { order: Order }) {
               ? await removeItem.run({ itemId: removing!.id, version: o.version })
               : await removeWeighing.run({ weighingId: removing!.id, version: o.version });
           onOutcome(outcome as never);
-          if (outcome.kind !== 'rejected' && outcome.kind !== 'ignored') setRemoving(null);
+          if (outcome.kind === 'confirmed' || outcome.kind === 'conflict') setRemoving(null);
         }}
       />
       <ConflictSheet visible={conflict !== null} summary={conflict ? summarizeOrder(conflict) : []} onClose={() => setConflict(null)} onRedo={() => setConflict(null)} />
@@ -482,6 +483,7 @@ function ActionBar({ order: o }: { order: Order }) {
 
 function CancelDialog({ order: o, visible, onClose }: { order: Order; visible: boolean; onClose: () => void }) {
   const [reason, setReason] = useState('');
+  const [tried, setTried] = useState(false);
   const cancel = useCancelOrder(o.id);
   const hasPayments = o.payments.some((p) => p.status === 'CONFIRMED');
   return (
@@ -498,12 +500,14 @@ function CancelDialog({ order: o, visible, onClose }: { order: Order; visible: b
       {...cancel.dialog}
       onCancel={onClose}
       onConfirm={async () => {
-        if (reason.trim().length < 3) return;
+        setTried(true);
+        if (reasonError(reason, 3)) return;
         const outcome = await cancel.run({ reason: reason.trim(), version: o.version });
-        if (outcome.kind === 'confirmed') onClose();
+        if (outcome.kind === 'conflict') toast(CHANGED_ELSEWHERE, 'error');
+        if (outcome.kind === 'confirmed' || outcome.kind === 'conflict') onClose();
       }}
     >
-      <TextField label="Motivo (obrigatório)" value={reason} onChangeText={setReason} placeholder="Ex.: cliente desistiu" />
+      <TextField label="Motivo (obrigatório)" value={reason} onChangeText={setReason} placeholder="Ex.: cliente desistiu" error={tried ? reasonError(reason, 3) : null} />
       {hasPayments ? (
         <Button
           title="Ir para os pagamentos"

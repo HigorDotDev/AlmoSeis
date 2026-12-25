@@ -136,6 +136,10 @@ export const errorMessages: Record<string, string> = {
   ProductionNotCompleted: 'A cozinha ainda não concluiu este pedido. Use "Concluir e marcar" ou espere a conclusão.',
 };
 
+/** `409 VersionConflict` numa ação simples, sem a folha de diferenças: a tela já recarregou. */
+export const CHANGED_ELSEWHERE = 'Alterado em outro aparelho, e nada foi gravado. Confira como está agora e refaça.';
+export const reasonError = (reason: string, min: number) => (reason.trim().length < min ? `Escreva o motivo (pelo menos ${min} letras).` : null);
+
 export const GENERIC_ERROR = 'Algo deu errado.';
 export const NETWORK_ERROR = 'Sem conexão com o servidor.';
 /** Abrindo o app no navegador sem resposta do servidor (429/5xx/rede, ADR-0053 §3, ADR-0041): não vai ao login. */

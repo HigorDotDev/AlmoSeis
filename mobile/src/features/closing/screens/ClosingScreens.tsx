@@ -26,7 +26,7 @@ import {
 } from '@/components/ui';
 import { useCurrentBusinessDay } from '@/features/businessDay/hooks';
 import { useOrders } from '@/features/orders/hooks';
-import { formatBusinessDate, formatMonth } from '@/lib/dates';
+import { formatBusinessDate, formatMonth, todayIn } from '@/lib/dates';
 import { formatBRL, fromCents, toCents } from '@/lib/money';
 import { orderTypeNames, paymentMethodNames } from '@/lib/strings';
 import { useIsOnline } from '@/stores/connectivity';
@@ -314,7 +314,9 @@ function shiftMonth(month: string, delta: number): string {
 }
 
 export function MonthlyScreen() {
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  // O mês do estabelecimento: em UTC, a noite do dia 30 já seria o mês seguinte.
+  const timeZone = useSession((st) => st.me?.tenant.timeZone ?? 'America/Sao_Paulo');
+  const [month, setMonth] = useState(() => todayIn(timeZone).slice(0, 7));
   const monthly = useMonthlyClosing(month);
   const me = useSession((st) => st.me);
   const m = monthly.data;

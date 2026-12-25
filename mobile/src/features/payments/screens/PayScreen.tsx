@@ -32,7 +32,8 @@ import { summarizeOrder, useOrder } from '@/features/orders/hooks';
 import { useSettings } from '@/features/session/hooks';
 import { formatBusinessDate } from '@/lib/dates';
 import { formatBRL, fromCents, splitEvenly, toCents } from '@/lib/money';
-import { paymentMethodNames } from '@/lib/strings';
+import { CHANGED_ELSEWHERE, paymentMethodNames, reasonError } from '@/lib/strings';
+import { toast } from '@/stores/toast';
 import { useIsOnline } from '@/stores/connectivity';
 import { useBlockedBy } from '@/stores/pendingOps';
 import { useCanWrite } from '@/stores/session';
@@ -273,6 +274,7 @@ function PaymentsList({ order: o }: { order: Order }) {
   const online = useIsOnline();
   const [target, setTarget] = useState<Payment | null>(null);
   const [reason, setReason] = useState('');
+  const [tried, setTried] = useState(false);
   const reverse = useReversePayment(o);
   const blocked = useBlockedBy(target ? `/payments/${target.id}` : null);
 
@@ -294,7 +296,7 @@ function PaymentsList({ order: o }: { order: Order }) {
             </Row>
             {p.changeGiven && toCents(p.changeGiven) > 0 ? <KeyValue label="Troco" value={formatBRL(p.changeGiven)} /> : null}
             {p.reversal ? <Text variant="small" style={{ color: c.danger }}>Estornado por {p.reversal.createdBy.displayName}: {p.reversal.reason}</Text> : null}
-            {!reversed && canReverse ? <Button title="Estornar" variant="secondary" disabled={!online} onPress={() => { setReason(''); setTarget(p); }} /> : null}
+            {!reversed && canReverse ? <Button title="Estornar" variant="secondary" disabled={!online} onPress={() => { setReason(''); setTried(false); reverse.reset(); setTarget(p); }} /> : null}
           </Card>
         );
       })}
@@ -309,12 +311,14 @@ function PaymentsList({ order: o }: { order: Order }) {
         loading={reverse.busy || !!blocked}
         onCancel={() => setTarget(null)}
         onConfirm={async () => {
-          if (!target || reason.trim().length < 3) return;
+          setTried(true);
+          if (!target || reasonError(reason, 3)) return;
           const outcome = await reverse.run({ paymentId: target.id, reason: reason.trim(), amount: target.amount, version: o.version });
-          if (outcome.kind === 'confirmed' || outcome.kind === 'rejected') setTarget(null);
+          if (outcome.kind === 'conflict') toast(CHANGED_ELSEWHERE, 'error');
+          if (outcome.kind === 'confirmed' || outcome.kind === 'conflict') setTarget(null);
         }}
       >
-        <TextField label="Motivo (obrigatório)" value={reason} onChangeText={setReason} placeholder="Ex.: cobrado em duplicidade" />
+        <TextField label="Motivo (obrigatório)" value={reason} onChangeText={setReason} placeholder="Ex.: cobrado em duplicidade" error={tried ? reasonError(reason, 3) : null} />
       </ConfirmDialog>
     </Section>
   );

@@ -35,6 +35,7 @@ import { ChangePasswordSection } from '@/features/settings/ChangePasswordSection
 import { behaviorNames, hasModule, labelsError, labelsFor, labelText, productionTabTitle, toggleLabel } from '@/features/tenant/establishment';
 import { discardPending, isExpired, resendPending, resolveUnknown } from '@/features/sync/operations';
 import { confirmAction } from '@/lib/confirm';
+import { entityLabel, operationLabel } from '@/lib/auditText';
 import { formatDateTime } from '@/lib/dates';
 import { formatBRL, toCents } from '@/lib/money';
 import { paymentMethodNames, roleNames } from '@/lib/strings';
@@ -246,27 +247,6 @@ function PaymentMethodsForm({ settings: st }: { settings: TenantSettings }) {
   );
 }
 
-const operationText: Record<string, string> = {
-  PaymentRegistered: 'registrou pagamento',
-  PaymentReversed: 'estornou',
-  OrderCreated: 'criou o pedido',
-  OrderCanceled: 'cancelou o pedido',
-  OrderItemAdded: 'incluiu item',
-  OrderItemRemoved: 'removeu item',
-  OrderItemChanged: 'alterou item',
-  OrderStatusChanged: 'mudou o status',
-  BusinessDayOpened: 'abriu o expediente',
-  DailyClosingFinalized: 'fechou o expediente',
-  CashMovementRegistered: 'registrou movimentação de caixa',
-  OrderAccepted: 'aceitou o pedido do site',
-  OrderRejected: 'recusou o pedido do site',
-  OrderFulfillmentChanged: 'mudou o atendimento',
-  WebOrderSubmitted: 'enviou o pedido pelo site',
-  WebOrderWithdrawn: 'desistiu do pedido',
-  WebOrderExpired: 'expirou o pedido do site',
-  WebOrderAutoRejected: 'recusou o pedido do site ao fechar',
-};
-
 export function AuditScreen() {
   const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
   const [entityType, setEntityType] = useState<string | undefined>(undefined);
@@ -276,7 +256,7 @@ export function AuditScreen() {
       <Stack.Screen options={{ title: 'Histórico de operações' }} />
       <Row style={{ flexWrap: 'wrap' }}>
         {[undefined, 'ORDER', 'PAYMENT', 'BUSINESS_DAY', 'DAILY_CLOSING', 'PRODUCT', 'EMPLOYEE'].map((t) => (
-          <Chip key={t ?? 'all'} label={t ?? 'Tudo'} selected={entityType === t} onPress={() => setEntityType(t)} />
+          <Chip key={t ?? 'all'} label={t ? entityLabel(t) : 'Tudo'} selected={entityType === t} onPress={() => setEntityType(t)} />
         ))}
       </Row>
       {logs.isLoading ? <Skeleton /> : null}
@@ -286,11 +266,11 @@ export function AuditScreen() {
         return (
           <Card key={l.id}>
             <Text>
-              {l.actor?.displayName ?? (l.origin === 'PLATFORM_ADMIN' ? 'Suporte Deliverei' : l.origin === 'WEB' ? 'Cliente' : 'Sistema')} {operationText[l.operationType] ?? l.operationType}
+              {l.actor?.displayName ?? (l.origin === 'PLATFORM_ADMIN' ? 'Suporte Deliverei' : l.origin === 'WEB' ? 'Cliente' : 'Sistema')}: {operationLabel(l.operationType)}
               {amount ? ` ${formatBRL(amount)}` : ''}
             </Text>
             <Text variant="small" muted>
-              {l.entityType} · {formatDateTime(l.occurredAt, timeZone)}
+              {entityLabel(l.entityType)} · {formatDateTime(l.occurredAt, timeZone)}
               {l.sharedDevice ? ` · ${l.sharedDevice.name}` : ''}
             </Text>
           </Card>

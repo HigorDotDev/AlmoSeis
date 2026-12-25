@@ -25,7 +25,7 @@ import { formatBusinessDate } from '@/lib/dates';
 import { formatBRL, toCents } from '@/lib/money';
 import { PHONE_ERROR, formatPhone, maskBR, phoneEdit, toE164 } from '@/lib/phone';
 import { useBaseVersion } from '@/lib/useBaseVersion';
-import { orderTypeNames } from '@/lib/strings';
+import { orderTypeNames, reasonError } from '@/lib/strings';
 import { useCanWrite } from '@/stores/session';
 
 import { useAddressMutations, useAnonymizeCustomer, useCreateCustomer, useCustomer, useCustomerPending, useCustomerSearch, useUpdateCustomer } from '../hooks';
@@ -109,6 +109,8 @@ function CustomerDetail({ customer: c, update, onConflict }: { customer: Custome
   const [address, setAddress] = useState<CustomerAddressInput | null>(null);
   const [anon, setAnon] = useState(false);
   const [typed, setTyped] = useState('');
+  const [tried, setTried] = useState(false);
+  const nameMismatch = typed.trim() !== c.name.trim();
   const [reason, setReason] = useState('');
   const anonymized = c.anonymizedAt !== null;
   const follow = { onSuccess: (saved: Customer) => base.follow(c.version, saved.version) };
@@ -225,12 +227,13 @@ function CustomerDetail({ customer: c, update, onConflict }: { customer: Custome
         loading={anonymize.isPending}
         onCancel={() => setAnon(false)}
         onConfirm={() => {
-          if (typed.trim() !== c.name.trim() || reason.trim().length < 5) return;
+          setTried(true);
+          if (nameMismatch || reasonError(reason, 5)) return;
           anonymize.mutate({ customer: c, reason: reason.trim() }, { onSuccess: () => setAnon(false) });
         }}
       >
-        <TextField label="Digite o nome do cliente" value={typed} onChangeText={setTyped} />
-        <TextField label="Motivo" value={reason} onChangeText={setReason} placeholder="Ex.: pedido do titular via WhatsApp" />
+        <TextField label="Digite o nome do cliente" value={typed} onChangeText={setTyped} error={tried && nameMismatch ? 'O nome não confere.' : null} />
+        <TextField label="Motivo" value={reason} onChangeText={setReason} placeholder="Ex.: pedido do titular via WhatsApp" error={tried ? reasonError(reason, 5) : null} />
       </ConfirmDialog>
     </Screen>
   );
