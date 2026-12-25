@@ -190,8 +190,7 @@ img {
 .btn:hover {
   border-color: var(--text);
 }
-.btn[disabled],
-.btn[aria-disabled='true'] {
+.btn[disabled] {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -265,8 +264,7 @@ img {
   font-weight: 600;
 }
 .input,
-.textarea,
-.select {
+.textarea {
   display: block;
   width: 100%;
   min-height: var(--tap);
@@ -428,13 +426,14 @@ legend {
   height: auto;
   aspect-ratio: 3 / 1;
   object-fit: cover;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--border);
 }
 .store-identity {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  margin-bottom: 0.5rem;
 }
 .store-banner + .store-identity {
   margin-top: 0.75rem;
@@ -456,9 +455,6 @@ legend {
   width: 5.5rem;
   height: 5.5rem;
   border: 4px solid var(--bg);
-}
-.store-identity {
-  margin-bottom: 0.5rem;
 }
 /* A foto fica no topo, sobre o banner; o nome começa abaixo dele, mesmo com várias linhas. */
 .store-identity-over h1 {

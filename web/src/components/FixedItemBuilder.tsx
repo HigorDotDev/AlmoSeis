@@ -1,8 +1,9 @@
 'use client';
 
-import { useId, useState } from 'react';
-import type { PublicAddonGroup, PublicBeverageType, PublicCombo, PublicFixedDish, PublicFixedMenu, PublicLimits } from '@/lib/api/types';
-import { newLineId, previewLine, type FixedLine } from '@/lib/cart';
+import { useId, useState, type ReactNode } from 'react';
+import type { PublicAddonGroup, PublicBeverageFlavor, PublicBeverageType, PublicCombo, PublicFixedDish, PublicFixedMenu, PublicLimits } from '@/lib/api/types';
+import type { FixedLine } from '@/lib/cart';
+import { previewLine, type LinePreview } from '@/lib/cart-preview';
 import {
   addonGroupsFor,
   beverageLineFromDraft,
@@ -10,6 +11,7 @@ import {
   buildComboLine,
   buildDishLine,
   comboLineFromDraft,
+  componentLabel,
   dishLineFromDraft,
   emptyBeverageDraft,
   emptyComboDraft,
@@ -20,6 +22,7 @@ import {
   type SelectionErrors,
 } from '@/lib/fixed-menu';
 import { formatApiMoney, formatBRL, parseMoney } from '@/lib/money';
+import { newUuid } from '@/lib/uuid';
 import type { FixedSelection } from './FixedMenuPanel';
 import { ChoicePhoto, ItemPhoto, type ItemPhotoKind } from './ItemPhoto';
 import { Stepper } from './Stepper';
@@ -46,7 +49,7 @@ export function FixedItemBuilder({ selection, fixedMenu, titleId, onClose, ...re
     if (dish) return <DishBuilder dish={dish} fixedMenu={fixedMenu} titleId={titleId} onClose={onClose} {...rest} />;
   } else if (selection.kind === 'BEVERAGE') {
     const type = fixedMenu.beverages.find((b) => b.id === selection.id);
-    if (type && type.sizes.length) return <BeverageBuilder type={type} titleId={titleId} onClose={onClose} {...rest} />;
+    if (type && type.sizes.length) return <BeverageBuilder type={type} fixedMenu={fixedMenu} titleId={titleId} onClose={onClose} {...rest} />;
   } else {
     const combo = fixedMenu.combos.find((c) => c.id === selection.id);
     if (combo) return <ComboBuilder combo={combo} fixedMenu={fixedMenu} titleId={titleId} onClose={onClose} {...rest} />;
@@ -153,6 +156,55 @@ function AddonGroupsField({
   );
 }
 
+/** Escolha única (tamanho ou sabor), com o erro junto da legenda, que recebe o foco. */
+function ChoiceField({
+  id,
+  legend,
+  options,
+  value,
+  onChange,
+  disabled,
+  error,
+}: {
+  id: string;
+  legend: string;
+  options: { id: string; name: string; price: string | null; photo?: ReactNode }[];
+  value: string | null;
+  onChange: (id: string) => void;
+  disabled: boolean;
+  error: string | undefined;
+}) {
+  return (
+    <fieldset disabled={disabled} aria-describedby={error ? `${id}-error` : undefined}>
+      <legend id={id} tabIndex={-1}>
+        {legend}
+      </legend>
+      <FieldError id={`${id}-error`} message={error} />
+      {options.map((o) => (
+        <label key={o.id} className="option">
+          <input type="radio" name={id} checked={value === o.id} onChange={() => onChange(o.id)} />
+          {o.photo}
+          <span className="option-body">{o.name}</span>
+          {o.price && <span className="price">{o.price}</span>}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+const sizeOptions = (sizes: { id: string; name: string; price: string }[]) => sizes.map((s) => ({ id: s.id, name: s.name, price: formatApiMoney(s.price) }));
+
+const flavorOptions = (flavors: PublicBeverageFlavor[]) =>
+  flavors.map((f) => ({
+    id: f.id,
+    name: f.name,
+    price: parseMoney(f.extraPrice) > 0 ? `+ ${formatApiMoney(f.extraPrice)}` : null,
+    photo: <ChoicePhoto item={f} list={flavors} kind="beverage" />,
+  }));
+
+/** Preço no botão: só com as escolhas obrigatórias feitas. */
+const readyCents = (preview: LinePreview | null) => (preview && !preview.incomplete && !preview.unavailable ? preview.lineCents : null);
+
 function NotesField({
   label,
   value,
@@ -238,7 +290,7 @@ function DishBuilder({ dish, fixedMenu, limits, readOnly, titleId, onAdd, onClos
   const preview = previewLine(dishLineFromDraft(dish, draft, 'draft'), { menu: null, fixedMenu });
 
   function add() {
-    const result = buildDishLine(dish, draft, index, limits, newLineId());
+    const result = buildDishLine(dish, draft, index, limits, newUuid());
     if (!result.ok) {
       setErrors(result.errors);
       focusFirstError(
@@ -248,8 +300,7 @@ function DishBuilder({ dish, fixedMenu, limits, readOnly, titleId, onAdd, onClos
       );
       return;
     }
-    const name = preview.title;
-    onAdd(result.line, `Adicionado ao pedido: ${draft.quantity}× ${name}.`);
+    onAdd(result.line, `Adicionado ao pedido: ${draft.quantity}× ${preview.title}.`);
   }
 
   return (
@@ -257,27 +308,18 @@ function DishBuilder({ dish, fixedMenu, limits, readOnly, titleId, onAdd, onClos
       <Header titleId={titleId} name={dish.name} description={dish.description} imageUrl={dish.imageUrl} kind="dish" />
 
       {dish.hasSizes && (
-        <fieldset disabled={readOnly} aria-describedby={errors.size ? `${ids}-size-error` : undefined}>
-          <legend id={`${ids}-size`} tabIndex={-1}>
-            Tamanho
-          </legend>
-          <FieldError id={`${ids}-size-error`} message={errors.size} />
-          {dish.sizes.map((size) => (
-            <label key={size.id} className="option">
-              <input
-                type="radio"
-                name={`${ids}-size`}
-                checked={draft.sizeId === size.id}
-                onChange={() => {
-                  setDraft((d) => ({ ...d, sizeId: size.id }));
-                  setErrors((e) => ({ ...e, size: undefined }));
-                }}
-              />
-              <span className="option-body">{size.name}</span>
-              <span className="price">{formatApiMoney(size.price)}</span>
-            </label>
-          ))}
-        </fieldset>
+        <ChoiceField
+          id={`${ids}-size`}
+          legend="Tamanho"
+          options={sizeOptions(dish.sizes)}
+          value={draft.sizeId}
+          onChange={(sizeId) => {
+            setDraft((d) => ({ ...d, sizeId }));
+            setErrors((e) => ({ ...e, size: undefined }));
+          }}
+          disabled={readOnly}
+          error={errors.size}
+        />
       )}
 
       <AddonGroupsField
@@ -308,7 +350,7 @@ function DishBuilder({ dish, fixedMenu, limits, readOnly, titleId, onAdd, onClos
         setQuantity={(quantity) => setDraft((d) => ({ ...d, quantity }))}
         limits={limits}
         quantityLabel={dish.name}
-        priceCents={preview.incomplete || preview.unavailable ? null : preview.lineCents}
+        priceCents={readyCents(preview)}
         readOnly={readOnly}
         onAdd={add}
         onClose={onClose}
@@ -317,75 +359,55 @@ function DishBuilder({ dish, fixedMenu, limits, readOnly, titleId, onAdd, onClos
   );
 }
 
-function BeverageBuilder({ type, limits, readOnly, titleId, onAdd, onClose }: BuilderProps & { type: PublicBeverageType }) {
+function BeverageBuilder({ type, fixedMenu, limits, readOnly, titleId, onAdd, onClose }: BuilderProps & { type: PublicBeverageType; fixedMenu: PublicFixedMenu }) {
   const ids = useId();
   const [draft, setDraft] = useState(() => emptyBeverageDraft(type));
   const [errors, setErrors] = useState<SelectionErrors>({});
   const size = type.sizes.find((s) => s.id === draft.sizeId) ?? null;
   const draftLine = beverageLineFromDraft(type, draft, 'draft');
-  const flavor = size?.flavors.find((f) => f.id === draft.flavorId) ?? null;
-  const unitCents = size && (size.flavors.length === 0 || flavor) ? parseMoney(size.price) + (flavor ? parseMoney(flavor.extraPrice) : 0) : null;
+  const preview = draftLine && previewLine(draftLine, { menu: null, fixedMenu });
 
   function add() {
-    const result = buildBeverageLine(type, draft, limits, newLineId());
+    const result = buildBeverageLine(type, draft, limits, newUuid());
     if (!result.ok) {
       setErrors(result.errors);
       focusFirstError([result.errors.size && `${ids}-size`, result.errors.flavor && `${ids}-flavor`].filter((x): x is string => Boolean(x)));
       return;
     }
-    const name = `${type.name} ${size?.name ?? ''}${flavor ? ` · ${flavor.name}` : ''}`;
-    onAdd(result.line, `Adicionado ao pedido: ${draft.quantity}× ${name}.`);
+    onAdd(result.line, `Adicionado ao pedido: ${draft.quantity}× ${preview?.title ?? type.name}.`);
   }
 
   return (
     <div>
       <Header titleId={titleId} name={type.name} description={null} imageUrl={type.imageUrl ?? null} kind="beverage" />
 
-      <fieldset disabled={readOnly} aria-describedby={errors.size ? `${ids}-size-error` : undefined}>
-        <legend id={`${ids}-size`} tabIndex={-1}>
-          Tamanho
-        </legend>
-        <FieldError id={`${ids}-size-error`} message={errors.size} />
-        {type.sizes.map((s) => (
-          <label key={s.id} className="option">
-            <input
-              type="radio"
-              name={`${ids}-size`}
-              checked={draft.sizeId === s.id}
-              onChange={() => {
-                setDraft((d) => ({ ...d, sizeId: s.id, flavorId: s.flavors.length === 1 ? s.flavors[0]!.id : null }));
-                setErrors((e) => ({ ...e, size: undefined, flavor: undefined }));
-              }}
-            />
-            <span className="option-body">{s.name}</span>
-            <span className="price">{formatApiMoney(s.price)}</span>
-          </label>
-        ))}
-      </fieldset>
+      <ChoiceField
+        id={`${ids}-size`}
+        legend="Tamanho"
+        options={sizeOptions(type.sizes)}
+        value={draft.sizeId}
+        onChange={(sizeId) => {
+          const flavors = type.sizes.find((s) => s.id === sizeId)?.flavors ?? [];
+          setDraft((d) => ({ ...d, sizeId, flavorId: flavors.length === 1 ? flavors[0]!.id : null }));
+          setErrors((e) => ({ ...e, size: undefined, flavor: undefined }));
+        }}
+        disabled={readOnly}
+        error={errors.size}
+      />
 
       {size && size.flavors.length > 0 && (
-        <fieldset disabled={readOnly} aria-describedby={errors.flavor ? `${ids}-flavor-error` : undefined}>
-          <legend id={`${ids}-flavor`} tabIndex={-1}>
-            Sabor
-          </legend>
-          <FieldError id={`${ids}-flavor-error`} message={errors.flavor} />
-          {size.flavors.map((f) => (
-            <label key={f.id} className="option">
-              <input
-                type="radio"
-                name={`${ids}-flavor`}
-                checked={draft.flavorId === f.id}
-                onChange={() => {
-                  setDraft((d) => ({ ...d, flavorId: f.id }));
-                  setErrors((e) => ({ ...e, flavor: undefined }));
-                }}
-              />
-              <ChoicePhoto item={f} list={size.flavors} kind="beverage" />
-              <span className="option-body">{f.name}</span>
-              {parseMoney(f.extraPrice) > 0 && <span className="price">+ {formatApiMoney(f.extraPrice)}</span>}
-            </label>
-          ))}
-        </fieldset>
+        <ChoiceField
+          id={`${ids}-flavor`}
+          legend="Sabor"
+          options={flavorOptions(size.flavors)}
+          value={draft.flavorId}
+          onChange={(flavorId) => {
+            setDraft((d) => ({ ...d, flavorId }));
+            setErrors((e) => ({ ...e, flavor: undefined }));
+          }}
+          disabled={readOnly}
+          error={errors.flavor}
+        />
       )}
 
       <Footer
@@ -393,7 +415,7 @@ function BeverageBuilder({ type, limits, readOnly, titleId, onAdd, onClose }: Bu
         setQuantity={(quantity) => setDraft((d) => ({ ...d, quantity }))}
         limits={limits}
         quantityLabel={type.name}
-        priceCents={draftLine && unitCents != null ? unitCents * draft.quantity : null}
+        priceCents={readyCents(preview)}
         readOnly={readOnly}
         onAdd={add}
         onClose={onClose}
@@ -416,7 +438,7 @@ function ComboBuilder({ combo, fixedMenu, limits, readOnly, titleId, onAdd, onCl
     }));
 
   function add() {
-    const result = buildComboLine(combo, draft, index, limits, newLineId());
+    const result = buildComboLine(combo, draft, index, limits, newUuid());
     if (!result.ok) {
       setErrors(result.errors);
       const order = combo.components.flatMap((c) => [
@@ -439,7 +461,7 @@ function ComboBuilder({ combo, fixedMenu, limits, readOnly, titleId, onAdd, onCl
 
       {combo.components.map((c) => {
         const part = draft.parts[c.id] ?? { flavorId: null, addons: {}, notes: '' };
-        const title = `${c.quantity > 1 ? `${c.quantity}× ` : ''}${c.name}`;
+        const title = componentLabel(c);
         if (c.kind === 'BEVERAGE') {
           if (c.flavors.length === 0) {
             return (
@@ -451,28 +473,19 @@ function ComboBuilder({ combo, fixedMenu, limits, readOnly, titleId, onAdd, onCl
           }
           const errorKey = `parts.${c.id}.flavor`;
           return (
-            <fieldset key={c.id} disabled={readOnly} aria-describedby={errors[errorKey] ? `${ids}-${c.id}-flavor-error` : undefined}>
-              <legend id={`${ids}-${c.id}-flavor`} tabIndex={-1}>
-                Sabor: {title}
-              </legend>
-              <FieldError id={`${ids}-${c.id}-flavor-error`} message={errors[errorKey]} />
-              {c.flavors.map((f) => (
-                <label key={f.id} className="option">
-                  <input
-                    type="radio"
-                    name={`${ids}-${c.id}-flavor`}
-                    checked={part.flavorId === f.id}
-                    onChange={() => {
-                      setPart(c.id, { flavorId: f.id });
-                      setErrors((e) => ({ ...e, [errorKey]: undefined }));
-                    }}
-                  />
-                  <ChoicePhoto item={f} list={c.flavors} kind="beverage" />
-                  <span className="option-body">{f.name}</span>
-                  {parseMoney(f.extraPrice) > 0 && <span className="price">+ {formatApiMoney(f.extraPrice)}</span>}
-                </label>
-              ))}
-            </fieldset>
+            <ChoiceField
+              key={c.id}
+              id={`${ids}-${c.id}-flavor`}
+              legend={`Sabor: ${title}`}
+              options={flavorOptions(c.flavors)}
+              value={part.flavorId}
+              onChange={(flavorId) => {
+                setPart(c.id, { flavorId });
+                setErrors((e) => ({ ...e, [errorKey]: undefined }));
+              }}
+              disabled={readOnly}
+              error={errors[errorKey]}
+            />
           );
         }
         const groups = addonGroupsFor(c.addonGroupIds, index);
@@ -510,7 +523,7 @@ function ComboBuilder({ combo, fixedMenu, limits, readOnly, titleId, onAdd, onCl
         setQuantity={(quantity) => setDraft((d) => ({ ...d, quantity }))}
         limits={limits}
         quantityLabel={combo.name}
-        priceCents={preview.incomplete || preview.unavailable ? null : preview.lineCents}
+        priceCents={readyCents(preview)}
         readOnly={readOnly}
         onAdd={add}
         onClose={onClose}

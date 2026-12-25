@@ -2,7 +2,8 @@ import { sanitizeCart, type Cart } from './cart';
 import type { DeliveryAddressInput, ExpectedPaymentMethod } from './api/types';
 
 /**
- * Tudo o que a página guarda fica **só** no `localStorage` deste navegador (ADR-0052 item 6), por restaurante.
+ * Tudo o que a página guarda fica **só** neste navegador (ADR-0052 item 6), por restaurante: no `localStorage`, e a
+ * tentativa de envio em andamento no `sessionStorage` (some ao fechar a aba).
  * Nunca vai para o servidor fora do próprio pedido. "Esquecer meus dados" apaga tudo.
  */
 const PREFIX = 'deliverei:';

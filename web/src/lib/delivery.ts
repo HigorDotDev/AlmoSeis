@@ -1,6 +1,7 @@
 import type { ApiFailure } from './api/client';
 import type { DeliveryAddressInput, DeliveryQuote, PublicDeliveryRule } from './api/types';
 import { formatApiMoney } from './money';
+import { blankToNull } from './strings';
 
 /**
  * Entrega com taxa por distância (ADR-0048, §6.19). A taxa é sempre do servidor: a página pede a cotação quando o
@@ -30,19 +31,17 @@ export function describeQuote(quote: DeliveryQuote): string {
   return `${km ? `${km} · ` : ''}Entrega ${formatApiMoney(quote.deliveryFee)}`;
 }
 
-const blank = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
-
 /** Endereço do formulário → corpo da API (CEP só com dígitos; vazio → null). */
 export function normalizeAddressInput(address: DeliveryAddressInput): DeliveryAddressInput {
   const zip = (address.zipCode ?? '').replace(/\D/g, '');
   return {
     street: address.street.trim(),
     number: address.number.trim(),
-    complement: blank(address.complement),
+    complement: blankToNull(address.complement),
     neighborhood: address.neighborhood.trim(),
-    city: blank(address.city),
+    city: blankToNull(address.city),
     zipCode: zip ? zip : null,
-    reference: blank(address.reference),
+    reference: blankToNull(address.reference),
   };
 }
 
@@ -71,6 +70,12 @@ export interface QuotedAddress {
 
 export type QuoteState = 'none' | 'valid' | 'expired' | 'stale';
 
+/** A cotação que existia não vale mais. */
+export const QUOTE_STATE_TEXT = {
+  stale: 'Você mudou o endereço. Calcule a entrega de novo.',
+  expired: 'A cotação da entrega venceu. Calcule de novo.',
+} as const;
+
 /** Margem para a cotação não vencer no caminho até a API. */
 const EXPIRY_MARGIN_MS = 30_000;
 
@@ -81,20 +86,39 @@ export function quoteState(quoted: QuotedAddress | null, address: DeliveryAddres
   return 'valid';
 }
 
+/** Tamanho máximo de cada campo, como o cliente digita (§6.19; o CEP conta o hífen). */
+export const ADDRESS_LIMITS: Record<keyof DeliveryAddressInput, number> = {
+  street: 120,
+  number: 10,
+  complement: 60,
+  neighborhood: 60,
+  city: 80,
+  zipCode: 9,
+  reference: 120,
+};
+
+const ADDRESS_NAMES = [
+  ['street', 'A rua'],
+  ['number', 'O número'],
+  ['complement', 'O complemento'],
+  ['neighborhood', 'O bairro'],
+  ['city', 'A cidade'],
+  ['reference', 'A referência'],
+] as const;
+
 /** Checagem local do endereço antes de cotar (formato do §6.19). Chaves no formato `deliveryAddress.*`. */
 export function validateAddress(address: DeliveryAddressInput): Partial<Record<string, string>> {
   const a = normalizeAddressInput(address);
   const errors: Partial<Record<string, string>> = {};
   if (!a.street) errors['deliveryAddress.street'] = 'Informe a rua.';
-  else if (a.street.length > 120) errors['deliveryAddress.street'] = 'A rua pode ter até 120 caracteres.';
   if (!a.number) errors['deliveryAddress.number'] = 'Informe o número (ou "S/N").';
-  else if (a.number.length > 10) errors['deliveryAddress.number'] = 'O número pode ter até 10 caracteres.';
   if (!a.neighborhood) errors['deliveryAddress.neighborhood'] = 'Informe o bairro.';
-  else if (a.neighborhood.length > 60) errors['deliveryAddress.neighborhood'] = 'O bairro pode ter até 60 caracteres.';
-  if ((a.complement ?? '').length > 60) errors['deliveryAddress.complement'] = 'O complemento pode ter até 60 caracteres.';
-  if ((a.city ?? '').length > 80) errors['deliveryAddress.city'] = 'A cidade pode ter até 80 caracteres.';
   if (a.zipCode && a.zipCode.length !== 8) errors['deliveryAddress.zipCode'] = 'O CEP tem 8 dígitos.';
-  if ((a.reference ?? '').length > 120) errors['deliveryAddress.reference'] = 'A referência pode ter até 120 caracteres.';
+  for (const [key, name] of ADDRESS_NAMES) {
+    if ((a[key] ?? '').length > ADDRESS_LIMITS[key]) {
+      errors[`deliveryAddress.${key}`] = `${name} pode ter até ${ADDRESS_LIMITS[key]} caracteres.`;
+    }
+  }
   return errors;
 }
 

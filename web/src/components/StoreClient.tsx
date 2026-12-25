@@ -3,22 +3,14 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { PublicBeverageType, PublicStore, StoreSection } from '@/lib/api/types';
-import {
-  addLine,
-  canAddLine,
-  cartOrderType,
-  EMPTY_CART,
-  itemCount,
-  newLineId,
-  ORDER_TYPE_TEXT,
-  previewCart,
-  type CartLine,
-} from '@/lib/cart';
+import { addLine, canAddLine, cartOrderType, EMPTY_CART, itemCount, ORDER_TYPE_TEXT, type CartLine } from '@/lib/cart';
+import { previewCart } from '@/lib/cart-preview';
 import { catalogOf, pageTabs, storeSections, type PageTab } from '@/lib/fixed-menu';
 import { useCart, useLiveStore, useSavedOrders } from '@/lib/hooks';
 import { formatApiMoney, formatBRL } from '@/lib/money';
 import { loadCart } from '@/lib/storage';
 import { formatTime } from '@/lib/texts';
+import { newUuid } from '@/lib/uuid';
 import { FixedItemBuilder } from './FixedItemBuilder';
 import { FixedMenuPanel, type FixedSelection } from './FixedMenuPanel';
 import { ItemPhoto } from './ItemPhoto';
@@ -85,7 +77,7 @@ export function StoreClient({ initialStore }: { initialStore: PublicStore }) {
   function quickAddBeverage(type: PublicBeverageType) {
     const size = type.sizes[0]!;
     tryAdd(
-      { kind: 'FIXED_BEVERAGE', id: newLineId(), sizeId: size.id, flavorId: null, quantity: 1 },
+      { kind: 'FIXED_BEVERAGE', id: newUuid(), sizeId: size.id, flavorId: null, quantity: 1 },
       `Adicionado ao pedido: ${type.name} ${size.name}.`,
     );
   }
@@ -145,7 +137,7 @@ export function StoreClient({ initialStore }: { initialStore: PublicStore }) {
                           className="btn"
                           disabled={readOnly || inCart >= store.limits.maxQuantityPerLine}
                           onClick={() =>
-                            tryAdd({ kind: 'BEVERAGE', id: newLineId(), productId: b.productId, quantity: 1 }, `Adicionado ao pedido: ${b.name}.`)
+                            tryAdd({ kind: 'BEVERAGE', id: newUuid(), productId: b.productId, quantity: 1 }, `Adicionado ao pedido: ${b.name}.`)
                           }
                           aria-label={`Adicionar ${b.name}`}
                         >

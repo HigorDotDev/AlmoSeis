@@ -1,19 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { PublicMenu } from './api/types';
-import {
-  addLine,
-  applyCartChanged,
-  expectedTotal,
-  marmitaCount,
-  previewCart,
-  removeLine,
-  sanitizeCart,
-  setQuantity,
-  toOrderItems,
-  validateCart,
-  type Cart,
-  type MarmitaLine,
-} from './cart';
+import { addLine, marmitaCount, removeLine, sanitizeCart, setQuantity, type Cart, type MarmitaLine } from './cart';
+import { applyCartChanged, expectedTotal, toOrderItems } from './cart-order';
+import { previewCart } from './cart-preview';
+import { validateCart } from './cart-validation';
 import { formatBRL, parseMoney, parseUserMoney, toApiMoney } from './money';
 
 // Cardápio do exemplo do contrato (06 §6.19).

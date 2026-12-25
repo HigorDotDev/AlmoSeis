@@ -24,7 +24,7 @@ export function useSavedOrders(slug: string): SavedOrder[] {
   return useMemo(() => (rev < 0 ? [] : loadOrders(slug)), [rev, slug]);
 }
 
-/** Executa `fn` agora e a cada `ms` enquanto a aba está visível (`visibilitychange`). */
+/** Executa `fn` a cada `ms` com a aba visível, e na hora em que ela volta a ficar visível. A primeira é de quem chama. */
 export function useVisibleInterval(fn: () => void, ms: number, enabled = true): void {
   const fnRef = useRef(fn);
   fnRef.current = fn;

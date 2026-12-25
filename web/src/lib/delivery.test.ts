@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DeliveryAddressInput, DeliveryQuote } from './api/types';
-import { previewCart, type Cart } from './cart';
+import type { Cart } from './cart';
+import { previewCart } from './cart-preview';
 import { buildOrderRequest, EMPTY_ADDRESS, interpretSubmitFailure, validateCheckout, type CheckoutForm } from './checkout';
 import {
   addressFingerprint,

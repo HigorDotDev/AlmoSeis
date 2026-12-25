@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { browserApi } from '@/lib/api/client';
 import type { WebOrderTracking } from '@/lib/api/types';
+import { formatKm } from '@/lib/delivery';
 import { useVisibleInterval } from '@/lib/hooks';
 import { formatApiMoney, formatBRL, parseMoney } from '@/lib/money';
 import { trackingItemTotalCents } from '@/lib/tracking';
@@ -27,7 +28,7 @@ import {
 
 const POLL_MS = 20_000;
 
-type LoadError = 'not-found' | 'expired' | 'network' | null;
+type LoadError = 'not-found' | 'expired' | null;
 
 interface Props {
   slug: string;
@@ -299,7 +300,7 @@ export function TrackingClient({ slug, token, justSubmitted }: Props) {
         </p>
         {data.fulfillmentType === 'DELIVERY' && (
           <p className="row-between">
-            <span>Taxa de entrega{data.deliveryDistanceKm ? ` (${data.deliveryDistanceKm.replace('.', ',')} km)` : ''}</span>
+            <span>Taxa de entrega{data.deliveryDistanceKm ? ` (${formatKm(data.deliveryDistanceKm)})` : ''}</span>
             <span className="price">{formatApiMoney(data.deliveryFee)}</span>
           </p>
         )}

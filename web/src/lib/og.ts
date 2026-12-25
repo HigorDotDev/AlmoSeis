@@ -1,5 +1,5 @@
 import type { PublicStore } from './api/types';
-import { storeSections } from './fixed-menu';
+import { pageTabs, storeSections } from './fixed-menu';
 import { formatBRL, parseMoney } from './money';
 
 /** Título da prévia do link no WhatsApp (Open Graph, RN-201.7). */
@@ -26,11 +26,7 @@ export function describeMenu(store: PublicStore): string {
     if (sizes.length) parts.push(`Marmita ${sizes.join(' · ')}.`);
   }
   if (fixedMenu) {
-    const tabs = [
-      ...fixedMenu.categories.filter((c) => c.dishes.length > 0).map((c) => c.name),
-      ...(fixedMenu.beverages.length ? ['Bebidas'] : []),
-      ...(fixedMenu.combos.length ? ['Combos'] : []),
-    ];
+    const tabs = pageTabs(['A_LA_CARTE'], fixedMenu).map((tab) => tab.label);
     if (tabs.length) parts.push(`Cardápio: ${tabs.join(', ')}.`);
   }
   const modes = [store.deliveryAvailable && 'entrega', store.pickupAvailable && 'retirada'].filter(Boolean).join(' e ');

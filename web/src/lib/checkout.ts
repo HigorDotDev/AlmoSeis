@@ -8,17 +8,21 @@ import type {
   RecalculatedCart,
   StoreStatus,
 } from './api/types';
-import { cartOrderType, expectedTotal, toOrderItems, type Cart, type CartPreview } from './cart';
+import { cartOrderType, type Cart } from './cart';
+import { expectedTotal, toOrderItems } from './cart-order';
+import type { CartPreview } from './cart-preview';
 import {
   DELIVERY_UNAVAILABLE_TEXT,
   normalizeAddressInput,
   outOfAreaText,
+  QUOTE_STATE_TEXT,
   toAddressFieldKey,
   validateAddress,
   type QuoteState,
 } from './delivery';
 import { formatApiMoney, parseUserMoney, toApiMoney } from './money';
 import { isValidBrazilianPhone } from './phone';
+import { blankToNull } from './strings';
 
 export interface CheckoutForm {
   name: string;
@@ -67,13 +71,10 @@ export function validateCheckout(
   if (form.fulfillmentType === 'DELIVERY') {
     Object.assign(errors, validateAddress(form.address));
     if (!form.deliveryQuoteId || quote === 'none') errors.deliveryQuoteId = 'Calcule a taxa de entrega antes de enviar.';
-    else if (quote === 'stale') errors.deliveryQuoteId = 'Você mudou o endereço. Calcule a entrega de novo.';
-    else if (quote === 'expired') errors.deliveryQuoteId = 'A cotação da entrega venceu. Calcule de novo.';
+    else if (quote !== 'valid') errors.deliveryQuoteId = QUOTE_STATE_TEXT[quote];
   }
   return errors;
 }
-
-const blankToNull = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
 
 export function buildOrderRequest(form: CheckoutForm, cart: Cart, preview: CartPreview): PlaceWebOrderRequest {
   const isDelivery = form.fulfillmentType === 'DELIVERY';

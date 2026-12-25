@@ -718,7 +718,7 @@ Segue o fluxo do PF (ADR-0058 item 5), com itens **só do cardápio fixo** e pre
 
 | Arquivo | Funções | Regra |
 |---|---|---|
-| `money.ts` | `toCents(MoneyString): number`, `fromCents(number): MoneyString`, `formatBRL`, `sumCents`, `splitEvenly(totalCents, n)` | **Nunca** `parseFloat` em dinheiro: o parse é por string (`"35.50"` → `3550`). A divisão distribui o resto em centavos nas últimas parcelas |
+| `money.ts` | `toCents(MoneyString): number`, `fromCents(number): MoneyString`, `formatBRL`, `splitEvenly(totalCents, n)` | **Nunca** `parseFloat` em dinheiro: o parse é por string (`"35.50"` → `3550`). A divisão distribui o resto em centavos nas últimas parcelas |
 | `weight.ts` | `kgInputToGrams("0,452") → 452`, `gramsToKgLabel(452) → "0,452 kg"`, `previewKiloAmountCents(grams, pricePerKg)` | Mesma regra do ADR-0030, só com inteiros: `Math.round(grams * pricePerKgCents / 1000)` (metade para cima, que para valores positivos equivale a `AwayFromZero`). É só prévia: o valor oficial vem da API |
 | `dates.ts` | `formatBusinessDate`, `relativeTime`, `toLocal(instant, timeZone)` | Datas operacionais (`"2026-10-27"`) **não** passam por fuso. Instantes UTC usam o `tenant.timeZone` |
 | `phone.ts` | `maskBR`, `toE164("(34) 99999-1234") → "+5534999991234"` | |

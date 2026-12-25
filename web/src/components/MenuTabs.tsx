@@ -14,8 +14,8 @@ const tabId = (key: string) => `aba-${key}`;
 const panelId = (key: string) => `painel-${key}`;
 
 /**
- * Abas do cardápio (RN-316.1): padrão WAI-ARIA de abas com ativação manual (setas, Home e End movem o foco e
- * selecionam). Todos os painéis vão no HTML (renderização do servidor); os não selecionados ficam `hidden`.
+ * Abas do cardápio (RN-316.1): padrão WAI-ARIA de abas com ativação automática (setas, Home e End movem o foco
+ * e já selecionam). Todos os painéis vão no HTML (renderização do servidor); os não selecionados ficam `hidden`.
  * Uma aba só → mostra o conteúdo sem a barra.
  */
 export function MenuTabs({ tabs, selectedKey, onSelect, renderPanel }: Props) {

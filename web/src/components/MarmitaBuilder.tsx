@@ -2,8 +2,10 @@
 
 import { useId, useState } from 'react';
 import type { PublicLimits, PublicMenu } from '@/lib/api/types';
-import { newLineId, previewLine, type MarmitaLine } from '@/lib/cart';
+import type { MarmitaLine } from '@/lib/cart';
+import { previewLine } from '@/lib/cart-preview';
 import { formatApiMoney, formatBRL } from '@/lib/money';
+import { newUuid } from '@/lib/uuid';
 import { ItemPhoto } from './ItemPhoto';
 import { Stepper } from './Stepper';
 
@@ -14,8 +16,6 @@ interface Props {
   readOnly: boolean;
   /** `false`: não entrou agora (o carrinho tem outro tipo de pedido e a página pediu confirmação); a montagem fica. */
   onAdd: (line: MarmitaLine) => boolean;
-  /** Título da seção; com as duas seções, a aba já diz "Marmitas". */
-  title?: string;
 }
 
 function initialSides(menu: PublicMenu): string[] {
@@ -23,7 +23,7 @@ function initialSides(menu: PublicMenu): string[] {
 }
 
 /** Monta uma marmita: tamanho, prato(s), acompanhamentos, adicionais, quantidade e observação (RN-203.3). */
-export function MarmitaBuilder({ menu, limits, readOnly, onAdd, title = 'Monte sua marmita' }: Props) {
+export function MarmitaBuilder({ menu, limits, readOnly, onAdd }: Props) {
   const ids = useId();
   const firstSize = menu.marmitaSizes[0]?.id ?? '';
   const [sizeId, setSizeId] = useState(firstSize);
@@ -65,7 +65,7 @@ export function MarmitaBuilder({ menu, limits, readOnly, onAdd, title = 'Monte s
       document.getElementById(`${ids}-main`)?.focus();
       return;
     }
-    if (!onAdd({ ...line, id: newLineId(), notes: notes.trim() })) return;
+    if (!onAdd({ ...line, id: newUuid(), notes: notes.trim() })) return;
     setMainIds([]);
     setSideIds(initialSides(menu));
     setAddons({});
@@ -85,7 +85,7 @@ export function MarmitaBuilder({ menu, limits, readOnly, onAdd, title = 'Monte s
 
   return (
     <section className="card" aria-labelledby={`${ids}-title`}>
-      <h2 id={`${ids}-title`}>{title}</h2>
+      <h2 id={`${ids}-title`}>Monte sua marmita</h2>
 
       <fieldset disabled={readOnly}>
         <legend>Tamanho</legend>

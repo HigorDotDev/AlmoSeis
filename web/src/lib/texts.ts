@@ -1,6 +1,5 @@
 import type {
   ExpectedPaymentMethod,
-  FulfillmentType,
   PublicAddress,
   RejectionReasonCode,
   StoreStatus,
@@ -22,11 +21,6 @@ export const PAYMENT_TEXT: Record<ExpectedPaymentMethod, string> = {
   CASH: 'Dinheiro',
   PIX: 'Pix',
   CARD: 'Cartão',
-};
-
-export const FULFILLMENT_TEXT: Record<FulfillmentType, string> = {
-  PICKUP: 'Retirada no restaurante',
-  DELIVERY: 'Entrega',
 };
 
 /** Status mostrado ao cliente (ADR-0047 item 7). */

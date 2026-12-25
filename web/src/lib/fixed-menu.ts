@@ -78,6 +78,11 @@ export function beverageName(typeName: string, sizeName: string, flavorName?: st
   return `${typeName} ${sizeName}${flavorName ? ` · ${flavorName}` : ''}`;
 }
 
+/** Componente do combo: "2× Batata frita P"; de um só, o nome. */
+export function componentLabel(component: { quantity: number; name: string }): string {
+  return `${component.quantity > 1 ? `${component.quantity}× ` : ''}${component.name}`;
+}
+
 /** "R$ 23,90" (sem tamanho ou com um só) ou "a partir de R$ 13,00". */
 export function dishPriceLabel(dish: PublicFixedDish): string {
   if (!dish.hasSizes) return dish.price ? formatBRL(parseMoney(dish.price)) : '—';

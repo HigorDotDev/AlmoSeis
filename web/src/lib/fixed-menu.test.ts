@@ -2,21 +2,19 @@ import { describe, expect, it } from 'vitest';
 import type { PublicFixedMenu, PublicMenu, TrackingItem } from './api/types';
 import {
   addLine,
-  applyCartChanged,
   canAddLine,
   cartOrderType,
   DEFAULT_LIMITS,
-  expectedTotal,
-  previewCart,
   sanitizeCart,
-  toOrderItems,
-  validateCart,
   type Cart,
   type ComboLine,
   type FixedBeverageLine,
   type FixedDishLine,
   type MarmitaLine,
 } from './cart';
+import { applyCartChanged, expectedTotal, toOrderItems } from './cart-order';
+import { previewCart } from './cart-preview';
+import { validateCart } from './cart-validation';
 import { buildOrderRequest, EMPTY_ADDRESS, interpretSubmitFailure, splitFieldErrors, type CheckoutForm } from './checkout';
 import {
   beveragePriceLabel,

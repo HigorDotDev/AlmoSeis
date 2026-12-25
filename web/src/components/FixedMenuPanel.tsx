@@ -1,7 +1,7 @@
 'use client';
 
 import type { PublicBeverageType, PublicFixedMenu } from '@/lib/api/types';
-import { beveragePriceLabel, dishPriceLabel, isSingleChoiceBeverage, type PageTab } from '@/lib/fixed-menu';
+import { beveragePriceLabel, componentLabel, dishPriceLabel, isSingleChoiceBeverage, type PageTab } from '@/lib/fixed-menu';
 import { formatApiMoney } from '@/lib/money';
 
 import { ItemPhoto } from './ItemPhoto';
@@ -99,7 +99,7 @@ export function FixedMenuPanel({ tab, fixedMenu, readOnly, onChoose, onQuickAddB
               <span>
                 {combo.name}
                 <span className="option-desc">
-                  {combo.description ?? combo.components.map((c) => `${c.quantity > 1 ? `${c.quantity}× ` : ''}${c.name}`).join(' + ')}
+                  {combo.description ?? combo.components.map(componentLabel).join(' + ')}
                 </span>
                 <span className="option-desc price">{formatApiMoney(combo.price)}</span>
               </span>
