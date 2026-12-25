@@ -539,9 +539,9 @@ Segue o fluxo do PF (ADR-0058 item 5), com itens **só do cardápio fixo** e pre
 - **Dinheiro:** campo "Recebido" opcional, com atalhos "Exato" e as três próximas cédulas acima do valor (de R$ 5, 10, 20, 50, 100, 200), e o troco em destaque ("Troco R$ 15,00").
 - **"Dividir conta":**
   - *Igual entre N pessoas*: gera N parcelas (a última absorve os centavos);
-  - *Por itens*: soma os itens marcados.
+  - *Por itens* (`itemSplit.ts`): em cada linha (item com adicionais, pesagem, taxa de entrega), quantas **unidades** a pessoa da vez paga; "Dividir" reparte cada unidade em até 20 partes ("1/3 Coca-Cola 2 L"). "Marcar tudo o que falta" cobra o saldo. Depois de receber, a tela segue em "Por itens", com o que já foi pago descontado ("falta 2/3"); o estorno devolve. Recebimento sem item marcado (outro aparelho, valor livre) aparece como aviso e só abate do saldo.
 
-  Cada parcela vira um pagamento separado com `label` "Pessoa N", confirmado um a um. Cada um é uma `useCriticalMutation` própria e usa a versão devolvida pelo anterior.
+  Cada parcela vira um pagamento separado com `label` "Pessoa N" ou o resumo dos itens (até 30 caracteres), confirmado um a um. Cada um é uma `useCriticalMutation` própria e usa a versão devolvida pelo anterior.
 - "Confirmar recebimento" → Confirma ("Receber R$ 35,00 em dinheiro do pedido #12? Troco R$ 15,00") → `POST /orders/{id}/payments` [I][M].
 - **Forma prevista** (site ou telefone, ADR-0059 item 8): vem **pré-selecionada** como sugestão, se estiver habilitada, com "Forma prevista: Dinheiro, troco para R$ 100,00. Confira o que chegou antes de confirmar."; o "troco para" vira mais um atalho de "Cliente deu". Nada é registrado sem o Confirma: a forma prevista nunca cria pagamento.
 - **Pedido de outro dia** (fiado, RF-011): a confirmação avisa "Pedido de 26/10. O recebimento entra no caixa de hoje."
@@ -768,7 +768,7 @@ Critério de pronto do mobile (`docs/02-padroes.md` §2.6): fluxos E2E 1 e 2 pas
 | Cache persistido | `kv-store` do `expo-sqlite`, chave única, `buster` = `tenantId`; trocar de tenant ou sair chama `queryClient.clear()` + `removeClient()` | Escopo por tenant (RN-014.2) sem um persister por tenant |
 | `me` offline | Guardado na tabela `meta` do SQLite; tokens continuam só no SecureStore | Abrir o app sem rede com permissões e nome do estabelecimento |
 | Formulários | RHF + Zod; nos pedidos, `useWatch` (compatível com o React Compiler) e validação Zod no "Registrar" | O `watch()` do RHF desliga a compilação do componente |
-| Divisão "por itens" | Soma `lineTotal` dos itens marcados (com adicionais), limitada ao saldo, num único pagamento | 8.9 não detalha; é uma parcela por vez |
+| Divisão "por itens" | Unidades e frações por linha, sobre o `lineTotal` (com adicionais), limitada ao saldo; o que cada pagamento cobriu fica em `stores/itemPayments.ts` (`preferencesStorage`, só ids e frações, os 300 últimos) | A API não vincula pagamento a item (ADR-0021); outro aparelho vê só o saldo e o rótulo |
 | Senha no perfil | "Trocar senha" pede senha atual, nova e confirmação e chama `PUT /auth/me/password` (mutação simples, não é [I] nem [M]). Senha atual errada volta como `422` no campo. Escondido em modo compartilhado (sessão por PIN) | Rota criada no 06 em 2026-10-28, a pedido do usuário; os outros aparelhos da pessoa saem no próximo refresh |
 | Inatividade compartilhada | `sharedDeviceIdleSeconds` é editado em "Formas de pagamento" (mesmo `PATCH /tenant/settings`) | `menu/settings` é só local (8.10) |
 | Som | `assets/sounds/new-order.wav` (bipe curto gerado) via `expo-audio`; `assets/sounds/web_order.wav` (dois toques sintetizados, 1,5 s) para o pedido do site, no app e no canal de push | ADR-0036, ADR-0049 item 7 |

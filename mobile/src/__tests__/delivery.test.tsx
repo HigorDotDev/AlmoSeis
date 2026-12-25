@@ -832,14 +832,49 @@ describe('dividir a conta (RN-009) e edição simultânea (ADR-0034)', () => {
     expect(await screen.findByText('Pedido quitado.')).toBeTruthy();
   });
 
-  it('"Por itens": o botão do item mostra o valor com os adicionais', async () => {
-    const addon = { id: id('652'), itemKind: 'GROUP_ADDON' as const, productId: null, addonOptionId: id('e21'), name: 'Granola', quantity: 1, unitPrice: '2.00', lineTotal: '2.00', requiresPreparation: true, notes: null, createdAt: at, createdBy: null };
-    orderResponse = { ...ORDER, items: [{ ...ORDER.items[0]!, id: id('651'), itemKind: 'FIXED_DISH', name: 'Açaí 500 ml', quantity: 1, unitPrice: '18.00', lineTotal: '18.00', parts: [], addons: [addon] }] };
+  it('"Por itens": unidades e frações por pessoa, lembrando o que já foi pago, com os adicionais no valor', async () => {
+    const addon = { id: id('652'), itemKind: 'GROUP_ADDON' as const, productId: null, addonOptionId: id('e21'), name: 'Bacon', quantity: 2, unitPrice: '3.00', lineTotal: '6.00', requiresPreparation: true, notes: null, createdAt: at, createdBy: null };
+    const item = { ...ORDER.items[0]!, parts: [], addons: [], composition: null, components: [], requiresPreparation: true, notes: null, createdAt: at, createdBy: null };
+    const items = [
+      { ...item, id: id('651'), itemKind: 'FIXED_DISH' as const, name: 'X-Burguer', quantity: 2, unitPrice: '20.00', lineTotal: '40.00', addons: [addon] },
+      { ...item, id: id('653'), itemKind: 'BEVERAGE' as const, name: 'Coca-Cola 2 L', quantity: 1, unitPrice: '12.00', lineTotal: '12.00' },
+    ] as Order['items'];
+    let balance = 5800;
+    orderResponse = { ...ORDER, fulfillmentType: 'DINE_IN', deliveryFee: '0.00', totalAmount: '58.00', balance: '58.00', items };
+    writeHandler = () => {
+      const { amount } = writes[writes.length - 1]!.body as { amount: string };
+      balance -= toCents(amount);
+      orderResponse = { ...orderResponse, version: orderResponse.version + 1, balance: fromCents(balance), paidAmount: fromCents(5800 - balance), isPaid: balance === 0 };
+      return paid(amount, fromCents(balance), orderResponse.version);
+    };
+    const view = await renderWith(<PayScreen />);
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Por itens' }));
+    expect(screen.getByLabelText('Receber itens marcados')).toHaveProp('accessibilityState', expect.objectContaining({ disabled: true }));
+
+    // Pessoa 1: um dos dois hambúrgueres e metade da Coca.
+    await fireEvent.press(screen.getByLabelText('Aumentar X-Burguer'));
+    await fireEvent.press(screen.getByLabelText('Dividir Coca-Cola 2 L'));
+    await fireEvent.press(screen.getByLabelText('Aumentar Coca-Cola 2 L'));
+    expect(screen.getByLabelText('Valor (itens marcados)').props.value).toContain('29,00');
+    await fireEvent.press(screen.getByLabelText('Receber itens marcados'));
+    expect(screen.getByText('1 X-Burguer, 1/2 Coca-Cola 2 L')).toBeTruthy();
+    await confirm();
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]!.body).toMatchObject({ amount: '29.00', label: '1 X-Burguer, 1/2 Coca-Cola 2 L' });
+    expect(await screen.findByText('R$ 46,00 · falta 1')).toBeTruthy();
+    expect(screen.getByText('R$ 12,00 · falta 1/2')).toBeTruthy();
+
+    // Saiu da tela e voltou: o que já foi pago continua marcado como pago.
+    await view.unmount();
     await renderWith(<PayScreen />);
     await fireEvent.press(await screen.findByRole('tab', { name: 'Por itens' }));
-    await fireEvent.press(screen.getByLabelText('1× Açaí 500 ml · R$ 20,00'));
-    expect(screen.getByText('Receber Por itens')).toBeTruthy();
-    expect(screen.getByLabelText('Valor (Por itens)').props.value).toContain('20,00');
+    expect(screen.getByText('R$ 12,00 · falta 1/2')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Marcar tudo o que falta'));
+    await fireEvent.press(screen.getByLabelText('Receber itens marcados'));
+    await confirm();
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]!.body).toMatchObject({ amount: '29.00' });
+    expect(await screen.findByText('Pedido quitado.')).toBeTruthy();
   });
 
   it('editar: a versão enviada é a de quando a tela abriu, e o telefone incompleto não apaga o gravado', async () => {

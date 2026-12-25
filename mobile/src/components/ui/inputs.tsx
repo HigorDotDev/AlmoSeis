@@ -110,7 +110,8 @@ export function WeightInput({ label, onChange, error, autoFocus }: { label: stri
   );
 }
 
-export function QuantityStepper({ value, onChange, min = 0, max = 99, label }: { value: number; onChange: (v: number) => void; min?: number; max?: number; label: string }) {
+/** `text` troca o que aparece no lugar do número ("1/3"), sem mudar o valor. */
+export function QuantityStepper({ value, onChange, min = 0, max = 99, step = 1, text, label }: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; text?: string; label: string }) {
   const c = useColors();
   const btn = (icon: 'remove' | 'add', next: number, disabled: boolean, a11y: string) => (
     <Pressable
@@ -124,12 +125,12 @@ export function QuantityStepper({ value, onChange, min = 0, max = 99, label }: {
     </Pressable>
   );
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }} accessibilityLabel={`${label}: ${value}`}>
-      {btn('remove', value - 1, value <= min, `Diminuir ${label}`)}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }} accessibilityLabel={`${label}: ${text ?? value}`}>
+      {btn('remove', value - step, value <= min, `Diminuir ${label}`)}
       <Text variant="subtitle" style={{ minWidth: 28, textAlign: 'center' }}>
-        {value}
+        {text ?? value}
       </Text>
-      {btn('add', value + 1, value >= max, `Aumentar ${label}`)}
+      {btn('add', value + step, value >= max, `Aumentar ${label}`)}
     </View>
   );
 }

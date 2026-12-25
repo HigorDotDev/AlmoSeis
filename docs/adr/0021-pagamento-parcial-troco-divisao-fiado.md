@@ -32,6 +32,7 @@ O épico fala em "pagamento integral" (o que implica pagamento parcial), em rece
 - É um **assistente de interface**: dividir igualmente por N pessoas ou por itens selecionados.
 - O resultado são N pagamentos parciais com rótulo opcional ("Pessoa 2").
 - O pedido continua único. Pagamentos **não são vinculados a itens** no MVP.
+- **Por itens, em unidades e frações** (pedido do usuário em 2026-12-25): cada pessoa marca quantas unidades de cada item vai pagar (1 dos 2 hambúrgueres), e qualquer item pode ser repartido em partes iguais (1/3 da Coca de 2 L). Vale para itens, pesagens e taxa de entrega. O que cada pagamento cobriu fica guardado **só no aparelho** que recebeu; a API continua recebendo valor e rótulo. O estorno devolve os itens daquele pagamento.
 
 **Cliente e fiado**
 - Entidade **`Customer`** por tenant: nome, telefone (opcional, E.164), endereços de entrega, observação.

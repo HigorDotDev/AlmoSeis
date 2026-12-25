@@ -9,6 +9,9 @@ import { applyOrderBalance } from '@/features/orders/hooks';
 import { useCriticalMutation } from '@/features/sync/useCriticalMutation';
 import { formatBRL, toCents } from '@/lib/money';
 import { paymentMethodNames } from '@/lib/strings';
+import { useItemPayments } from '@/stores/itemPayments';
+
+import type { Shares } from './itemSplit';
 
 export function useOrderPayments(orderId: string) {
   return useQuery({ queryKey: qk.orderPayments(orderId), queryFn: async () => (await paymentsApi.listForOrder(orderId)).data.items, staleTime: 30_000 });
@@ -17,6 +20,8 @@ export function useOrderPayments(orderId: string) {
 export interface RegisterVars {
   body: RegisterPaymentBody;
   version: number;
+  /** Divisão por itens: o que este pagamento cobre. Fica só no aparelho. */
+  shares: Shares | null;
 }
 
 export function useRegisterPayment(order: Order | undefined, onConfirmed: (result: PaymentResult) => void) {
@@ -24,7 +29,8 @@ export function useRegisterPayment(order: Order | undefined, onConfirmed: (resul
   return useCriticalMutation<RegisterVars, PaymentResult>({
     request: (v) => critical.registerPayment(order!.id, v.body, v.version),
     describe: (v) => `Pagamento de ${formatBRL(v.body.amount)} em ${paymentMethodNames[v.body.paymentMethod].toLowerCase()} — pedido #${order?.orderNumber}`,
-    onConfirmed: (result) => {
+    onConfirmed: (result, { shares }) => {
+      if (shares) useItemPayments.getState().add({ orderId: result.order.id, paymentId: result.payment.id, shares });
       applyOrderBalance(client, result.order);
       void client.invalidateQueries({ queryKey: qk.orderPayments(result.order.id) });
       onConfirmed(result);
