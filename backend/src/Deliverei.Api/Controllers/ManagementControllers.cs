@@ -137,9 +137,9 @@ public sealed class InvitationsController : ControllerBase
     [HttpPost("{code}/accept")]
     public async Task<ActionResult<AuthResultDto>> Accept(
         string code, [FromBody] AcceptInvitationRequest request,
-        [FromServices] ICommandHandler<AcceptInvitationCommand, AuthResultDto> handler, CancellationToken cancellationToken)
+        [FromServices] ICommandHandler<AcceptInvitationCommand, AuthOutcome<AuthResultDto>> handler, CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(new AcceptInvitationCommand(code, request), cancellationToken);
-        return Created("/api/v1/auth/me", result);
+        var outcome = await handler.HandleAsync(new AcceptInvitationCommand(code, request), cancellationToken);
+        return Created("/api/v1/auth/me", outcome.Unwrap());
     }
 }

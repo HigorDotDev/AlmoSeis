@@ -17,9 +17,9 @@ public sealed class AuthController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<AuthResultDto>> SignUp(
         [FromBody] SignUpCommand command,
-        [FromServices] ICommandHandler<SignUpCommand, AuthResultDto> handler,
+        [FromServices] ICommandHandler<SignUpCommand, AuthOutcome<AuthResultDto>> handler,
         CancellationToken cancellationToken) =>
-        Created("/api/v1/tenant", await handler.HandleAsync(command, cancellationToken));
+        Created("/api/v1/tenant", (await handler.HandleAsync(command, cancellationToken)).Unwrap());
 
     /// Passo 1 do autocadastro (ADR-0062): confere os contatos e manda o código.
     [HttpPost("signup/verifications")]
@@ -37,7 +37,7 @@ public sealed class AuthController : ControllerBase
         [FromBody] ConfirmSignupCodeRequest request,
         [FromServices] ICommandHandler<ConfirmSignupCodeCommand, AuthOutcome<SignupVerificationDto>> handler,
         CancellationToken cancellationToken) =>
-        Unwrap(await handler.HandleAsync(new ConfirmSignupCodeCommand(verificationId, request.Code!), cancellationToken));
+        (await handler.HandleAsync(new ConfirmSignupCodeCommand(verificationId, request.Code!), cancellationToken)).Unwrap();
 
     [HttpPost("signup/verifications/{verificationId:guid}/resend")]
     [AllowAnonymous]
@@ -53,7 +53,7 @@ public sealed class AuthController : ControllerBase
         [FromBody] LoginCommand command,
         [FromServices] ICommandHandler<LoginCommand, AuthOutcome<AuthResultDto>> handler,
         CancellationToken cancellationToken) =>
-        Unwrap(await handler.HandleAsync(command, cancellationToken));
+        (await handler.HandleAsync(command, cancellationToken)).Unwrap();
 
     /// Na web, o refresh vem do cookie e o novo vai no cookie (WebSessionCookieFilter); a falha apaga o cookie.
     [HttpPost("refresh")]
@@ -71,7 +71,7 @@ public sealed class AuthController : ControllerBase
             WebSession.ClearCookieOnResponse(Response, WebSession.RefreshCookie);
         }
 
-        return Unwrap(outcome);
+        return outcome.Unwrap();
     }
 
     [HttpPost("logout")]
@@ -146,7 +146,7 @@ public sealed class AuthController : ControllerBase
         [FromBody] AdminLoginCommand command,
         [FromServices] ICommandHandler<AdminLoginCommand, AuthOutcome<AdminSessionDto>> handler,
         CancellationToken cancellationToken) =>
-        Unwrap(await handler.HandleAsync(command, cancellationToken));
+        (await handler.HandleAsync(command, cancellationToken)).Unwrap();
 
     /// Na web, o segredo vem só do cookie (`X-Device-Secret` é ignorado): o sucesso o reemite (renova a validade) e o
     /// `InvalidDeviceSecret` o apaga.
@@ -170,7 +170,7 @@ public sealed class AuthController : ControllerBase
             WebSession.ClearCookieOnResponse(Response, WebSession.DeviceSecretCookie);
         }
 
-        return Unwrap(outcome);
+        return outcome.Unwrap();
     }
 
     /// Lista de funcionários do aparelho compartilhado na web (06 §6.3 "App no navegador"): a mesma resposta de
@@ -235,13 +235,6 @@ public sealed class AuthController : ControllerBase
         await handler.HandleAsync(command, cancellationToken);
         return Accepted();
     }
-
-    /// A falha só vira erro aqui, depois do commit do contador de tentativas / revogação.
-    private static ActionResult<T> Unwrap<T>(AuthOutcome<T> outcome)
-        where T : class =>
-        outcome.Value ?? throw new BusinessException(
-            ErrorCodes.All.Single(c => c.Code == outcome.FailureCode),
-            extensions: outcome.FailureExtensions);
 }
 
 [ApiController]

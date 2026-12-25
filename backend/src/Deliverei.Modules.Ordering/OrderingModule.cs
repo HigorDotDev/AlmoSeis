@@ -19,6 +19,7 @@ public static class OrderingModule
         services.AddSingleton<IModuleModelConfiguration, OrderingModelConfiguration>();
         services.AddScoped<OrderItemResolver>();
         services.AddScoped<CustomerResolver>();
+        services.AddScoped<CustomerByPhone>();
         services.AddScoped<OrderNumberGenerator>();
         services.AddScoped<OrderDtoBuilder>();
         services.AddScoped<CustomerDtoBuilder>();
@@ -28,7 +29,6 @@ public static class OrderingModule
 
         // Pedido da página: aceite, recusa, expiração e o fechamento (ADR-0046).
         services.AddOptions<WebOrderOptions>().BindConfiguration(WebOrderOptions.Section);
-        services.AddScoped<WebOrderCustomerLinker>();
         services.AddScoped<IAwaitingWebOrdersRejector, AwaitingWebOrdersRejector>();
         services.AddScoped<IWebOrderAcceptanceReader, WebOrderAcceptanceReader>();
         services.AddSingleton<WebOrderExpiryJob>();

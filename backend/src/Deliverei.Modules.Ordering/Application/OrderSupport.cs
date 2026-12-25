@@ -187,7 +187,8 @@ internal sealed class OrderItemResolver(ICatalogReader catalog, IMenuReader menu
 /// Cliente do pedido do app (07 §7.8): `customerId`; ou `saveCustomer` (marmita, com o endereço salvo, Q-313); ou, fora
 /// do salão, o telefone informado vincula o cliente existente ou cria um só com nome e telefone, sem `CustomerAddress`
 /// (ADR-0059 item 14, ADR-0024 complementado). O cadastro existente nunca muda: o pedido guarda o nome digitado (Q-314).
-internal sealed class CustomerResolver(AppDbContext db, ITenantContext tenant, IIdGenerator ids, IAuditWriter audit, TimeProvider time)
+internal sealed class CustomerResolver(
+    AppDbContext db, ITenantContext tenant, IIdGenerator ids, IAuditWriter audit, CustomerByPhone byPhone, TimeProvider time)
 {
     public sealed record Resolved(Guid? CustomerId, string? Name, string? Phone, DeliveryAddressDto? Address);
 
@@ -244,23 +245,31 @@ internal sealed class CustomerResolver(AppDbContext db, ITenantContext tenant, I
                 return new Resolved(created.Id, name, null, command.DeliveryAddress);
             }
 
-            return new Resolved(await FindOrCreateByPhoneAsync(name, phone, addresses, cancellationToken), name, phone, command.DeliveryAddress);
+            return new Resolved(await byPhone.FindOrCreateAsync(name, phone, addresses, cancellationToken), name, phone, command.DeliveryAddress);
         }
 
         // Pedido por telefone (entrega ou retirada): vínculo automático, sem "salvar cliente" (ADR-0059 item 14).
         if (phone is not null && name is not null && command.FulfillmentType != FulfillmentType.DineIn)
         {
-            return new Resolved(await FindOrCreateByPhoneAsync(name, phone, [], cancellationToken), name, phone, command.DeliveryAddress);
+            return new Resolved(await byPhone.FindOrCreateAsync(name, phone, [], cancellationToken), name, phone, command.DeliveryAddress);
         }
 
         return new Resolved(null, command.CustomerName, phone, command.DeliveryAddress);
     }
 
+    private void AuditCreated(Customer customer) =>
+        audit.Add("CustomerCreated", customer.SyncEntityType, customer.Id, after: CustomerRules.AuditView(customer));
+}
+
+/// O cliente do telefone, criado quando ainda não existe, sem alterar o cadastro existente. O mesmo para o pedido por
+/// telefone (ADR-0059 item 14) e para o aceite do pedido do site (ADR-0044 item 20).
+internal sealed class CustomerByPhone(AppDbContext db, ITenantContext tenant, IIdGenerator ids, IAuditWriter audit, TimeProvider time)
+{
     /// 05 §5.14 "Cliente pelo telefone": `INSERT … ON CONFLICT DO NOTHING RETURNING id`, e o `SELECT` quando não volta
     /// linha (o telefone já existe, ou outro atendente acabou de criá-lo: o ON CONFLICT esperou o commit dele). Um INSERT
-    /// comum que batesse no `ux_customers_phone` abortaria a transação do pedido. A trava por telefone é a mesma do
-    /// aceite do pedido do site (`WebOrderCustomerLinker`), que cria pelo EF: sem ela, o aceite estouraria o índice.
-    private async Task<Guid> FindOrCreateByPhoneAsync(
+    /// comum que batesse no `ux_customers_phone` abortaria a transação do pedido. Com a trava por telefone, dois aceites
+    /// simultâneos do mesmo telefone novo esperam um pelo outro.
+    public async Task<Guid> FindOrCreateAsync(
         string name, string phone, IReadOnlyList<CustomerAddressInput> addresses, CancellationToken cancellationToken)
     {
         var tenantId = tenant.TenantId!.Value;
@@ -298,12 +307,9 @@ internal sealed class CustomerResolver(AppDbContext db, ITenantContext tenant, I
             db.Entry(address).State = EntityState.Added;
         }
 
-        AuditCreated(customer);
+        audit.Add("CustomerCreated", customer.SyncEntityType, customer.Id, after: CustomerRules.AuditView(customer));
         return id;
     }
-
-    private void AuditCreated(Customer customer) =>
-        audit.Add("CustomerCreated", customer.SyncEntityType, customer.Id, after: CustomerRules.AuditView(customer));
 }
 
 /// SQL de 05 §5.14: número sequencial por data operacional (ADR-0039).

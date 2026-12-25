@@ -52,9 +52,10 @@ internal sealed class CreateCustomerHandler(
 {
     public async Task<CustomerDto> HandleAsync(CreateCustomerCommand command, CancellationToken cancellationToken)
     {
-        await CustomerRules.EnsurePhoneFreeAsync(db, command.PhoneNumber, null, dtos, cancellationToken);
+        var phone = OrderingFormats.NormalizePhone(command.PhoneNumber);
+        await CustomerRules.EnsurePhoneFreeAsync(db, phone, null, dtos, cancellationToken);
         var customer = Customer.Create(
-            ids.New(), tenant.TenantId!.Value, command.Name, command.PhoneNumber, command.Notes, command.Addresses ?? [], ids.New, time.GetUtcNow());
+            ids.New(), tenant.TenantId!.Value, command.Name, phone, command.Notes, command.Addresses ?? [], ids.New, time.GetUtcNow());
         db.Add(customer);
         audit.Add("CustomerCreated", customer.SyncEntityType, customer.Id, after: CustomerRules.AuditView(customer));
         return await dtos.BuildAsync(customer, cancellationToken);
@@ -74,14 +75,15 @@ internal sealed class UpdateCustomerHandler(
         customer.EnsureVersion(concurrency.ExpectedVersion);
 
         var c = command.Changes;
-        if (c.PhoneNumber.HasValue && c.PhoneNumber.Value != customer.PhoneNumber)
+        var phone = c.PhoneNumber.HasValue ? new Optional<string?>(OrderingFormats.NormalizePhone(c.PhoneNumber.Value)) : c.PhoneNumber;
+        if (phone.HasValue && phone.Value != customer.PhoneNumber)
         {
-            await CustomerRules.EnsurePhoneFreeAsync(db, c.PhoneNumber.Value, customer.Id, dtos, cancellationToken);
+            await CustomerRules.EnsurePhoneFreeAsync(db, phone.Value, customer.Id, dtos, cancellationToken);
         }
 
         var before = CustomerRules.AuditView(customer);
         var version = customer.Version;
-        customer.Update(c.Name, c.PhoneNumber, c.Notes, time.GetUtcNow());
+        customer.Update(c.Name, phone, c.Notes, time.GetUtcNow());
         if (customer.Version != version)
         {
             audit.Add("CustomerUpdated", customer.SyncEntityType, customer.Id, before: before, after: CustomerRules.AuditView(customer));

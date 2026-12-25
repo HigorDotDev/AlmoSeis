@@ -2385,3 +2385,25 @@ ALTER TABLE beverage_types    ADD COLUMN image_storage_key varchar(200);
 ALTER TABLE beverage_flavors  ADD COLUMN image_storage_key varchar(200);
 ALTER TABLE addon_options     ADD COLUMN image_storage_key varchar(200);
 ```
+
+### 0017_FixedMenuChildNames — 2026-12-25 (ADR-0056)
+
+O nome dos tamanhos, sabores e opções de adicional é único entre os ativos do mesmo pai. Com o índice único comum, a conferência era linha a linha, e trocar os nomes de dois tamanhos numa gravação ("P" ↔ "M") dava erro. A mesma regra vira uma restrição conferida **no fim da transação**; o índice único parcial não aceita `DEFERRABLE`, por isso o `EXCLUDE`. Os dados atuais já cumprem a regra e a API anterior continua funcionando.
+
+```sql
+DROP INDEX ux_dish_sizes_active_name;
+ALTER TABLE dish_sizes ADD CONSTRAINT ux_dish_sizes_active_name
+  EXCLUDE USING btree (dish_id WITH =, lower(name) WITH =) WHERE (is_active) DEFERRABLE INITIALLY DEFERRED;
+
+DROP INDEX ux_beverage_sizes_active_name;
+ALTER TABLE beverage_sizes ADD CONSTRAINT ux_beverage_sizes_active_name
+  EXCLUDE USING btree (beverage_type_id WITH =, lower(name) WITH =) WHERE (is_active) DEFERRABLE INITIALLY DEFERRED;
+
+DROP INDEX ux_beverage_flavors_active_name;
+ALTER TABLE beverage_flavors ADD CONSTRAINT ux_beverage_flavors_active_name
+  EXCLUDE USING btree (beverage_size_id WITH =, lower(name) WITH =) WHERE (is_active) DEFERRABLE INITIALLY DEFERRED;
+
+DROP INDEX ux_addon_options_active_name;
+ALTER TABLE addon_options ADD CONSTRAINT ux_addon_options_active_name
+  EXCLUDE USING btree (addon_group_id WITH =, lower(name) WITH =) WHERE (is_active) DEFERRABLE INITIALLY DEFERRED;
+```

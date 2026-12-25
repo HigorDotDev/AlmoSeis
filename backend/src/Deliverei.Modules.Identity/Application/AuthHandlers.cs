@@ -27,15 +27,18 @@ internal sealed class SignUpHandler(
     IEnumerable<ITenantCreatedListener> listeners,
     SignupCodes codes,
     IIdGenerator ids,
-    TimeProvider time) : ICommandHandler<SignUpCommand, AuthResultDto>
+    TimeProvider time) : ICommandHandler<SignUpCommand, AuthOutcome<AuthResultDto>>
 {
-    public async Task<AuthResultDto> HandleAsync(SignUpCommand command, CancellationToken cancellationToken)
+    public async Task<AuthOutcome<AuthResultDto>> HandleAsync(SignUpCommand command, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        var user = command.ExistingAccount is { } existing
-            ? await Credentials.VerifyAsync(db, passwords, existing.Login, existing.Password, now, cancellationToken)
-                ?? throw new BusinessException(ErrorCodes.InvalidCredentials)
-            : await CreateVerifiedUserAsync(command, now, cancellationToken);
+        var account = command.ExistingAccount is { } existing
+            ? await Credentials.AuthenticateAsync(db, passwords, existing.Login, existing.Password, now, cancellationToken)
+            : AuthOutcome<User>.Success(await CreateVerifiedUserAsync(command, now, cancellationToken));
+        if (account.Value is not { } user)
+        {
+            return account.FailureAs<AuthResultDto>();
+        }
 
         // O tenant nasce aqui: a sessão do banco passa a usá-lo antes de qualquer INSERT com RLS.
         var tenantId = ids.New();
@@ -70,7 +73,7 @@ internal sealed class SignUpHandler(
             behaviors = newTenant.EffectiveBehaviors.Select(ModuleNames.ToApiName).ToList(),
             labels = newTenant.EffectiveLabels.Select(EstablishmentLabels.ToApiName).ToList(),
         });
-        return await sessions.IssueAsync(user, owner, command.InstallationId, null, null, cancellationToken);
+        return AuthOutcome<AuthResultDto>.Success(await sessions.IssueAsync(user, owner, command.InstallationId, null, null, cancellationToken));
     }
 
     /// ADR-0062: a conta nova só nasce com os contatos confirmados, e com os mesmos que foram confirmados.
@@ -114,24 +117,11 @@ internal sealed class LoginHandler(
     public async Task<AuthOutcome<AuthResultDto>> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        var user = await Credentials.FindByLoginAsync(db, command.Login, cancellationToken);
-        if (user is null)
+        var account = await Credentials.AuthenticateAsync(db, passwords, command.Login, command.Password, now, cancellationToken);
+        if (account.Value is not { } user)
         {
-            return AuthOutcome<AuthResultDto>.Failure(ErrorCodes.InvalidCredentials.Code);
+            return account.FailureAs<AuthResultDto>();
         }
-
-        if (user.IsLockedOut(now))
-        {
-            return Locked(user);
-        }
-
-        if (passwords.VerifyHashedPassword(user, user.PasswordHash, command.Password) == PasswordVerificationResult.Failed)
-        {
-            user.RegisterFailedLogin(now);
-            return user.IsLockedOut(now) ? Locked(user) : AuthOutcome<AuthResultDto>.Failure(ErrorCodes.InvalidCredentials.Code);
-        }
-
-        user.RegisterSuccessfulLogin();
 
         tenant.InitializeUserOnly(user.Id);
         await session.ApplyAsync(cancellationToken);
@@ -150,11 +140,6 @@ internal sealed class LoginHandler(
         return AuthOutcome<AuthResultDto>.Success(
             await sessions.IssueAsync(user, employee, command.InstallationId, null, null, cancellationToken));
     }
-
-    private static AuthOutcome<AuthResultDto> Locked(User user) =>
-        AuthOutcome<AuthResultDto>.Failure(
-            ErrorCodes.InvalidCredentials.Code,
-            new Dictionary<string, object?> { ["lockedUntil"] = user.LockoutEnd });
 }
 
 /// POST /auth/refresh: rotação; reuso de token já trocado revoga a família inteira (ADR-0027).
@@ -313,21 +298,10 @@ internal sealed class AdminLoginHandler(AppDbContext db, IPasswordHasher<User> p
     public async Task<AuthOutcome<AdminSessionDto>> HandleAsync(AdminLoginCommand command, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        var user = await Credentials.FindByLoginAsync(db, command.Login, cancellationToken);
-        if (user is null)
+        var account = await Credentials.AuthenticateAsync(db, passwords, command.Login, command.Password, now, cancellationToken);
+        if (account.Value is not { } user)
         {
-            return AuthOutcome<AdminSessionDto>.Failure(ErrorCodes.InvalidCredentials.Code);
-        }
-
-        if (user.IsLockedOut(now))
-        {
-            return Locked(user);
-        }
-
-        if (passwords.VerifyHashedPassword(user, user.PasswordHash, command.Password) == PasswordVerificationResult.Failed)
-        {
-            user.RegisterFailedLogin(now);
-            return user.IsLockedOut(now) ? Locked(user) : AuthOutcome<AdminSessionDto>.Failure(ErrorCodes.InvalidCredentials.Code);
+            return account.FailureAs<AdminSessionDto>();
         }
 
         if (!user.IsPlatformAdmin)
@@ -335,13 +309,9 @@ internal sealed class AdminLoginHandler(AppDbContext db, IPasswordHasher<User> p
             return AuthOutcome<AdminSessionDto>.Failure(ErrorCodes.InvalidCredentials.Code);
         }
 
-        user.RegisterSuccessfulLogin();
         var token = jwt.Issue(new AccessTokenRequest(user.Id, null, null, null, null, null, IsPlatformAdmin: true, UserSecurityStamp: user.SecurityStamp));
         return AuthOutcome<AdminSessionDto>.Success(new AdminSessionDto(token.Token, token.ExpiresAt, new AdminUserDto(user.Id, user.FullName, user.Email)));
     }
-
-    private static AuthOutcome<AdminSessionDto> Locked(User user) =>
-        AuthOutcome<AdminSessionDto>.Failure(ErrorCodes.InvalidCredentials.Code, new Dictionary<string, object?> { ["lockedUntil"] = user.LockoutEnd });
 }
 
 internal static class Credentials
@@ -398,15 +368,30 @@ internal static class Credentials
         return db.Set<User>().SingleOrDefaultAsync(u => u.PhoneNumber == trimmed, cancellationToken);
     }
 
-    public static async Task<User?> VerifyAsync(
+    /// Login e senha, iguais em todo lugar que os pede (login, admin, autocadastro e convite com conta existente): a falha
+    /// conta para o bloqueio, e por isso é devolvida, e não lançada — a exceção desfaria o contador.
+    public static async Task<AuthOutcome<User>> AuthenticateAsync(
         AppDbContext db, IPasswordHasher<User> passwords, string login, string password, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var user = await FindByLoginAsync(db, login, cancellationToken);
-        if (user is null || user.IsLockedOut(now))
+        if (user is null)
         {
-            return null;
+            return AuthOutcome<User>.Failure(ErrorCodes.InvalidCredentials.Code);
         }
 
-        return passwords.VerifyHashedPassword(user, user.PasswordHash, password) == PasswordVerificationResult.Failed ? null : user;
+        if (!user.IsLockedOut(now))
+        {
+            if (passwords.VerifyHashedPassword(user, user.PasswordHash, password) != PasswordVerificationResult.Failed)
+            {
+                user.RegisterSuccessfulLogin();
+                return AuthOutcome<User>.Success(user);
+            }
+
+            user.RegisterFailedLogin(now);
+        }
+
+        return AuthOutcome<User>.Failure(
+            ErrorCodes.InvalidCredentials.Code,
+            user.IsLockedOut(now) ? new Dictionary<string, object?> { ["lockedUntil"] = user.LockoutEnd } : null);
     }
 }

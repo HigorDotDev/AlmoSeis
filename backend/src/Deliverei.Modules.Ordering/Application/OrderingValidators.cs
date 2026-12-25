@@ -9,12 +9,12 @@ internal static class OrderingFormats
 {
     /// E.164, igual ao CHECK de customers.phone_number e orders.customer_phone.
     public const string PhonePattern = @"^\+[1-9][0-9]{7,14}$";
-    public const string PhoneMessage = "Telefone no formato internacional, ex.: +5534999991234.";
+    public const string PhoneMessage = "Telefone no formato internacional, ex.: +5534999991234. No número brasileiro, confira o DDD e os dígitos.";
 
-    /// Telefone do pedido do app (`customerPhone`) e da busca do cliente (`POST /customers/lookup`): o número brasileiro
+    /// Telefone do pedido do app (`customerPhone`), do cadastro e da busca do cliente (`/customers`): o número brasileiro
     /// passa pelo mesmo `BrazilianPhone.Normalize` da página de pedidos, para "(34) 99999-1234", "34999991234",
-    /// "+55 34 99999-1234" e "+5534999991234" virarem o mesmo cliente (06 §6.8 e §6.9). Outro E.164 (estrangeiro, ou
-    /// `+55` fora da regra brasileira) segue como veio, como antes. Fora dos dois → `null` (`422`).
+    /// "+55 34 99999-1234" e "+5534999991234" virarem o mesmo cliente (06 §6.8 e §6.9). Outro E.164
+    /// (estrangeiro) segue como veio. `+55` fora da regra brasileira ou formato desconhecido → `null` (`422`).
     public static string? NormalizePhone(string? input)
     {
         if (string.IsNullOrWhiteSpace(input))
@@ -28,7 +28,7 @@ internal static class OrderingFormats
         }
 
         var trimmed = input.Trim();
-        return System.Text.RegularExpressions.Regex.IsMatch(trimmed, PhonePattern) ? trimmed : null;
+        return System.Text.RegularExpressions.Regex.IsMatch(trimmed, PhonePattern) && !trimmed.StartsWith("+55", StringComparison.Ordinal) ? trimmed : null;
     }
 }
 
@@ -236,7 +236,7 @@ internal sealed class CreateCustomerCommandValidator : AbstractValidator<CreateC
     public CreateCustomerCommandValidator()
     {
         RuleFor(x => x.Name).NotEmpty().WithMessage("Informe o nome.").MaximumLength(80);
-        RuleFor(x => x.PhoneNumber).Matches(OrderingFormats.PhonePattern).WithMessage(OrderingFormats.PhoneMessage);
+        RuleFor(x => x.PhoneNumber).Must(p => p is null || OrderingFormats.NormalizePhone(p) is not null).WithMessage(OrderingFormats.PhoneMessage);
         RuleFor(x => x.Notes).MaximumLength(300);
         RuleForEach(x => x.Addresses).SetValidator(new CustomerAddressInputValidator());
     }
@@ -247,7 +247,7 @@ internal sealed class UpdateCustomerRequestValidator : AbstractValidator<UpdateC
     public UpdateCustomerRequestValidator()
     {
         RuleFor(x => x.Name.Value).NotEmpty().WithMessage("Informe o nome.").MaximumLength(80).When(x => x.Name.HasValue).OverridePropertyName("name");
-        RuleFor(x => x.PhoneNumber.Value).Matches(OrderingFormats.PhonePattern).WithMessage(OrderingFormats.PhoneMessage)
+        RuleFor(x => x.PhoneNumber.Value).Must(p => p is null || OrderingFormats.NormalizePhone(p) is not null).WithMessage(OrderingFormats.PhoneMessage)
             .When(x => x.PhoneNumber.HasValue).OverridePropertyName("phoneNumber");
         RuleFor(x => x.Notes.Value).MaximumLength(300).When(x => x.Notes.HasValue).OverridePropertyName("notes");
     }

@@ -1,3 +1,4 @@
+using Deliverei.SharedKernel.Errors;
 using Deliverei.SharedKernel.Domain;
 using Deliverei.SharedKernel.Security;
 
@@ -93,6 +94,13 @@ public sealed record AuthOutcome<T>(T? Value, string? FailureCode, IReadOnlyDict
 
     public static AuthOutcome<T> Failure(string errorCode, IReadOnlyDictionary<string, object?>? extensions = null) =>
         new(null, errorCode, extensions);
+
+    public AuthOutcome<TOther> FailureAs<TOther>()
+        where TOther : class =>
+        new(null, FailureCode, FailureExtensions);
+
+    /// O valor, ou o erro da falha. Só no controller: depois do commit do contador de tentativas / da revogação.
+    public T Unwrap() => Value ?? throw new BusinessException(ErrorCodes.All.Single(c => c.Code == FailureCode), extensions: FailureExtensions);
 }
 
 public sealed record RoleDto(string Role, string Name, IReadOnlyList<string> Permissions);

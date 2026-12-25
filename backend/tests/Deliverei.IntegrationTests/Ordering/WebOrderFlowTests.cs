@@ -393,8 +393,10 @@ public sealed class WebOrderFlowTests(PostgresFixture db) : IDisposable
         (await s.ScalarAsync<long>(
             "SELECT count(*) FROM outbox_messages WHERE tenant_id = @t AND event_type = 'OrderRejected' AND payload->'data'->>'reasonCode' = 'BUSINESS_DAY_CLOSED'")).ShouldBe(1);
 
-        // Fiado: só o pedido aceito; os não aceitos nunca são vinculados ao cliente.
+        // Fiado: só o pedido aceito; os não aceitos nunca são vinculados ao cliente. O cadastro criado no aceite vai para a auditoria.
         var customerId = (await s.GetOrderAsync(accepted)).GetProperty("customer").GetProperty("id").GetString()!;
+        (await s.ScalarAsync<long>(
+            "SELECT count(*) FROM audit_logs WHERE tenant_id = @t AND operation_type = 'CustomerCreated' AND entity_id = @c", ("c", Guid.Parse(customerId)))).ShouldBe(1);
         var pending = await (await s.Client.GetAsync($"/api/v1/customers/{customerId}/pending-orders", Ct)).ExpectAsync(HttpStatusCode.OK, _api);
         pending.GetProperty("orders").EnumerateArray().Select(o => o.Id()).ShouldBe([accepted]);
         (await s.ScalarAsync<long>("SELECT count(*) FROM orders WHERE tenant_id = @t AND acceptance_status <> 'ACCEPTED' AND customer_id IS NOT NULL")).ShouldBe(0);

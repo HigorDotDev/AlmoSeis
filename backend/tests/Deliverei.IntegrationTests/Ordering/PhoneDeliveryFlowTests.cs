@@ -269,6 +269,12 @@ public sealed class PhoneDeliveryFlowTests(PostgresFixture db) : IDisposable
 
         // Fora do formato brasileiro e do E.164 → 422 no pedido.
         (await Errors(s, s.MarmitaDelivery(phone: "99111-0020"))).ShouldContain("customerPhone");
+        // `+55` com DDD ou quantidade de dígitos errados não passa por "estrangeiro": viraria outro cliente.
+        (await Errors(s, s.MarmitaDelivery(phone: "+5503499111002"))).ShouldContain("customerPhone");
+        foreach (var (phone, status) in new[] { ("+5503499111002", HttpStatusCode.UnprocessableEntity), ("(34) 99111-0020", HttpStatusCode.Conflict), ("+351912345678", HttpStatusCode.Created) })
+        {
+            await (await s.Client.PostAsJsonAsync("/api/v1/customers", new { name = "Rui", phoneNumber = phone, addresses = Array.Empty<object>() }, Ct)).ExpectAsync(status, _api);
+        }
 
         var created = await s.CreateOrderAsync(s.MarmitaDelivery(phone: "+5534991110020"));
         var patched = await (await s.Client.SendJsonAsync(HttpMethod.Patch, $"/api/v1/orders/{created.Id()}", new { customerPhone = "(34) 99111-0021" }, created.Version()))

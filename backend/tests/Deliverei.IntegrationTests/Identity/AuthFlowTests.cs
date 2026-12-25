@@ -109,6 +109,41 @@ public sealed class AuthFlowTests(PostgresFixture db) : IDisposable
         correct.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
+    /// A senha digitada para usar uma conta que já existe conta no mesmo bloqueio do login: no autocadastro e no convite.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Wrong_passwords_of_an_existing_account_also_lock_it(bool signup)
+    {
+        var email = $"lock.{Guid.NewGuid():N}@example.com";
+        var owner = await _api.SignUpAsync(ApiScenarios.SignUpBody(email: email));
+        var invitation = await (await _api.Authenticated(owner.AccessToken())
+                .PostAsJsonAsync("/api/v1/employees/invitations", new { roles = new[] { "ATTENDANT" }, purpose = "INVITE" }, Ct))
+            .ExpectAsync(HttpStatusCode.Created, _api);
+        var client = _api.CreateClient();
+        var existingAccount = new { login = email, password = "errada" };
+
+        JsonElement last = default;
+        for (var i = 0; i < 5; i++)
+        {
+            var response = signup
+                ? await client.PostAsJsonAsync("/api/v1/auth/signup", new
+                {
+                    newAccount = (object?)null, existingAccount,
+                    tenant = new { name = "Outro", documentType = "CNPJ", documentNumber = ApiScenarios.RandomCnpj(), city = "Uberlândia", state = "MG", timeZone = "America/Sao_Paulo", behavior = "RESTAURANT", labels = new[] { "RESTAURANT" } },
+                    acceptedTermsVersion = "2026-10", installationId = "inst_x",
+                }, Ct)
+                : await client.PostAsJsonAsync($"/api/v1/invitations/{invitation.GetProperty("code").GetString()}/accept",
+                    new { newAccount = (object?)null, existingAccount, displayName = "Ana", installationId = "inst_x" }, Ct);
+            last = await response.ExpectAsync(HttpStatusCode.Unauthorized, _api);
+        }
+
+        last.GetProperty("errorCode").GetString().ShouldBe("InvalidCredentials");
+        last.TryGetProperty("lockedUntil", out _).ShouldBeTrue("a 5ª falha bloqueia e informa até quando");
+        var correct = await client.PostAsJsonAsync("/api/v1/auth/login", new { login = email, password = "S3nha-forte!", installationId = "inst_x" }, Ct);
+        correct.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
     [Fact]
     public async Task Refresh_rotates_and_reuse_revokes_the_family()
     {

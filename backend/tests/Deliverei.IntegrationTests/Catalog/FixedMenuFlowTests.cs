@@ -321,6 +321,53 @@ public sealed class FixedMenuFlowTests(PostgresFixture db) : IDisposable
         await Problem(m.Client.SendJsonAsync(HttpMethod.Patch, $"{Base}/addon-groups/{salada.Id()}", new { dishIds = new[] { Guid.NewGuid() } }, 1), HttpStatusCode.UnprocessableEntity);
     }
 
+    /// Trocar o nome entre dois filhos, ou remover um e criar outro com o nome dele, na mesma gravação: o nome é único
+    /// entre os ativos só no fim da transação (05 §5.17 0017).
+    [Fact]
+    public async Task Children_can_swap_names_in_one_save()
+    {
+        var m = await SeedAsync();
+        object Size(Guid? id, string name, string price, int order) => new { id, name, price, sellsOnSite = false, sitePrice = (string?)null, sortOrder = order };
+        static string?[] Names(JsonElement parent, string list) =>
+            parent.GetProperty(list).EnumerateArray().Where(e => e.GetProperty("isActive").GetBoolean()).Select(e => e.GetProperty("name").GetString()).ToArray();
+
+        var acai = await GetDish(m.Client, m.Acai);
+        var sizes = acai.GetProperty("sizes").EnumerateArray().Select(s => (Id: s.Id(), Name: s.GetProperty("name").GetString()!)).ToArray();
+        var swapped = await (await m.Client.SendJsonAsync(HttpMethod.Patch, $"{Base}/dishes/{m.Acai}",
+                new { sizes = new[] { Size(sizes[0].Id, sizes[1].Name, "14.00", 1), Size(sizes[1].Id, sizes[0].Name, "18.00", 2) } }, acai.Version()))
+            .ExpectAsync(HttpStatusCode.OK, _api);
+        Names(swapped, "sizes").ShouldBe([sizes[1].Name, sizes[0].Name]);
+
+        // Remove o primeiro e cria outro com o nome dele.
+        var replaced = await (await m.Client.SendJsonAsync(HttpMethod.Patch, $"{Base}/dishes/{m.Acai}",
+                new { sizes = new[] { Size(null, sizes[1].Name, "15.00", 1), Size(sizes[1].Id, sizes[0].Name, "18.00", 2) } }, swapped.Version()))
+            .ExpectAsync(HttpStatusCode.OK, _api);
+        Names(replaced, "sizes").ShouldBe([sizes[1].Name, sizes[0].Name]);
+
+        object Option(Guid? id, string name, int order) => new { id, name, price = "1.00", sortOrder = order };
+        var group = await Created(m.Client, "addon-groups", new
+        {
+            name = "Molhos", sortOrder = 1, options = new[] { Option(null, "Alho", 1), Option(null, "Verde", 2) },
+            dishCategoryIds = new[] { m.Lanches }, dishIds = Array.Empty<Guid>(),
+        });
+        var options = group.GetProperty("options").EnumerateArray().Select(o => o.Id()).ToArray();
+        var renamed = await (await m.Client.SendJsonAsync(HttpMethod.Patch, $"{Base}/addon-groups/{group.Id()}",
+                new { options = new[] { Option(options[0], "Verde", 1), Option(options[1], "Alho", 2) } }, 1))
+            .ExpectAsync(HttpStatusCode.OK, _api);
+        Names(renamed, "options").ShouldBe(["Verde", "Alho"]);
+
+        object Flavor(Guid? id, string name, int order) => new { id, name, extraPrice = "0.00", sortOrder = order };
+        object Drink(Guid? id, string name, params object[] flavors) => new { id, name, price = "7.00", sellsOnSite = false, sitePrice = (string?)null, sortOrder = 1, flavors };
+        var juice = await Created(m.Client, "beverage-types", new { name = "Suco", sortOrder = 2, sizes = new[] { Drink(null, "Copo", Flavor(null, "Uva", 1), Flavor(null, "Laranja", 2)), Drink(null, "Jarra") } });
+        var cup = juice.GetProperty("sizes").EnumerateArray().Single(s => s.GetProperty("name").GetString() == "Copo");
+        var jar = juice.GetProperty("sizes").EnumerateArray().Single(s => s.GetProperty("name").GetString() == "Jarra");
+        var flavors = cup.GetProperty("flavors").EnumerateArray().Select(f => f.Id()).ToArray();
+        var drinks = await (await m.Client.SendJsonAsync(HttpMethod.Patch, $"{Base}/beverage-types/{juice.Id()}",
+                new { sizes = new[] { Drink(cup.Id(), "Jarra", Flavor(flavors[0], "Laranja", 1), Flavor(flavors[1], "Uva", 2)), Drink(jar.Id(), "Copo") } }, 1))
+            .ExpectAsync(HttpStatusCode.OK, _api);
+        Names(drinks.GetProperty("sizes").EnumerateArray().Single(s => s.Id() == cup.Id()), "flavors").ShouldBe(["Laranja", "Uva"]);
+    }
+
     [Fact]
     public async Task Writes_need_if_match_and_a_stale_version_returns_the_current_resource()
     {

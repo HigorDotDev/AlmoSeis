@@ -251,33 +251,9 @@ internal sealed class Dish : AggregateRoot, ITenantOwned, ISyncTracked
         (HasSizes, Price, SellsOnSite, SitePrice) = (false, single, sellsOnSite, SitePricing.Resolve(sellsOnSite, sitePrice.Value, single));
     }
 
-    private void ReplaceSizes(IReadOnlyList<DishSizeSpec> specs, Func<Guid> newId)
-    {
-        Children.EnsureUniqueNames(specs.Select(s => s.Name).ToList(), "sizes", "Já existe um tamanho com este nome.");
-        var kept = new HashSet<Guid>();
-        for (var i = 0; i < specs.Count; i++)
-        {
-            var spec = specs[i];
-            if (spec.Id is { } id)
-            {
-                var existing = _sizes.SingleOrDefault(s => s.Id == id)
-                    ?? throw BusinessException.Validation($"sizes[{i}].id", "Tamanho não pertence a este prato.");
-                existing.Apply(spec);
-                kept.Add(id);
-            }
-            else
-            {
-                var created = new DishSize(newId(), TenantId, Id, spec);
-                _sizes.Add(created);
-                kept.Add(created.Id);
-            }
-        }
-
-        foreach (var size in _sizes.Where(s => !kept.Contains(s.Id)))
-        {
-            size.Deactivate();
-        }
-    }
+    private void ReplaceSizes(IReadOnlyList<DishSizeSpec> specs, Func<Guid> newId) => Children.Replace(
+        _sizes, specs, "sizes", new("Já existe um tamanho com este nome.", "Tamanho não pertence a este prato."),
+        s => (s.Id, s.Name), s => new DishSize(newId(), TenantId, Id, s), (size, s) => size.Apply(s), size => size.Deactivate());
 
     private string State() => string.Join(
         '|',
@@ -447,31 +423,12 @@ internal sealed class BeverageType : AggregateRoot, ITenantOwned, ISyncTracked
 
     private void ReplaceSizes(IReadOnlyList<BeverageSizeSpec> specs, Func<Guid> newId)
     {
-        Children.EnsureUniqueNames(specs.Select(s => s.Name).ToList(), "sizes", "Já existe um tamanho com este nome.");
-        var kept = new HashSet<Guid>();
+        var kept = Children.Replace(
+            _sizes, specs, "sizes", new("Já existe um tamanho com este nome.", "Tamanho não pertence a este tipo de bebida."),
+            s => (s.Id, s.Name), s => new BeverageSize(newId(), TenantId, Id, s), (size, s) => size.Apply(s), size => size.Deactivate());
         for (var i = 0; i < specs.Count; i++)
         {
-            var spec = specs[i];
-            BeverageSize size;
-            if (spec.Id is { } id)
-            {
-                size = _sizes.SingleOrDefault(s => s.Id == id)
-                    ?? throw BusinessException.Validation($"sizes[{i}].id", "Tamanho não pertence a este tipo de bebida.");
-                size.Apply(spec);
-            }
-            else
-            {
-                size = new BeverageSize(newId(), TenantId, Id, spec);
-                _sizes.Add(size);
-            }
-
-            size.ReplaceFlavors(spec.Flavors, newId, $"sizes[{i}].flavors");
-            kept.Add(size.Id);
-        }
-
-        foreach (var size in _sizes.Where(s => !kept.Contains(s.Id)))
-        {
-            size.Deactivate();
+            kept[i].ReplaceFlavors(specs[i].Flavors, newId, $"sizes[{i}].flavors");
         }
     }
 
@@ -517,33 +474,9 @@ internal sealed class BeverageSize : Entity, ITenantOwned
     }
 
     /// A lista enviada substitui a do tamanho: sabores fora dela são inativados.
-    internal void ReplaceFlavors(IReadOnlyList<BeverageFlavorSpec> specs, Func<Guid> newId, string field)
-    {
-        Children.EnsureUniqueNames(specs.Select(s => s.Name).ToList(), field, "Já existe um sabor com este nome.");
-        var kept = new HashSet<Guid>();
-        for (var i = 0; i < specs.Count; i++)
-        {
-            var spec = specs[i];
-            if (spec.Id is { } id)
-            {
-                var existing = _flavors.SingleOrDefault(f => f.Id == id)
-                    ?? throw BusinessException.Validation($"{field}[{i}].id", "Sabor não pertence a este tamanho.");
-                existing.Apply(spec);
-                kept.Add(id);
-            }
-            else
-            {
-                var created = new BeverageFlavor(newId(), TenantId, Id, spec);
-                _flavors.Add(created);
-                kept.Add(created.Id);
-            }
-        }
-
-        foreach (var flavor in _flavors.Where(f => !kept.Contains(f.Id)))
-        {
-            flavor.Deactivate();
-        }
-    }
+    internal void ReplaceFlavors(IReadOnlyList<BeverageFlavorSpec> specs, Func<Guid> newId, string field) => Children.Replace(
+        _flavors, specs, field, new("Já existe um sabor com este nome.", "Sabor não pertence a este tamanho."),
+        s => (s.Id, s.Name), s => new BeverageFlavor(newId(), TenantId, Id, s), (flavor, s) => flavor.Apply(s), flavor => flavor.Deactivate());
 
     internal void Deactivate() => IsActive = false;
 
@@ -876,33 +809,9 @@ internal sealed class AddonGroup : AggregateRoot, ITenantOwned, ISyncTracked
         return true;
     }
 
-    private void ReplaceOptions(IReadOnlyList<AddonOptionSpec> specs, Func<Guid> newId)
-    {
-        Children.EnsureUniqueNames(specs.Select(s => s.Name).ToList(), "options", "Já existe uma opção com este nome.");
-        var kept = new HashSet<Guid>();
-        for (var i = 0; i < specs.Count; i++)
-        {
-            var spec = specs[i];
-            if (spec.Id is { } id)
-            {
-                var existing = _options.SingleOrDefault(o => o.Id == id)
-                    ?? throw BusinessException.Validation($"options[{i}].id", "Opção não pertence a este grupo.");
-                existing.Apply(spec);
-                kept.Add(id);
-            }
-            else
-            {
-                var created = new AddonOption(newId(), TenantId, Id, spec);
-                _options.Add(created);
-                kept.Add(created.Id);
-            }
-        }
-
-        foreach (var option in _options.Where(o => !kept.Contains(o.Id)))
-        {
-            option.Deactivate();
-        }
-    }
+    private void ReplaceOptions(IReadOnlyList<AddonOptionSpec> specs, Func<Guid> newId) => Children.Replace(
+        _options, specs, "options", new("Já existe uma opção com este nome.", "Opção não pertence a este grupo."),
+        s => (s.Id, s.Name), s => new AddonOption(newId(), TenantId, Id, s), (option, s) => option.Apply(s), option => option.Deactivate());
 
     /// Vínculos sem valor histórico: os que saíram são apagados, os que ficam mantêm o id (05 §5.17 0009).
     private void ReplaceLinks(IReadOnlyList<Guid> dishCategoryIds, IReadOnlyList<Guid> dishIds, Func<Guid> newId)
@@ -1007,8 +916,44 @@ internal sealed record FixedMenuImageDiscarded(
 
 internal static class Children
 {
+    public sealed record Messages(string DuplicateName, string NotMine);
+
+    /// A lista enviada substitui a dos filhos: com `id`, altera; sem `id`, cria; quem ficou fora é inativado, porque o
+    /// histórico aponta para ele. Devolve os filhos na ordem de `specs`.
+    public static IReadOnlyList<TChild> Replace<TChild, TSpec>(
+        List<TChild> children, IReadOnlyList<TSpec> specs, string field, Messages messages,
+        Func<TSpec, (Guid? Id, string Name)> identify, Func<TSpec, TChild> create, Action<TChild, TSpec> apply, Action<TChild> deactivate)
+        where TChild : Entity
+    {
+        EnsureUniqueNames(specs.Select(s => identify(s).Name).ToList(), field, messages.DuplicateName);
+        var kept = new List<TChild>(specs.Count);
+        for (var i = 0; i < specs.Count; i++)
+        {
+            if (identify(specs[i]).Id is { } id)
+            {
+                var existing = children.SingleOrDefault(c => c.Id == id)
+                    ?? throw BusinessException.Validation($"{field}[{i}].id", messages.NotMine);
+                apply(existing, specs[i]);
+                kept.Add(existing);
+            }
+            else
+            {
+                var created = create(specs[i]);
+                children.Add(created);
+                kept.Add(created);
+            }
+        }
+
+        foreach (var child in children.Except(kept).ToList())
+        {
+            deactivate(child);
+        }
+
+        return kept;
+    }
+
     /// O nome é único entre os ativos do mesmo pai (`ux_*_active_name`): repetir na lista é erro no campo do item.
-    public static void EnsureUniqueNames(IReadOnlyList<string> names, string field, string message)
+    private static void EnsureUniqueNames(IReadOnlyList<string> names, string field, string message)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < names.Count; i++)

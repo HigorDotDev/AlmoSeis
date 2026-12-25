@@ -47,7 +47,7 @@ internal sealed class AcceptOrderHandler(
     IConcurrencyContext concurrency,
     IBusinessDayReader businessDays,
     OrderNumberGenerator numbers,
-    WebOrderCustomerLinker customers,
+    CustomerByPhone customers,
     IEmployeeDirectory employees,
     IAuditWriter audit,
     OrderDtoBuilder dtos,
@@ -62,7 +62,10 @@ internal sealed class AcceptOrderHandler(
 
         // Só depois de tudo validado o número é consumido; se o UPDATE do pedido perder a disputa pela versão, o
         // rollback devolve o número ao contador, e a sequência do dia não tem buracos (ADR-0046 item 8).
-        var customerId = await customers.LinkAsync(order, cancellationToken);
+        // Vínculo com o cliente pelo telefone; sem cadastro, cria um só com nome e telefone (ADR-0044 item 20).
+        Guid? customerId = order.CustomerPhone is { } phone
+            ? await customers.FindOrCreateAsync(order.CustomerName!, phone, [], cancellationToken)
+            : null;
         var number = await numbers.NextAsync(order.BusinessDate, cancellationToken);
         var employeeId = tenant.EmployeeId!.Value;
         var name = (await employees.GetDisplayNamesAsync([employeeId], cancellationToken)).GetValueOrDefault(employeeId);
@@ -300,38 +303,6 @@ internal sealed class AwaitingWebOrdersRejector(AppDbContext db, IAuditWriter au
         }
 
         return orders.Count;
-    }
-}
-
-/// Vínculo com `Customer` no aceite (ADR-0044 item 20): pelo telefone, sem alterar o cadastro existente; sem cadastro,
-/// cria um (só nome e telefone: o endereço fica no snapshot do pedido).
-internal sealed class WebOrderCustomerLinker(AppDbContext db, ITenantContext tenant, IIdGenerator ids, TimeProvider time)
-{
-    public async Task<Guid?> LinkAsync(Order order, CancellationToken cancellationToken)
-    {
-        if (order.CustomerPhone is not { } phone)
-        {
-            return null;
-        }
-
-        // Dois aceites com o mesmo telefone novo (inclusive o mesmo pedido aceito por duas pessoas) esperam um pelo
-        // outro aqui: o segundo acha o cadastro do primeiro em vez de estourar ux_customers_phone.
-        var tenantId = tenant.TenantId!.Value;
-        await db.Database.ExecuteSqlAsync(
-            $"SELECT pg_advisory_xact_lock(hashtextextended({"customer-phone:" + tenantId + ":" + phone}, 0))", cancellationToken);
-
-        var existing = await db.Set<Customer>().AsNoTracking()
-            .Where(c => c.PhoneNumber == phone)
-            .Select(c => (Guid?)c.Id)
-            .SingleOrDefaultAsync(cancellationToken);
-        if (existing is not null)
-        {
-            return existing;
-        }
-
-        var customer = Customer.Create(ids.New(), tenantId, order.CustomerName!, phone, null, [], ids.New, time.GetUtcNow());
-        db.Add(customer);
-        return customer.Id;
     }
 }
 

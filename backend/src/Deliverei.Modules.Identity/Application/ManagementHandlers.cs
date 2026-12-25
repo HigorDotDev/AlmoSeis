@@ -408,19 +408,22 @@ internal sealed class AcceptInvitationHandler(
     AuthSessionIssuer sessions,
     IAuditWriter audit,
     IIdGenerator ids,
-    TimeProvider time) : ICommandHandler<AcceptInvitationCommand, AuthResultDto>
+    TimeProvider time) : ICommandHandler<AcceptInvitationCommand, AuthOutcome<AuthResultDto>>
 {
-    public async Task<AuthResultDto> HandleAsync(AcceptInvitationCommand command, CancellationToken cancellationToken)
+    public async Task<AuthOutcome<AuthResultDto>> HandleAsync(AcceptInvitationCommand command, CancellationToken cancellationToken)
     {
         var invitation = await lookup.FindUsableAsync(command.Code, InvitationPurpose.Invite, cancellationToken)
             ?? throw new NotFoundException("INVITATION");
 
         var now = time.GetUtcNow();
         var request = command.Request;
-        var user = request.ExistingAccount is { } existing
-            ? await Credentials.VerifyAsync(db, passwords, existing.Login, existing.Password, now, cancellationToken)
-                ?? throw new BusinessException(ErrorCodes.InvalidCredentials)
-            : await Credentials.CreateUserAsync(db, passwords, ids, request.NewAccount!, now, cancellationToken);
+        var account = request.ExistingAccount is { } existing
+            ? await Credentials.AuthenticateAsync(db, passwords, existing.Login, existing.Password, now, cancellationToken)
+            : AuthOutcome<User>.Success(await Credentials.CreateUserAsync(db, passwords, ids, request.NewAccount!, now, cancellationToken));
+        if (account.Value is not { } user)
+        {
+            return account.FailureAs<AuthResultDto>();
+        }
 
         // Lido pelo código; a partir daqui tudo é gravado no tenant do convite.
         tenant.InitializeForTenant(invitation.TenantId, user.Id);
@@ -445,7 +448,7 @@ internal sealed class AcceptInvitationHandler(
         }
 
         audit.Add("InvitationAccepted", "INVITATION", tracked.Id, after: new { employeeId = employee.Id, roles = tracked.Roles });
-        return await sessions.IssueAsync(user, employee, request.InstallationId, null, null, cancellationToken);
+        return AuthOutcome<AuthResultDto>.Success(await sessions.IssueAsync(user, employee, request.InstallationId, null, null, cancellationToken));
     }
 }
 
