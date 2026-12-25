@@ -1,8 +1,10 @@
 using Deliverei.Infrastructure.Audit;
+using Deliverei.Infrastructure.Concurrency;
 using Deliverei.Infrastructure.Observability;
 using Deliverei.Infrastructure.Persistence;
 using Deliverei.Infrastructure.Tenancy;
 using Deliverei.Modules.Catalog.Contracts;
+using Deliverei.Modules.Closing.Contracts;
 using Deliverei.Modules.Identity.Contracts;
 using Deliverei.Modules.Menu.Contracts;
 using Deliverei.Modules.Ordering.Contracts;
@@ -353,6 +355,17 @@ internal static class OrderRules
             .AsSplitQuery()
             .SingleOrDefaultAsync(o => o.Id == orderId, cancellationToken)
         ?? throw new NotFoundException("ORDER", orderId);
+
+    /// Carrega o pedido para uma edição: `If-Match` e, depois, expediente ainda não fechado (ADR-0065). Receber, estornar e
+    /// anonimizar não passam por aqui.
+    public static async Task<Order> LoadForEditAsync(
+        AppDbContext db, IBusinessDayReader businessDays, IConcurrencyContext concurrency, Guid orderId, CancellationToken cancellationToken)
+    {
+        var order = await LoadAsync(db, orderId, cancellationToken);
+        order.EnsureVersion(concurrency.ExpectedVersion);
+        await businessDays.EnsureNotClosedAsync(order.BusinessDayId, cancellationToken);
+        return order;
+    }
 
     /// Alterar a taxa de um pedido existente para um valor diferente da padrão exige `orders.delivery-fee.edit`
     /// (ADR-0021). Na criação, não: quem cria digita a taxa (Q-315).

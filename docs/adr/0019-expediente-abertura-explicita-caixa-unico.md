@@ -4,7 +4,7 @@
 - **Data:** 2026-10-27
 - **Origem:** Lacuna em RF-010, RF-011, §6.4 ("não depender da meia-noite")
 - **Relacionados:** ADR-0013, ADR-0014, ADR-0015, ADR-0023
-- **Refinado por:** ADR-0039 (vários expedientes por data; o contador de pedidos sai de `BusinessDay.NextOrderNumber` e vai para `BusinessDateCounter`) e ADR-0038 (a abertura materializa os cardápios semanais)
+- **Refinado por:** ADR-0039 (vários expedientes por data; o contador de pedidos sai de `BusinessDay.NextOrderNumber` e vai para `BusinessDateCounter`) e ADR-0038 (a abertura materializa os cardápios semanais) e ADR-0065 (pedido de expediente fechado é somente leitura)
 
 ## Contexto
 

@@ -380,6 +380,7 @@ const problem = (status: number, errorCode: string, ext: Record<string, unknown>
 type Handler = (method: string, path: string) => Response | undefined;
 let writeHandler: Handler;
 let menuResponse: () => FixedMenu;
+let openDayId: string | null;
 const writes: { method: string; path: string; headers: Record<string, string>; body: unknown }[] = [];
 const reads: string[] = [];
 
@@ -405,6 +406,7 @@ beforeEach(() => {
   reads.length = 0;
   writeHandler = () => undefined;
   menuResponse = () => MENU;
+  openDayId = id('401');
   (router.replace as jest.Mock).mockClear();
   (router.back as jest.Mock).mockClear();
   signIn();
@@ -421,7 +423,7 @@ beforeEach(() => {
     reads.push(path);
     if (path.startsWith('/fixed-menu')) return json(200, menuResponse());
     if (path === `/orders/${ORDER_ID}`) return json(200, ORDER, { ETag: '"4"' });
-    if (path.startsWith('/business-days/current')) return json(200, { id: id('401'), version: 1, businessDate: '2026-11-22', status: 'OPEN' });
+    if (path.startsWith('/business-days/current')) return openDayId === null ? problem(404, 'NoOpenBusinessDay') : json(200, { id: openDayId, version: 1, businessDate: '2026-11-22', status: 'OPEN' });
     return json(404, { errorCode: 'NotFound' });
   }) as unknown as typeof fetch;
 });
@@ -651,6 +653,23 @@ describe('detalhe da comanda: a árvore (06 §6.9)', () => {
     expect(screen.getByLabelText('Observação de X-Burguer')).toBeTruthy();
     expect(screen.queryByLabelText('Observação de Refrigerante Lata 350 ml · Coca-Cola Zero')).toBeNull();
   });
+
+  it.each([['nenhum expediente aberto', null], ['outro expediente aberto', id('402')]])(
+    'expediente do pedido fechado (%s): nada se edita, mas dá para receber (ADR-0065)',
+    async (_, open) => {
+      openDayId = open;
+      await renderWith(<OrderDetailScreen />);
+      expect(await screen.findByText('O expediente deste pedido já foi fechado. Só é possível receber ou estornar.')).toBeTruthy();
+      expect(screen.queryByLabelText('Alterar X-Burguer + batata + refri')).toBeNull();
+      expect(screen.queryByLabelText('Observação de X-Burguer')).toBeNull();
+      expect(screen.queryByLabelText('Adicionar itens')).toBeNull();
+      expect(screen.getByLabelText('Receber')).toBeTruthy();
+      await fireEvent.press(screen.getByLabelText('Mais ações'));
+      expect(screen.getByLabelText('Histórico')).toBeTruthy();
+      expect(screen.queryByLabelText('Editar dados')).toBeNull();
+      expect(screen.queryByLabelText('Cancelar pedido')).toBeNull();
+    },
+  );
 
   it('remover o combo leva a árvore: DELETE do COMBO com If-Match', async () => {
     writeHandler = (method, path) => (method === 'DELETE' ? json(200, { ...ORDER, version: 5, items: ORDER.items.slice(0, 2) }) : undefined);

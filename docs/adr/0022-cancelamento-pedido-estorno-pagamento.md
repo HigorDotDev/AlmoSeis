@@ -4,6 +4,7 @@
 - **Data:** 2026-10-27
 - **Origem:** Lacuna em RF-009, RF-010 (cancelamentos e estornos), `POST /payments/{id}/reverse`
 - **Relacionados:** ADR-0007, ADR-0014, ADR-0019
+- **Refinado por:** ADR-0065 (não se cancela pedido de expediente fechado; o estorno continua)
 
 ## Contexto
 

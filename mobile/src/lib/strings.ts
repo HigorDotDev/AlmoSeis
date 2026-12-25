@@ -97,6 +97,7 @@ export const productKindSingular: Record<ProductKind, string> = {
 /** 08 §8.11: mensagem por errorCode. As que dependem de dados recebem o ProblemDetails. */
 export const errorMessages: Record<string, string> = {
   BusinessDayRequired: 'Abra o expediente para registrar pedidos e pagamentos.',
+  BusinessDayClosed: 'O expediente deste pedido já foi fechado. Só é possível receber ou estornar.',
   OrderAlreadyPaid: 'Este pedido já foi quitado. Para corrigir, estorne um pagamento.',
   OrderHasPayments: 'Estorne os pagamentos antes de cancelar.',
   OrderCanceled: 'Este pedido foi cancelado.',

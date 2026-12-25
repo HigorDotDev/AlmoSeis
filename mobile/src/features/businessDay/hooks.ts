@@ -25,6 +25,15 @@ export function useCurrentBusinessDay() {
   });
 }
 
+/**
+ * Pedido de expediente já fechado é somente leitura; receber e estornar continuam (ADR-0065). Só um expediente fica
+ * aberto por vez, então basta comparar com ele. Sem resposta do servidor ainda, não esconde nada: quem decide é ele.
+ */
+export function useIsDayClosed(businessDayId: string): boolean {
+  const { data } = useCurrentBusinessDay();
+  return data !== undefined && data?.id !== businessDayId;
+}
+
 export function useOpenBusinessDay(onOpened: (result: OpenBusinessDayResult) => void, onClosedToday: () => void) {
   const client = useQueryClient();
   return useCriticalMutation<{ openingBalance: string; confirmSameDate: boolean }, OpenBusinessDayResult>({

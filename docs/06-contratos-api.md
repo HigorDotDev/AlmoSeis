@@ -109,6 +109,7 @@ Conflito de versão (`409`) traz o estado atual em `current` (ADR-0034):
 | 409 | `BusinessDayRequired` | escrita que exige expediente aberto (ADR-0019) |
 | 409 | `BusinessDayAlreadyOpen` | tentativa de abrir com outro expediente aberto |
 | 409 | `BusinessDayClosedToday` | já existe expediente fechado na data e `confirmSameDate` não foi enviado (ADR-0039) |
+| 409 | `BusinessDayClosed` | qualquer edição, mudança de status ou cancelamento de pedido de expediente fechado (ADR-0065). Receber e estornar continuam |
 | 409 | `OrderAlreadyPaid` | edição de itens, valores ou taxa em pedido quitado (ADR-0007) |
 | 409 | `OrderCanceled` | qualquer escrita em pedido cancelado |
 | 409 | `OrderHasPayments` | cancelamento com pagamentos válidos (ADR-0022) |
@@ -2634,6 +2635,8 @@ Remoção lógica, que leva junto os adicionais filhos; o `COMBO` leva as partes
 → `200 Order`. Erros: `409 OrderHasPayments`, `409 OrderCanceled`, `409 OrderNotAccepted` (pedido do site não aceito não é cancelado: ele nunca foi venda; o caminho é a recusa).
 
 Em todas as escritas acima (`PATCH /orders/{id}`, itens, pesagens, status, cancelamento), pedido do site ainda não aceito → `409 OrderNotAccepted`.
+
+Nessas escritas e no `PATCH /orders/{id}/fulfillment`, pedido de expediente já fechado → `409 BusinessDayClosed` (ADR-0065), depois do `If-Match` e antes das demais regras do pedido.
 
 ### `POST /orders/{id}/accept` — `orders.accept` [I][M]
 

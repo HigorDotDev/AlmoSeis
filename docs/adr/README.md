@@ -145,6 +145,7 @@ Afetados (seção "Suspenso/Alterado/Complementado por ADR-0060" no próprio ADR
 |---|---|---|
 | [0063](0063-personalizacao-estabelecimento.md) | Banner e foto de perfil na página de pedidos, foto de perfil no app e logo no lugar do nome no cabeçalho do app, editados na tela Personalização | Proposto |
 | [0064](0064-banco-de-itens-prontos-e-moldura-de-foto.md) | Banco de itens prontos por tipo de estabelecimento, copiado para o cardápio com preço digitado; foto do produto real, própria ou licenciada; moldura no lugar da foto que falta | Proposto |
+| [0065](0065-pedido-de-expediente-fechado-somente-leitura.md) | Pedido de expediente fechado é somente leitura; receber o saldo e estornar continuam, no expediente aberto | Aceito |
 
 ## Impacto no modelo do épico (§6)
 

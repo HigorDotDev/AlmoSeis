@@ -109,6 +109,7 @@ internal sealed class RejectOrderHandler(
 internal sealed class ChangeFulfillmentHandler(
     AppDbContext db,
     IConcurrencyContext concurrency,
+    IBusinessDayReader businessDays,
     IPermissionChecker permissions,
     IAuditWriter audit,
     OrderDtoBuilder dtos,
@@ -116,8 +117,7 @@ internal sealed class ChangeFulfillmentHandler(
 {
     public async Task<OrderDto> HandleAsync(ChangeFulfillmentCommand command, CancellationToken cancellationToken)
     {
-        var order = await OrderRules.LoadAsync(db, command.OrderId, cancellationToken);
-        order.EnsureVersion(concurrency.ExpectedVersion);
+        var order = await OrderRules.LoadForEditAsync(db, businessDays, concurrency, command.OrderId, cancellationToken);
         var now = time.GetUtcNow();
         var to = command.Request.FulfillmentStatus;
 

@@ -31,9 +31,10 @@ import {
   useColors,
   WEB_CONTENT_MAX,
 } from '@/components/ui';
+import { useIsDayClosed } from '@/features/businessDay/hooks';
 import { formatBusinessDate, formatTime } from '@/lib/dates';
 import { formatBRL, toCents } from '@/lib/money';
-import { fulfillmentNames, fulfillmentStatusNames, orderTypeNames, paymentMethodNames, READY_FOR_PICKUP } from '@/lib/strings';
+import { errorMessages, fulfillmentNames, fulfillmentStatusNames, orderTypeNames, paymentMethodNames, READY_FOR_PICKUP } from '@/lib/strings';
 import { gramsToKgLabel } from '@/lib/weight';
 import { useIsOnline } from '@/stores/connectivity';
 import { useBlockedBy } from '@/stores/pendingOps';
@@ -78,6 +79,7 @@ function OrderHeader({ order: o, pending }: { order: Order; pending: boolean }) 
   const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
   const canceled = o.cancellationStatus === 'CANCELED';
   const accepted = o.acceptanceStatus === 'ACCEPTED';
+  const dayClosed = useIsDayClosed(o.businessDayId);
   return (
     <Card>
       <Text variant="title">
@@ -110,7 +112,8 @@ function OrderHeader({ order: o, pending }: { order: Order; pending: boolean }) 
       {o.pendingAlertCount > 0 ? (
         <Banner tone="warning" text="Este pedido mudou." action={{ label: 'Ver mudanças', onPress: () => router.push(`/orders/${o.id}/alerts`) }} />
       ) : null}
-      {o.isPaid && !canceled ? <Banner tone="success" text="Pedido quitado. Para corrigir, estorne um pagamento." /> : null}
+      {o.isPaid && !canceled ? <Banner tone="success" text={dayClosed ? 'Pedido quitado.' : 'Pedido quitado. Para corrigir, estorne um pagamento.'} /> : null}
+      {dayClosed && accepted && !canceled ? <Banner tone="info" text={errorMessages.BusinessDayClosed!} /> : null}
     </Card>
   );
 }
@@ -120,7 +123,9 @@ function OrderHeader({ order: o, pending }: { order: Order; pending: boolean }) 
  * "troco para" abaixo do total (I2), o alerta com o atalho para editar, no lugar do troco.
  */
 function ChangeToCarry({ order: o }: { order: Order }) {
+  const dayClosed = useIsDayClosed(o.businessDayId);
   const text = o.cancellationStatus === 'ACTIVE' ? changeToCarryText(o) : null;
+  if (!text && dayClosed) return null;
   if (!text) return <ChangeBelowTotalAlert order={o} />;
   return (
     <Text testID="change-to-carry" style={{ fontWeight: '700' }}>
@@ -170,6 +175,7 @@ function AcceptanceBlock({ order: o }: { order: Order }) {
 
 /** Atendimento de entrega/retirada (ADR-0046 item 18), em pedidos do site e do app; uso opcional. */
 function FulfillmentBlock({ order: o }: { order: Order }) {
+  const dayClosed = useIsDayClosed(o.businessDayId);
   const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
   if (o.acceptanceStatus !== 'ACCEPTED' || o.cancellationStatus !== 'ACTIVE' || o.fulfillmentType === 'DINE_IN' || o.fulfillmentStatus === null) return null;
   const status = o.isReadyForPickup ? READY_FOR_PICKUP : fulfillmentStatusNames[o.fulfillmentStatus];
@@ -183,7 +189,7 @@ function FulfillmentBlock({ order: o }: { order: Order }) {
           {at && o.fulfillmentStatus !== 'PENDING' ? ` · ${formatTime(at, timeZone)}` : ''}
         </Text>
       </Row>
-      <FulfillmentActions order={o} />
+      {dayClosed ? null : <FulfillmentActions order={o} />}
     </Card>
   );
 }
@@ -191,7 +197,8 @@ function FulfillmentBlock({ order: o }: { order: Order }) {
 function ItemsBlock({ order: o }: { order: Order }) {
   const canEdit = useCanWrite('orders.edit');
   const online = useIsOnline();
-  const editable = canEdit && online && !o.isPaid && o.cancellationStatus === 'ACTIVE' && o.acceptanceStatus === 'ACCEPTED';
+  const dayClosed = useIsDayClosed(o.businessDayId);
+  const editable = canEdit && online && !dayClosed && !o.isPaid && o.cancellationStatus === 'ACTIVE' && o.acceptanceStatus === 'ACCEPTED';
   const [editing, setEditing] = useState<OrderItem | null>(null);
   const [removing, setRemoving] = useState<{ kind: 'item' | 'weighing'; id: string; label: string; combo?: boolean } | null>(null);
   const [conflict, setConflict] = useState<Order | null>(null);
@@ -439,7 +446,10 @@ function ActionBar({ order: o }: { order: Order }) {
   // Pedido do site não aceito: nenhuma escrita além de aceitar/recusar (`409 OrderNotAccepted`, ADR-0046 item 4).
   const accepted = o.acceptanceStatus === 'ACCEPTED';
   const active = o.cancellationStatus === 'ACTIVE' && accepted;
-  const editable = active && !o.isPaid && online;
+  // Expediente fechado: receber e estornar continuam, o resto não (ADR-0065).
+  const dayClosed = useIsDayClosed(o.businessDayId);
+  const changeable = active && !dayClosed;
+  const editable = changeable && !o.isPaid && online;
   // Depois da saída não entra item novo (`409 OrderAlreadyDispatched`, ADR-0046 item 19).
   const dispatched = isDispatched(o.fulfillmentStatus);
 
@@ -457,13 +467,13 @@ function ActionBar({ order: o }: { order: Order }) {
         </Text>
       ) : null}
       <BottomSheet visible={menu} title={`Pedido ${orderNumberLabel(o.orderNumber)}`} onClose={() => setMenu(false)}>
-        {canEdit && active ? <Button title="Editar dados" variant="secondary" disabled={!online} onPress={() => { setMenu(false); router.push(`/orders/${o.id}/edit`); }} /> : null}
-        {canEdit && active && !o.isPaid && o.orderType === 'KILO' ? (
+        {canEdit && changeable ? <Button title="Editar dados" variant="secondary" disabled={!online} onPress={() => { setMenu(false); router.push(`/orders/${o.id}/edit`); }} /> : null}
+        {canEdit && changeable && !o.isPaid && o.orderType === 'KILO' ? (
           <Button title="Adicionar bebidas" variant="secondary" disabled={!online} onPress={() => { setMenu(false); router.push(`/orders/${o.id}/add-items`); }} />
         ) : null}
         <Button title="Histórico" variant="secondary" onPress={() => { setMenu(false); router.push(`/orders/${o.id}/history`); }} />
         {o.payments.length ? <Button title="Pagamentos e estornos" variant="secondary" onPress={() => { setMenu(false); router.push(`/orders/${o.id}/pay`); }} /> : null}
-        {canCancel && active ? <Button title="Cancelar pedido" variant="danger" disabled={!online} onPress={() => { setMenu(false); setCancelOpen(true); }} /> : null}
+        {canCancel && changeable ? <Button title="Cancelar pedido" variant="danger" disabled={!online} onPress={() => { setMenu(false); setCancelOpen(true); }} /> : null}
       </BottomSheet>
       <CancelDialog order={o} visible={cancelOpen} onClose={() => setCancelOpen(false)} />
     </View>

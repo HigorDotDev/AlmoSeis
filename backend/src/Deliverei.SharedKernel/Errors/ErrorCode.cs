@@ -41,6 +41,7 @@ public static class ErrorCodes
     public static readonly ErrorCode VersionConflict = new("VersionConflict", 409, "O registro foi alterado por outra pessoa.");
     public static readonly ErrorCode OperationInProgress = new("OperationInProgress", 409, "Esta operação ainda está sendo processada.");
     public static readonly ErrorCode BusinessDayRequired = new("BusinessDayRequired", 409, "É preciso abrir o expediente.");
+    public static readonly ErrorCode BusinessDayClosed = new("BusinessDayClosed", 409, "O expediente deste pedido já foi fechado.");
     public static readonly ErrorCode BusinessDayAlreadyOpen = new("BusinessDayAlreadyOpen", 409, "Já existe um expediente aberto.");
     public static readonly ErrorCode BusinessDayClosedToday = new("BusinessDayClosedToday", 409, "Já houve um expediente fechado hoje.");
     public static readonly ErrorCode OrderAlreadyPaid = new("OrderAlreadyPaid", 409, "O pedido já está quitado.");
@@ -106,7 +107,7 @@ public static class ErrorCodes
     [
         MalformedRequest, Unauthenticated, InvalidCredentials, InvalidRefreshToken, InvalidDeviceSecret,
         SubscriptionInactive, PermissionDenied, NoActiveMembership, OriginNotAllowed, NotFound, MenuNotFound, NoOpenBusinessDay,
-        VersionConflict, OperationInProgress, BusinessDayRequired, BusinessDayAlreadyOpen, BusinessDayClosedToday,
+        VersionConflict, OperationInProgress, BusinessDayRequired, BusinessDayClosed, BusinessDayAlreadyOpen, BusinessDayClosedToday,
         OrderAlreadyPaid, OrderCanceled, OrderHasPayments, OrderNotAccepted, OrderNotAwaitingAcceptance, WebOrderExpired,
         OrderAlreadyDispatched, ProductionNotCompleted, PaymentAlreadyReversed, ClosingAlreadyFinalized,
         EmailAlreadyRegistered, PhoneAlreadyRegistered, TrialAlreadyClaimed, LastOwner, InvitationNotPending,

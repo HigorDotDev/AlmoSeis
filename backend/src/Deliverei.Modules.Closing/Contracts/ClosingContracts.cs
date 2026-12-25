@@ -49,6 +49,9 @@ public sealed record BusinessDayRef(Guid Id, DateOnly BusinessDate, int Version)
 public interface IBusinessDayReader
 {
     Task<BusinessDayRef?> GetOpenAsync(CancellationToken cancellationToken);
+
+    /// Expediente do pedido já fechado → `409 BusinessDayClosed` (ADR-0065). Lê com `FOR SHARE`, como o `GetOpenAsync`.
+    Task EnsureNotClosedAsync(Guid businessDayId, CancellationToken cancellationToken);
 }
 
 /// Declarada aqui e implementada pelo Ordering (que fica acima do Closing, 07 §7.1): na finalização do fechamento,

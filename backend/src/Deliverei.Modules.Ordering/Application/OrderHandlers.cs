@@ -102,6 +102,7 @@ internal sealed class UpdateOrderHandler(
     ITenantContext tenant,
     IIdGenerator ids,
     IConcurrencyContext concurrency,
+    IBusinessDayReader businessDays,
     ITenantSettingsReader settings,
     ITenantModules modules,
     IPermissionChecker permissions,
@@ -122,6 +123,7 @@ internal sealed class UpdateOrderHandler(
         }
 
         order.EnsureVersion(concurrency.ExpectedVersion);
+        await businessDays.EnsureNotClosedAsync(order.BusinessDayId, cancellationToken); // ADR-0065
 
         var config = await settings.GetAsync(cancellationToken);
         var defaultFee = config.DefaultDeliveryFee;
@@ -179,6 +181,7 @@ internal sealed class AddOrderItemsHandler(
     ITenantContext tenant,
     IIdGenerator ids,
     IConcurrencyContext concurrency,
+    IBusinessDayReader businessDays,
     OrderItemResolver resolver,
     IAuditWriter audit,
     OrderDtoBuilder dtos,
@@ -186,8 +189,7 @@ internal sealed class AddOrderItemsHandler(
 {
     public async Task<OrderDto> HandleAsync(AddOrderItemsCommand command, CancellationToken cancellationToken)
     {
-        var order = await OrderRules.LoadAsync(db, command.OrderId, cancellationToken);
-        order.EnsureVersion(concurrency.ExpectedVersion);
+        var order = await OrderRules.LoadForEditAsync(db, businessDays, concurrency, command.OrderId, cancellationToken);
 
         // O cardápio é o da data do pedido, não o de hoje; a tabela de preço é a do pedido (ADR-0057 item 8, Q-309).
         var specs = await resolver.ResolveAsync(
@@ -212,14 +214,14 @@ internal sealed class UpdateOrderItemHandler(
     ITenantContext tenant,
     IIdGenerator ids,
     IConcurrencyContext concurrency,
+    IBusinessDayReader businessDays,
     IAuditWriter audit,
     OrderDtoBuilder dtos,
     TimeProvider time) : ICommandHandler<UpdateOrderItemCommand, OrderDto>
 {
     public async Task<OrderDto> HandleAsync(UpdateOrderItemCommand command, CancellationToken cancellationToken)
     {
-        var order = await OrderRules.LoadAsync(db, command.OrderId, cancellationToken);
-        order.EnsureVersion(concurrency.ExpectedVersion);
+        var order = await OrderRules.LoadForEditAsync(db, businessDays, concurrency, command.OrderId, cancellationToken);
 
         var item = order.Items.SingleOrDefault(i => i.Id == command.ItemId) ?? throw new NotFoundException("ORDER_ITEM", command.ItemId);
         var before = new { itemId = item.Id, name = item.DisplayName, item.Quantity, item.Notes, lineTotal = item.LineTotal.ToString(), orderTotal = order.TotalAmount.ToString() };
@@ -244,14 +246,14 @@ internal sealed class RemoveOrderItemHandler(
     ITenantContext tenant,
     IIdGenerator ids,
     IConcurrencyContext concurrency,
+    IBusinessDayReader businessDays,
     IAuditWriter audit,
     OrderDtoBuilder dtos,
     TimeProvider time) : ICommandHandler<RemoveOrderItemCommand, OrderDto>
 {
     public async Task<OrderDto> HandleAsync(RemoveOrderItemCommand command, CancellationToken cancellationToken)
     {
-        var order = await OrderRules.LoadAsync(db, command.OrderId, cancellationToken);
-        order.EnsureVersion(concurrency.ExpectedVersion);
+        var order = await OrderRules.LoadForEditAsync(db, businessDays, concurrency, command.OrderId, cancellationToken);
 
         var item = order.Items.SingleOrDefault(i => i.Id == command.ItemId) ?? throw new NotFoundException("ORDER_ITEM", command.ItemId);
         order.RemoveItem(command.ItemId, tenant.EmployeeId!.Value, ids.New, time.GetUtcNow());
@@ -269,6 +271,7 @@ internal sealed class AddWeighingsHandler(
     ITenantContext tenant,
     IIdGenerator ids,
     IConcurrencyContext concurrency,
+    IBusinessDayReader businessDays,
     ITenantSettingsReader settings,
     IAuditWriter audit,
     OrderDtoBuilder dtos,
@@ -276,8 +279,7 @@ internal sealed class AddWeighingsHandler(
 {
     public async Task<OrderDto> HandleAsync(AddWeighingsCommand command, CancellationToken cancellationToken)
     {
-        var order = await OrderRules.LoadAsync(db, command.OrderId, cancellationToken);
-        order.EnsureVersion(concurrency.ExpectedVersion);
+        var order = await OrderRules.LoadForEditAsync(db, businessDays, concurrency, command.OrderId, cancellationToken);
 
         if (command.Request.Weighings.Count == 0)
         {
@@ -305,14 +307,14 @@ internal sealed class RemoveWeighingHandler(
     ITenantContext tenant,
     IIdGenerator ids,
     IConcurrencyContext concurrency,
+    IBusinessDayReader businessDays,
     IAuditWriter audit,
     OrderDtoBuilder dtos,
     TimeProvider time) : ICommandHandler<RemoveWeighingCommand, OrderDto>
 {
     public async Task<OrderDto> HandleAsync(RemoveWeighingCommand command, CancellationToken cancellationToken)
     {
-        var order = await OrderRules.LoadAsync(db, command.OrderId, cancellationToken);
-        order.EnsureVersion(concurrency.ExpectedVersion);
+        var order = await OrderRules.LoadForEditAsync(db, businessDays, concurrency, command.OrderId, cancellationToken);
 
         order.RemoveWeighing(command.WeighingId, tenant.EmployeeId!.Value, ids.New, time.GetUtcNow());
         var w = order.Weighings.Single(x => x.Id == command.WeighingId);
@@ -327,14 +329,14 @@ internal sealed class RemoveWeighingHandler(
 internal sealed class ChangeProductionStatusHandler(
     AppDbContext db,
     IConcurrencyContext concurrency,
+    IBusinessDayReader businessDays,
     IAuditWriter audit,
     OrderDtoBuilder dtos,
     TimeProvider time) : ICommandHandler<ChangeProductionStatusCommand, OrderDto>
 {
     public async Task<OrderDto> HandleAsync(ChangeProductionStatusCommand command, CancellationToken cancellationToken)
     {
-        var order = await OrderRules.LoadAsync(db, command.OrderId, cancellationToken);
-        order.EnsureVersion(concurrency.ExpectedVersion);
+        var order = await OrderRules.LoadForEditAsync(db, businessDays, concurrency, command.OrderId, cancellationToken);
 
         var from = order.ProductionStatus;
         order.ChangeProductionStatus(command.Request.ProductionStatus, time.GetUtcNow());
@@ -356,14 +358,14 @@ internal sealed class CancelOrderHandler(
     ITenantContext tenant,
     IIdGenerator ids,
     IConcurrencyContext concurrency,
+    IBusinessDayReader businessDays,
     IAuditWriter audit,
     OrderDtoBuilder dtos,
     TimeProvider time) : ICommandHandler<CancelOrderCommand, OrderDto>
 {
     public async Task<OrderDto> HandleAsync(CancelOrderCommand command, CancellationToken cancellationToken)
     {
-        var order = await OrderRules.LoadAsync(db, command.OrderId, cancellationToken);
-        order.EnsureVersion(concurrency.ExpectedVersion);
+        var order = await OrderRules.LoadForEditAsync(db, businessDays, concurrency, command.OrderId, cancellationToken);
 
         order.Cancel(command.Request.Reason, tenant.EmployeeId!.Value, ids.New, time.GetUtcNow());
         audit.Add("OrderCanceled", order.SyncEntityType, order.Id, order.Id,

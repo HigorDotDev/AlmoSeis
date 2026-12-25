@@ -119,6 +119,50 @@ public sealed class ClosingFlowTests(PostgresFixture db) : IDisposable
             .GetProperty("received").GetString().ShouldBe("35.00");
     }
 
+    /// ADR-0065: fechado o expediente, nada do pedido é editado, nem com outro expediente aberto. Receber e estornar
+    /// continuam (cobertos no teste do dia seguinte). Versão antiga ainda responde `VersionConflict`.
+    [Fact]
+    public async Task Orders_of_a_closed_business_day_are_read_only()
+    {
+        var s = await OrderingScenario.CreateAsync(_api, db);
+        await s.SetKiloPriceAsync("60.00");
+        var marmita = await s.CreateOrderAsync(s.MarmitaDelivery());
+        var kilo = await s.CreateOrderAsync(s.Kilo(500));
+        var day = (await Summary(s)).GetProperty("businessDay");
+        await (await Finalize(s, day.Id(), day.Version(), "100.00", null)).ExpectAsync(HttpStatusCode.Created, _api);
+
+        var order = $"/api/v1/orders/{marmita.Id()}";
+        var item = marmita.GetProperty("items")[0].Id();
+        var weighing = kilo.GetProperty("weighings")[0].Id();
+        async Task RefusedAsync(HttpMethod method, string url, object? body, bool key = false) =>
+            (await (await (key ? s.Client.SendWithKeyAsync(method, url, body, 1) : s.Client.SendJsonAsync(method, url, body, 1)))
+                .ExpectAsync(HttpStatusCode.Conflict, _api)).GetProperty("errorCode").GetString().ShouldBe("BusinessDayClosed", url);
+
+        foreach (var reopened in new[] { false, true })
+        {
+            if (reopened)
+            {
+                await (await s.Client.PostIdempotentAsync("/api/v1/business-days", new { openingBalance = "0.00", confirmSameDate = true }, Guid.NewGuid()))
+                    .ExpectAsync(HttpStatusCode.Created, _api);
+            }
+
+            await RefusedAsync(HttpMethod.Patch, order, new { notes = "Sem cebola" });
+            await RefusedAsync(HttpMethod.Post, $"{order}/items", new { items = new[] { new { itemKind = "BEVERAGE", productId = Guid.NewGuid(), quantity = 1 } } }, key: true);
+            await RefusedAsync(HttpMethod.Patch, $"{order}/items/{item}", new { quantity = 5 });
+            await RefusedAsync(HttpMethod.Delete, $"{order}/items/{item}", null);
+            await RefusedAsync(HttpMethod.Patch, $"{order}/status", new { productionStatus = "IN_PROGRESS" });
+            await RefusedAsync(HttpMethod.Patch, $"{order}/fulfillment", new { fulfillmentStatus = "OUT_FOR_DELIVERY", completeProduction = true });
+            await RefusedAsync(HttpMethod.Post, $"{order}/cancel", new { reason = "Lançado errado" });
+            await RefusedAsync(HttpMethod.Post, $"/api/v1/orders/{kilo.Id()}/weighings", new { weighings = new[] { new { weightGrams = 300 } } }, key: true);
+            await RefusedAsync(HttpMethod.Delete, $"/api/v1/orders/{kilo.Id()}/weighings/{weighing}", null);
+        }
+
+        (await (await s.Client.SendJsonAsync(HttpMethod.Patch, order, new { notes = "x" }, 9)).ExpectAsync(HttpStatusCode.Conflict, _api))
+            .GetProperty("errorCode").GetString().ShouldBe("VersionConflict");
+        (await s.GetOrderAsync(marmita.Id())).Version().ShouldBe(1);
+        await (await Pay(s, marmita.Id(), 1, new { amount = "55.00", paymentMethod = "PIX" })).ExpectAsync(HttpStatusCode.Created, _api);
+    }
+
     [Fact]
     public async Task Only_closing_roles_see_and_finalize()
     {

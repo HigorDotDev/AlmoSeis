@@ -4,6 +4,7 @@ using Deliverei.Modules.Closing.Contracts;
 using Deliverei.Modules.Closing.Domain;
 using Deliverei.Modules.Menu.Contracts;
 using Deliverei.SharedKernel.Domain;
+using Deliverei.SharedKernel.Errors;
 using Microsoft.EntityFrameworkCore;
 
 namespace Deliverei.Modules.Closing.Infrastructure;
@@ -69,6 +70,18 @@ internal sealed class BusinessDayReader(AppDbContext db, ITenantContext tenant) 
             .ToListAsync(cancellationToken);
 
         return rows is [var row] ? new BusinessDayRef(row.Id, row.BusinessDate, row.Version) : null;
+    }
+
+    public async Task EnsureNotClosedAsync(Guid businessDayId, CancellationToken cancellationToken)
+    {
+        var tenantId = tenant.TenantId!.Value;
+        var status = (await db.Database
+            .SqlQuery<string>($"SELECT status AS \"Value\" FROM business_days WHERE tenant_id = {tenantId} AND id = {businessDayId} FOR SHARE")
+            .ToListAsync(cancellationToken)).Single();
+        if (status == "CLOSED")
+        {
+            throw new BusinessException(ErrorCodes.BusinessDayClosed);
+        }
     }
 
     private sealed record BusinessDayRow(Guid Id, DateOnly BusinessDate, int Version);
