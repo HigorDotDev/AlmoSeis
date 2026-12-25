@@ -46,6 +46,10 @@ O épico fala em "pagamento integral" (o que implica pagamento parcial), em rece
 - `Customer` é a base para o EP-002 (identificar o cliente pelo telefone do WhatsApp).
 - Dados de cliente seguem o ADR-0024.
 
+## Limitação conhecida (2026-12-25)
+
+Na divisão por itens, só o aparelho que recebeu sabe quais itens já foram pagos. Outro aparelho no mesmo pedido vê o saldo certo e o rótulo do pagamento ("1 X-Burguer, 1/3 Coca-Cola 2 L"), mas os itens não aparecem descontados; o mesmo vale depois de reinstalar o app ou limpar os dados do navegador. Ninguém paga mais que o saldo, mas a conta de cada pessoa precisa ser conferida pelo rótulo. O usuário aceitou a limitação em 2026-12-25. Se o piloto mostrar mesas recebidas em dois aparelhos, a saída é gravar no servidor o que cada pagamento cobriu, o que exige rever aqui a regra "pagamentos não são vinculados a itens", com migration e contrato.
+
 ## Complementado por ADR-0058 e ADR-0059 (2026-11-22)
 
 - A taxa de entrega também se aplica a pedidos `A_LA_CARTE` com `DELIVERY` (ADR-0058).
