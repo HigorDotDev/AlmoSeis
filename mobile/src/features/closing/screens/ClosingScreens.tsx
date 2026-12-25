@@ -82,7 +82,7 @@ export function CashMovementScreen() {
           { label: 'Motivo', value: description.trim() },
         ]}
         confirmLabel={`Registrar ${formatBRL(amount)}`}
-        loading={add.busy}
+        {...add.dialog}
         onCancel={() => setConfirm(false)}
         onConfirm={() => void add.run({ movementType: type, amount, description: description.trim() })}
       />
@@ -187,7 +187,6 @@ export function FinalizeScreen() {
         visible={confirm}
         title="Fechar expediente?"
         description="Depois de fechado, o expediente não muda. Correções viram ajustes (ADR-0014)."
-        warning={webWarning}
         lines={[
           { label: 'Total vendido', value: formatBRL(s.totalSold) },
           { label: 'Esperado no caixa', value: formatBRL(s.cash.expectedCash) },
@@ -195,7 +194,8 @@ export function FinalizeScreen() {
           { label: 'Diferença', value: formatBRL(diffCents) },
         ]}
         confirmLabel="Fechar expediente"
-        loading={finalize.busy}
+        {...finalize.dialog}
+        warning={finalize.dialog.warning ?? webWarning}
         onCancel={() => setConfirm(false)}
         onConfirm={() =>
           void finalize.run({ businessDayId: s.businessDay.id, countedCash: counted, justification: needsJustification ? justification.trim() : null, version: s.businessDay.version })
@@ -299,7 +299,7 @@ function AdjustmentForm({ closingId, onDone }: { closingId: string; onDone: () =
           { label: 'Motivo', value: reason.trim() },
         ]}
         confirmLabel={`Registrar ${formatBRL(signed)}`}
-        loading={add.busy}
+        {...add.dialog}
         onCancel={() => setConfirm(false)}
         onConfirm={() => void add.run({ adjustmentType: type, amount: signed, reason: reason.trim() })}
       />

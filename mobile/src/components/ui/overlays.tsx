@@ -31,6 +31,7 @@ export function ConfirmDialog({
   confirmLabel,
   danger,
   loading,
+  canLeave = !loading,
   onConfirm,
   onCancel,
   children,
@@ -43,6 +44,8 @@ export function ConfirmDialog({
   confirmLabel: string;
   danger?: boolean;
   loading?: boolean;
+  /** "Voltar" com a operação sem desfecho: ela continua sendo verificada. */
+  canLeave?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   children?: ReactNode;
@@ -74,7 +77,7 @@ export function ConfirmDialog({
           </ScrollView>
           <View style={{ gap: space.sm }}>
             <Button testID="confirm-button" title={confirmLabel} variant={danger ? 'danger' : 'primary'} loading={loading} onPress={onConfirm} />
-            <Button testID="cancel-button" title="Voltar" variant="secondary" disabled={loading} onPress={onCancel} />
+            <Button testID="cancel-button" title="Voltar" variant="secondary" disabled={!canLeave} onPress={onCancel} />
           </View>
         </View>
       </View>

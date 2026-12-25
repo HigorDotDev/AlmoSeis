@@ -136,9 +136,8 @@ export default function NewPfScreen() {
           ...beverageLines(book, v.beverages),
           { label: 'Prévia do total', value: formatBRL(preview) },
         ]}
-        warning={create.state === 'unknown' ? 'Não sabemos se o pedido foi registrado. Verificando…' : create.error}
         confirmLabel={`Abrir mesa · ${formatBRL(preview)}`}
-        loading={create.busy}
+        {...create.dialog}
         onCancel={() => setConfirming(false)}
         onConfirm={() => void submit()}
       />

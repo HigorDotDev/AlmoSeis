@@ -3,7 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Switch, View } from 'react-native';
 
-import { errorMessage } from '@/api/errors';
+import { errorMessage, isApiError } from '@/api/errors';
 import type { Customer, CustomerAddressInput } from '@/api/types';
 import {
   Banner,
@@ -23,7 +23,8 @@ import {
 } from '@/components/ui';
 import { formatBusinessDate } from '@/lib/dates';
 import { formatBRL, toCents } from '@/lib/money';
-import { formatPhone, maskBR, toE164 } from '@/lib/phone';
+import { PHONE_ERROR, formatPhone, maskBR, phoneEdit, toE164 } from '@/lib/phone';
+import { useBaseVersion } from '@/lib/useBaseVersion';
 import { orderTypeNames } from '@/lib/strings';
 import { useCanWrite } from '@/stores/session';
 
@@ -83,28 +84,34 @@ function NewCustomer({ onDone }: { onDone: () => void }) {
 export function CustomerDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const customer = useCustomer(id);
+  // Fora do formulário, que remonta com os dados atuais depois de um 409 (o aviso sobrevive).
+  const update = useUpdateCustomer();
+  const [reload, setReload] = useState(0);
   if (customer.isLoading) return <Skeleton lines={4} />;
   if (!customer.data) return <ErrorState message={errorMessage(customer.error)} onRetry={() => void customer.refetch()} />;
-  return <CustomerDetail customer={customer.data} />;
+  return <CustomerDetail key={reload} customer={customer.data} update={update} onConflict={() => void customer.refetch().then(() => setReload((r) => r + 1))} />;
 }
 
 const emptyAddress = (): CustomerAddressInput => ({ label: null, street: '', number: null, complement: null, neighborhood: null, reference: null, isDefault: false });
 
-function CustomerDetail({ customer: c }: { customer: Customer }) {
+function CustomerDetail({ customer: c, update, onConflict }: { customer: Customer; update: ReturnType<typeof useUpdateCustomer>; onConflict: () => void }) {
   const canManage = useCanWrite('customers.manage');
   const canAnonymize = useCanWrite('settings.manage');
   const pending = useCustomerPending(c.id);
-  const update = useUpdateCustomer();
+  const base = useBaseVersion(c.version);
   const addresses = useAddressMutations();
   const anonymize = useAnonymizeCustomer();
   const [name, setName] = useState(c.name);
+  const [savedPhone, setSavedPhone] = useState(c.phoneNumber);
   const [phone, setPhone] = useState(formatPhone(c.phoneNumber));
+  const typedPhone = phoneEdit(phone, savedPhone);
   const [notes, setNotes] = useState(c.notes ?? '');
   const [address, setAddress] = useState<CustomerAddressInput | null>(null);
   const [anon, setAnon] = useState(false);
   const [typed, setTyped] = useState('');
   const [reason, setReason] = useState('');
   const anonymized = c.anonymizedAt !== null;
+  const follow = { onSuccess: (saved: Customer) => base.follow(c.version, saved.version) };
   const error = update.error ?? addresses.add.error ?? addresses.remove.error ?? addresses.update.error ?? anonymize.error;
 
   return (
@@ -140,14 +147,28 @@ function CustomerDetail({ customer: c }: { customer: Customer }) {
         <>
           <Section title="Dados">
             <TextField label="Nome" value={name} onChangeText={setName} editable={canManage} />
-            <TextField label="Telefone" value={phone} onChangeText={(t) => setPhone(maskBR(t))} keyboardType="phone-pad" editable={canManage} />
+            <TextField label="Telefone" value={phone} onChangeText={(t) => setPhone(maskBR(t))} keyboardType="phone-pad" editable={canManage} error={typedPhone.kind === 'invalid' ? PHONE_ERROR : null} />
             <TextField label="Observações" value={notes} onChangeText={setNotes} multiline editable={canManage} />
             {canManage ? (
               <Button
                 title="Salvar dados"
                 variant="secondary"
                 loading={update.isPending}
-                onPress={() => update.mutate({ id: c.id, version: c.version, body: { name: name.trim(), phoneNumber: phone ? toE164(phone) : null, notes: notes.trim() || null } })}
+                disabled={typedPhone.kind === 'invalid'}
+                onPress={() =>
+                  update.mutate(
+                    { id: c.id, version: base.version, body: { name: name.trim(), ...(typedPhone.kind === 'changed' ? { phoneNumber: typedPhone.value } : {}), notes: notes.trim() || null } },
+                    {
+                      onSuccess: (saved) => {
+                        base.set(saved.version);
+                        setSavedPhone(saved.phoneNumber);
+                      },
+                      onError: (e) => {
+                        if (isApiError(e, 'VersionConflict')) onConflict();
+                      },
+                    },
+                  )
+                }
               />
             ) : null}
           </Section>
@@ -164,8 +185,8 @@ function CustomerDetail({ customer: c }: { customer: Customer }) {
                     <Text variant="small">{[a.street, a.number, a.complement, a.neighborhood].filter(Boolean).join(', ')}</Text>
                     {a.reference ? <Text variant="small" muted>{a.reference}</Text> : null}
                   </View>
-                  {canManage && !a.isDefault ? <IconButton icon="star-outline" label="Tornar padrão" onPress={() => addresses.update.mutate({ customer: c, addressId: a.id, body: { isDefault: true } })} /> : null}
-                  {canManage ? <IconButton icon="trash-outline" label="Remover endereço" onPress={() => addresses.remove.mutate({ customer: c, addressId: a.id })} /> : null}
+                  {canManage && !a.isDefault ? <IconButton icon="star-outline" label="Tornar padrão" onPress={() => addresses.update.mutate({ customer: c, addressId: a.id, body: { isDefault: true } }, follow)} /> : null}
+                  {canManage ? <IconButton icon="trash-outline" label="Remover endereço" onPress={() => addresses.remove.mutate({ customer: c, addressId: a.id }, follow)} /> : null}
                 </Row>
               </Card>
             ))}
@@ -185,7 +206,7 @@ function CustomerDetail({ customer: c }: { customer: Customer }) {
                   title="Salvar endereço"
                   disabled={address.street.trim() === ''}
                   loading={addresses.add.isPending}
-                  onPress={() => addresses.add.mutate({ customer: c, body: address }, { onSuccess: () => setAddress(null) })}
+                  onPress={() => addresses.add.mutate({ customer: c, body: address }, { onSuccess: (saved) => { follow.onSuccess(saved); setAddress(null); } })}
                 />
               </Card>
             ) : null}

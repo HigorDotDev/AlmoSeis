@@ -71,7 +71,7 @@ export default function OpenBusinessDayScreen() {
         description={confirm?.confirmSameDate ? 'Já existe um expediente fechado nesta data. Abrir outro mesmo assim?' : undefined}
         lines={[{ label: 'Saldo inicial', value: formatBRL(balance) }]}
         confirmLabel={confirm?.confirmSameDate ? 'Abrir outro expediente' : `Abrir com ${formatBRL(balance)}`}
-        loading={open.busy}
+        {...open.dialog}
         onCancel={() => setConfirm(null)}
         onConfirm={() => void open.run({ openingBalance: balance, confirmSameDate: confirm!.confirmSameDate })}
       />

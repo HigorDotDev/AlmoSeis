@@ -30,6 +30,7 @@ import {
   type ALaCarteAddItemsForm,
   type ALaCarteLine,
 } from '../aLaCarte';
+import { fixedMenuAt } from '../priceList';
 import { ALaCarteLineCard, ALaCarteLineSheet, FixedMenuPicker, GroupAddonPicker, lineEditable } from '../aLaCarteComponents';
 import { DraftOffer } from '../formParts';
 import { isDispatched } from '../fulfillment';
@@ -39,7 +40,7 @@ export function AddALaCarteItems({ order: o }: { order: Order }) {
   const online = useIsOnline();
   const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
   const fixedMenu = useFixedMenu(false);
-  const book = useMemo(() => fixedMenuBook(fixedMenu.data ?? EMPTY_MENU), [fixedMenu.data]);
+  const book = useMemo(() => fixedMenuBook(fixedMenuAt(fixedMenu.data ?? EMPTY_MENU, o.priceList)), [fixedMenu.data, o.priceList]);
   const draft = useDraft<ALaCarteAddItemsForm>('ADD_ITEMS', o.id);
   const [form, setForm] = useState<ALaCarteAddItemsForm>(emptyALaCarteAddItems());
   const [sheet, setSheet] = useState<{ line: ALaCarteLine; editing: boolean } | null>(null);
@@ -132,8 +133,7 @@ export function AddALaCarteItems({ order: o }: { order: Order }) {
         title={`Incluir no pedido #${o.orderNumber}?`}
         lines={[...addItemsConfirmLines(form, book, o), { label: 'Prévia', value: formatBRL(preview) }]}
         confirmLabel="Incluir itens"
-        loading={add.busy}
-        warning={add.state === 'unknown' ? 'Não sabemos se os itens foram incluídos. Verificando…' : add.error}
+        {...add.dialog}
         onCancel={() => setConfirm(false)}
         onConfirm={async () => {
           await draft.flush(form);

@@ -199,7 +199,8 @@ Fluxo (RF-012, RN-014.4/14.11/14.12):
    └─ rede/timeout/5xx   → status = UNKNOWN; banner "Não sabemos se o pagamento foi registrado. Verificando…"
 4. UNKNOWN → resolveUnknown(key) imediatamente se online, e de novo a cada reconexão:
      GET /operations/{key}
-     ├─ COMPLETED  → GET do resourceId → onConfirmed → limpa pending/draft
+     ├─ COMPLETED  → limpa pending/draft → repete o envio com a MESMA key (o servidor devolve a resposta guardada, sem
+     │               executar de novo, ADR-0033) → onConfirmed, como se a resposta não tivesse se perdido
      ├─ IN_PROGRESS→ nova consulta em 2 s (até 5 vezes; depois mantém UNKNOWN)
      └─ NOT_FOUND  → status FAILED + botão "Reenviar" (mesma key, mesmo corpo). Nunca reenvia sozinho.
 5. Pendência com mais de 72 h (TTL da idempotência): `NOT_FOUND` já não prova que ela não chegou, então o app

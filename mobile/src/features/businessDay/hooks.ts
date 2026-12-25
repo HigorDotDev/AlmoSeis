@@ -47,9 +47,6 @@ export function useOpenBusinessDay(onOpened: (result: OpenBusinessDayResult) => 
       }
       onOpened(result);
     },
-    onResolvedCompleted: () => {
-      void client.invalidateQueries({ queryKey: qk.businessDay });
-    },
     onRejected: (error) => {
       if (error.is('BusinessDayClosedToday')) {
         onClosedToday();

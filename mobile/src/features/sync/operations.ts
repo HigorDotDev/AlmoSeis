@@ -12,6 +12,7 @@ import type { ApiResult } from '@/api/client';
 import { sendCritical, type CriticalRequest } from '@/api/critical';
 import { ApiError } from '@/api/errors';
 import { syncApi } from '@/api/endpoints/sync';
+import type { OperationInfo } from '@/api/types';
 import { draftsRepo } from '@/db/draftsRepo';
 import { pendingOpsRepo } from '@/db/pendingOpsRepo';
 import type { PendingOperation } from '@/db/schema';
@@ -169,47 +170,50 @@ const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
  * a operação foi processada e recusada, então reenviar daria a mesma recusa.
  */
 export async function resolveUnknown(op: PendingOperation, options: ResolveOptions = {}): Promise<ResolveResult> {
+  const store = usePendingOps.getState();
+  const info = await queryOperation(op.idempotencyKey, options);
+  switch (info?.status) {
+    case 'COMPLETED': {
+      await pendingOpsRepo.remove(op.idempotencyKey);
+      store.drop(op.idempotencyKey);
+      const succeeded = info.responseStatus !== null && info.responseStatus < 300;
+      if (succeeded && op.draftId) {
+        await draftsRepo.remove(op.draftId);
+      }
+      return { kind: 'completed', resourceId: info.resourceId, responseStatus: info.responseStatus };
+    }
+    case 'NOT_FOUND': {
+      if (isExpired(op)) {
+        await pendingOpsRepo.setStatus(op.idempotencyKey, 'UNKNOWN', 'Mais de 72 h: confira no histórico se a operação entrou.');
+        const updated = await pendingOpsRepo.get(op.idempotencyKey);
+        if (updated) store.put(updated);
+        return { kind: 'expired' };
+      }
+      // Nunca chegou: seguro reenviar com a mesma chave, mas só quando a pessoa pedir.
+      await pendingOpsRepo.setStatus(op.idempotencyKey, 'FAILED', 'A operação não chegou ao servidor.');
+      const updated = await pendingOpsRepo.get(op.idempotencyKey);
+      if (updated) store.put(updated);
+      return { kind: 'failed' };
+    }
+    default:
+      return { kind: 'stillUnknown' };
+  }
+}
+
+/** `GET /operations/{key}`, esperando enquanto está em execução. `null`: sem resposta, ou ainda em execução no limite. */
+export async function queryOperation(key: string, options: ResolveOptions = {}): Promise<OperationInfo | null> {
   const sleep = options.sleep ?? defaultSleep;
   const maxRetries = options.maxInProgressRetries ?? 5;
-  const store = usePendingOps.getState();
-
   for (let attempt = 0; ; attempt++) {
     let info;
     try {
-      info = (await syncApi.operation(op.idempotencyKey)).data;
+      info = (await syncApi.operation(key)).data;
     } catch {
-      return { kind: 'stillUnknown' };
+      return null;
     }
-
-    switch (info.status) {
-      case 'COMPLETED': {
-        await pendingOpsRepo.remove(op.idempotencyKey);
-        store.drop(op.idempotencyKey);
-        const succeeded = info.responseStatus !== null && info.responseStatus < 300;
-        if (succeeded && op.draftId) {
-          await draftsRepo.remove(op.draftId);
-        }
-        return { kind: 'completed', resourceId: info.resourceId, responseStatus: info.responseStatus };
-      }
-      case 'NOT_FOUND': {
-        if (isExpired(op)) {
-          await pendingOpsRepo.setStatus(op.idempotencyKey, 'UNKNOWN', 'Mais de 72 h: confira no histórico se a operação entrou.');
-          const updated = await pendingOpsRepo.get(op.idempotencyKey);
-          if (updated) store.put(updated);
-          return { kind: 'expired' };
-        }
-        // Nunca chegou: seguro reenviar com a mesma chave, mas só quando a pessoa pedir.
-        await pendingOpsRepo.setStatus(op.idempotencyKey, 'FAILED', 'A operação não chegou ao servidor.');
-        const updated = await pendingOpsRepo.get(op.idempotencyKey);
-        if (updated) store.put(updated);
-        return { kind: 'failed' };
-      }
-      case 'IN_PROGRESS':
-        if (attempt >= maxRetries) {
-          return { kind: 'stillUnknown' };
-        }
-        await sleep(options.retryDelayMs ?? 2000);
-    }
+    if (info.status !== 'IN_PROGRESS') return info;
+    if (attempt >= maxRetries) return null;
+    await sleep(options.retryDelayMs ?? 2000);
   }
 }
 
@@ -237,6 +241,15 @@ export function isExpired(op: PendingOperation, now = Date.now()): boolean {
   return now - new Date(op.createdAt).getTime() > IDEMPOTENCY_TTL_MS;
 }
 
+export function requestOf(op: PendingOperation): CriticalRequest {
+  return {
+    method: op.method as CriticalRequest['method'],
+    path: op.path,
+    body: op.bodyJson === null ? undefined : JSON.parse(op.bodyJson),
+    ifMatch: op.ifMatch ?? undefined,
+  };
+}
+
 /**
  * Reenvio pedido pela pessoa, só de pendência FAILED (NOT_FOUND dentro das 72 h): mesma chave, mesmo corpo.
  * Pendência mais antiga nunca é reenviada pelo app, porque não há como saber se ela entrou; a pessoa confere o
@@ -246,16 +259,10 @@ export async function resendPending<T>(op: PendingOperation): Promise<CriticalOu
   if (op.status !== 'FAILED' || isExpired(op)) {
     return { kind: 'blocked', op };
   }
-  const request: CriticalRequest = {
-    method: op.method as CriticalRequest['method'],
-    path: op.path,
-    body: op.bodyJson === null ? undefined : JSON.parse(op.bodyJson),
-    ifMatch: op.ifMatch ?? undefined,
-  };
   return runCritical<T>({
     tenantId: op.tenantId,
     employeeId: op.employeeId,
-    request,
+    request: requestOf(op),
     description: op.description,
     draftId: op.draftId,
     existingKey: op.idempotencyKey,

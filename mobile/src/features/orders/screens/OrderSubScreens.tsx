@@ -33,7 +33,7 @@ import { useCurrentMenu } from '@/features/menu/hooks';
 import { useSettings } from '@/features/session/hooks';
 import { formatDateTime } from '@/lib/dates';
 import { formatBRL, toCents } from '@/lib/money';
-import { maskBR, toE164, formatPhone } from '@/lib/phone';
+import { PHONE_ERROR, formatPhone, maskBR, phoneEdit } from '@/lib/phone';
 import { gramsToKgLabel, previewKiloAmountCents } from '@/lib/weight';
 import { useIsOnline } from '@/stores/connectivity';
 import { useCanWrite, usePermission, useSession } from '@/stores/session';
@@ -60,7 +60,8 @@ import {
   type ExpectedPayment,
 } from '../delivery';
 import { ExpectedPaymentFields } from '../deliveryComponents';
-import { AddonPicker, BeverageGrid } from '../formParts';
+import { AddonPicker, BeverageGrid, DraftOffer } from '../formParts';
+import { productsAt, sizesAt } from '../priceList';
 import { summarizeOrder, useAcknowledgeAlerts, useAddItems, useAddWeighings, useOrder, useOrderAlerts, useOrderHistory, useUpdateOrder } from '../hooks';
 import { isDispatched } from '../fulfillment';
 import { MarmitaBuilderSheet } from '../MarmitaBuilderSheet';
@@ -96,6 +97,7 @@ export function AddItemsScreen() {
 }
 
 function AddItems({ order: o }: { order: Order }) {
+  const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
   const online = useIsOnline();
   const products = useProducts();
   const sizes = useMarmitaSizes();
@@ -107,9 +109,11 @@ function AddItems({ order: o }: { order: Order }) {
   const [addonFor, setAddonFor] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [conflict, setConflict] = useState<Order | null>(null);
-  const book = useMemo(() => priceBook(sizes.data, products.data, menu.data?.menu), [sizes.data, products.data, menu.data]);
-  const beverages = (products.data ?? []).filter((p) => p.kind === 'BEVERAGE' && p.isActive && p.isAvailable);
-  const addons = (products.data ?? []).filter((p) => p.kind === 'ADDON' && p.isActive && p.isAvailable);
+  const pricedSizes = useMemo(() => sizesAt(sizes.data ?? [], o.priceList), [sizes.data, o.priceList]);
+  const pricedProducts = useMemo(() => productsAt(products.data ?? [], o.priceList), [products.data, o.priceList]);
+  const book = useMemo(() => priceBook(pricedSizes, pricedProducts, menu.data?.menu), [pricedSizes, pricedProducts, menu.data]);
+  const beverages = pricedProducts.filter((p) => p.kind === 'BEVERAGE' && p.isActive && p.isAvailable);
+  const addons = pricedProducts.filter((p) => p.kind === 'ADDON' && p.isActive && p.isAvailable);
 
   const update = (next: AddItemsForm) => {
     setForm(next);
@@ -147,6 +151,7 @@ function AddItems({ order: o }: { order: Order }) {
   return (
     <Screen>
       <Stack.Screen options={{ title: `Adicionar itens · #${o.orderNumber}` }} />
+      <DraftOffer offer={draft.offer} timeZone={timeZone} onResume={() => { const d = draft.resume(); if (d) setForm(d); }} onDiscard={() => void draft.discardOffer()} />
       {o.orderType === 'MARMITA' ? (
         <Section title="Marmitas" right={<Button title="Adicionar" icon="add" variant="secondary" disabled={!menu.data?.menu} onPress={() => setBuilder(true)} />}>
           {form.marmitas.map((l) => (
@@ -206,7 +211,7 @@ function AddItems({ order: o }: { order: Order }) {
         key={builder ? 'open' : 'closed'}
         visible={builder}
         initial={null}
-        sizes={sizes.data ?? []}
+        sizes={pricedSizes}
         menu={menu.data?.menu ?? null}
         addons={addons}
         onSave={(line) => update({ ...form, marmitas: [...form.marmitas, line] })}
@@ -217,8 +222,7 @@ function AddItems({ order: o }: { order: Order }) {
         title={`Incluir no pedido #${o.orderNumber}?`}
         lines={lines}
         confirmLabel="Incluir itens"
-        loading={add.busy}
-        warning={add.error}
+        {...add.dialog}
         onCancel={() => setConfirm(false)}
         onConfirm={async () => {
           await draft.flush(form);
@@ -278,7 +282,7 @@ export function WeighingsScreen() {
         title="Registrar pesagens?"
         lines={weighings.map((g, i) => ({ label: `Pesagem ${i + 1}: ${gramsToKgLabel(g)}`, value: price ? formatBRL(previewKiloAmountCents(g, price)) : '—' }))}
         confirmLabel="Registrar pesagens"
-        loading={add.busy}
+        {...add.dialog}
         onCancel={() => setConfirm(false)}
         onConfirm={async () => {
           const outcome = await add.run({ weighings: weighings.map((weightGrams) => ({ weightGrams })), version: o.version });
@@ -384,11 +388,16 @@ export function AlertsScreen() {
  */
 export function EditOrderScreen() {
   const order = useLoadedOrder();
+  const [reload, setReload] = useState(0);
   if (!order.data) return <Loading query={order} />;
-  return <EditOrder order={order.data} />;
+  return <EditOrder key={reload} order={order.data} onRedo={() => setReload((r) => r + 1)} />;
 }
 
-function EditOrder({ order: o }: { order: Order }) {
+function EditOrder({ order, onRedo }: { order: Order; onRedo: () => void }) {
+  // O pedido como estava ao abrir: outro aparelho pode mudá-lo no meio da edição, e aí o `If-Match` desta versão dá `409`
+  // em vez de gravar por cima (ADR-0034). "Refazer" abre o formulário de novo com o pedido atual.
+  const [o] = useState(order);
+  const isPaid = order.isPaid;
   const canEditFee = usePermission('orders.delivery-fee.edit');
   const [name, setName] = useState(o.customer?.name ?? '');
   const [phone, setPhone] = useState(formatPhone(o.customer?.phoneNumber));
@@ -416,22 +425,24 @@ function EditOrder({ order: o }: { order: Order }) {
 
   // Q-315: a taxa depois da criação só muda com `orders.delivery-fee.edit` (sem ela o campo nem vai; o servidor
   // responderia `403 PermissionDenied`). Só vai quando muda.
-  const sentFee: string | undefined = !canEditFee || o.isPaid || !phoneOrder ? undefined : fulfillment === 'DELIVERY' ? (feeChanged ? fee : undefined) : o.fulfillmentType === 'DELIVERY' ? '0.00' : undefined;
+  const sentFee: string | undefined = !canEditFee || isPaid || !phoneOrder ? undefined : fulfillment === 'DELIVERY' ? (feeChanged ? fee : undefined) : o.fulfillmentType === 'DELIVERY' ? '0.00' : undefined;
 
   // Forma prevista e troco (I1): só na entrega/retirada não quitada; só vai o que mudou (`expectedPaymentPatch`).
-  const paymentEditable = phoneOrder && !o.isPaid && fulfillment !== 'DINE_IN';
+  const paymentEditable = phoneOrder && !isPaid && fulfillment !== 'DINE_IN';
   const totalCents = editedTotalCents(o, fulfillment, sentFee, settings.data?.defaultDeliveryFee);
   const paymentBody = paymentEditable ? expectedPaymentPatch(o, payment, fulfillment) : {};
   const localIssues = paymentEditable ? expectedPaymentEditIssues(o, payment, fulfillment, totalCents, settings.data?.enabledPaymentMethods) : {};
   const shownIssues = tried ? localIssues : {};
+  const typedPhone = phoneEdit(phone, o.customer?.phoneNumber);
+  const phoneInvalid = phoneOrder && !isPaid && typedPhone.kind === 'invalid';
 
   const body = {
-    ...(o.isPaid
+    ...(isPaid
       ? {}
       : phoneOrder
         ? {
             customerName: name.trim() || null,
-            customerPhone: phone ? toE164(phone) : null,
+            ...(typedPhone.kind === 'changed' ? { customerPhone: typedPhone.value } : {}),
             fulfillmentType: fulfillment,
             deliveryAddress: fulfillment === 'DELIVERY' ? { street, number: number || null, complement: o.deliveryAddress?.complement ?? null, neighborhood: neighborhood || null, reference: o.deliveryAddress?.reference ?? null } : null,
             ...(sentFee !== undefined ? { deliveryFee: sentFee } : {}),
@@ -446,11 +457,11 @@ function EditOrder({ order: o }: { order: Order }) {
   return (
     <Screen>
       <Stack.Screen options={{ title: `Editar · #${o.orderNumber}` }} />
-      {o.isPaid ? <Banner tone="info" text="Pedido quitado: só observação, mesa e comanda podem mudar." /> : null}
-      {phoneOrder && !o.isPaid ? (
+      {isPaid ? <Banner tone="info" text="Pedido quitado: só observação, mesa e comanda podem mudar." /> : null}
+      {phoneOrder && !isPaid ? (
         <>
           <TextField label="Cliente" value={name} onChangeText={setName} />
-          <TextField label="Telefone" value={phone} onChangeText={(t) => setPhone(maskBR(t))} keyboardType="phone-pad" />
+          <TextField label="Telefone" value={phone} onChangeText={(t) => setPhone(maskBR(t))} keyboardType="phone-pad" error={(tried && phoneInvalid ? PHONE_ERROR : null) ?? fieldMessage(update.fieldErrors, 'customerPhone')} />
           {isDispatched(o.fulfillmentStatus) ? (
             // ADR-0046 item 19: trocar entrega ↔ retirada depois da saída → `409 OrderAlreadyDispatched`.
             <Banner tone="info" text={`${fulfillment === 'DELIVERY' ? 'Entrega' : 'Retirada'}: não muda depois que o pedido saiu.`} />
@@ -519,7 +530,7 @@ function EditOrder({ order: o }: { order: Order }) {
         title="Salvar"
         onPress={() => {
           setTried(true);
-          if (!localIssues.method && !localIssues.changeFor) setConfirm(true);
+          if (!phoneInvalid && !localIssues.method && !localIssues.changeFor) setConfirm(true);
         }}
       />
       <ConfirmDialog
@@ -536,7 +547,7 @@ function EditOrder({ order: o }: { order: Order }) {
           ...(o.changeFor && paymentBody.expectedPaymentMethod !== undefined && paymentBody.expectedPaymentMethod !== 'CASH' ? [{ label: 'Troco para', value: changeForChangeText(o.changeFor, null) }] : []),
         ]}
         confirmLabel="Salvar alterações"
-        loading={update.busy}
+        {...update.dialog}
         onCancel={() => setConfirm(false)}
         onConfirm={async () => {
           const outcome = await update.run({ body, version: o.version });
@@ -545,7 +556,7 @@ function EditOrder({ order: o }: { order: Order }) {
           if (outcome.kind === 'conflict') setConflict(outcome.current as Order);
         }}
       />
-      <ConflictSheet visible={conflict !== null} summary={conflict ? summarizeOrder(conflict) : []} onClose={() => setConflict(null)} onRedo={() => setConflict(null)} />
+      <ConflictSheet visible={conflict !== null} summary={conflict ? summarizeOrder(conflict) : []} onClose={onRedo} onRedo={onRedo} />
     </Screen>
   );
 }

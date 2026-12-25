@@ -1,6 +1,12 @@
+/** Só DDD e número: sem o +55 e sem o 0 de longa distância ("034 99999-1234"), como na página de pedidos. */
+function nationalDigits(input: string): string {
+  const d = input.replace(/\D/g, '');
+  return (d.length > 11 ? d.replace(/^55/, '') : d).replace(/^0/, '');
+}
+
 /** Telefones BR (08 §8.12). A API usa E.164 ("+5534999991234"). */
 export function maskBR(input: string): string {
-  const d = input.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '').slice(0, 11);
+  const d = nationalDigits(input).slice(0, 11);
   if (d.length <= 2) return d.length ? `(${d}` : '';
   if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
   if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
@@ -9,9 +15,22 @@ export function maskBR(input: string): string {
 
 /** "(34) 99999-1234" → "+5534999991234"; null quando não tem DDD + 8 ou 9 dígitos. */
 export function toE164(input: string): string | null {
-  const d = input.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+  const d = nationalDigits(input);
   return d.length === 10 || d.length === 11 ? `+55${d}` : null;
 }
+
+/** Telefone digitado num formulário de edição, comparado com o gravado. */
+export type PhoneEdit = { kind: 'unchanged' } | { kind: 'invalid' } | { kind: 'changed'; value: string | null };
+
+/** Só vai o que a pessoa mudou; incompleto é erro, nunca "apagar". Vazio apaga. */
+export function phoneEdit(typed: string, saved: string | null | undefined): PhoneEdit {
+  if (typed === formatPhone(saved)) return { kind: 'unchanged' };
+  if (typed.trim() === '') return { kind: 'changed', value: null };
+  const value = toE164(typed);
+  return value === null ? { kind: 'invalid' } : { kind: 'changed', value };
+}
+
+export const PHONE_ERROR = 'Telefone com DDD.';
 
 /** DDDs em uso (Anatel). A mesma lista do servidor (`BrazilianMobile`). */
 const AREA_CODES = new Set(

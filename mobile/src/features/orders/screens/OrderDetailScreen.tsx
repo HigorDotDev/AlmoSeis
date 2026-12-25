@@ -493,10 +493,9 @@ function CancelDialog({ order: o, visible, onClose }: { order: Order; visible: b
         { label: 'Pedido', value: orderNumberLabel(o.orderNumber) },
         { label: 'Total', value: formatBRL(o.totalAmount) },
       ]}
-      warning={cancel.error}
       confirmLabel="Cancelar pedido"
       danger
-      loading={cancel.busy}
+      {...cancel.dialog}
       onCancel={onClose}
       onConfirm={async () => {
         if (reason.trim().length < 3) return;

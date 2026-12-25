@@ -291,9 +291,8 @@ export default function NewMarmitaScreen() {
           ...(changeLine ? [{ label: 'Troco', value: changeLine }] : []),
           { label: 'Prévia do total', value: formatBRL(preview) },
         ]}
-        warning={create.state === 'unknown' ? 'Não sabemos se o pedido foi registrado. Verificando antes de qualquer reenvio…' : create.error}
         confirmLabel={`Registrar ${formatBRL(preview)}`}
-        loading={create.busy}
+        {...create.dialog}
         onCancel={() => setConfirming(false)}
         onConfirm={() => void submit()}
       />

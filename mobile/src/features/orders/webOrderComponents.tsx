@@ -333,10 +333,10 @@ function RejectDialog({ orderId, version, lines, onClose }: { orderId: string; v
       visible
       title="Recusar pedido do site?"
       lines={lines}
-      warning={tried && reason === null ? 'Escolha o motivo.' : reject.error}
       confirmLabel="Recusar pedido"
       danger
-      loading={reject.busy}
+      {...reject.dialog}
+      warning={tried && reason === null ? 'Escolha o motivo.' : reject.dialog.warning}
       onCancel={onClose}
       onConfirm={async () => {
         setTried(true);
@@ -435,9 +435,8 @@ function FulfillmentButtons({ order: o, actions: shown, waitingKitchen }: { orde
             : []
         }
         description={target?.kind === 'back' ? 'Correção: volta o atendimento um passo. O financeiro não muda.' : 'O financeiro não muda: se não estiver pago, o saldo continua em aberto.'}
-        warning={set.error}
         confirmLabel={target?.label ?? ''}
-        loading={set.busy}
+        {...set.dialog}
         onCancel={() => {
           set.reset();
           setTarget(null);

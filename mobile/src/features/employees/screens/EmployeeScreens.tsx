@@ -3,7 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Share, View } from 'react-native';
 
-import { errorMessage } from '@/api/errors';
+import { errorMessage, isApiError } from '@/api/errors';
 import type { Employee, Invitation, Role } from '@/api/types';
 import {
   Banner,
@@ -28,6 +28,7 @@ import { useRoles } from '@/features/session/hooks';
 import { formatDateTime } from '@/lib/dates';
 import { formatPhone } from '@/lib/phone';
 import { roleNames } from '@/lib/strings';
+import { useBaseVersion } from '@/lib/useBaseVersion';
 import { useSession } from '@/stores/session';
 
 import { useDevices, useEmployee, useEmployeeMutations, useEmployees, useInvitations, useInvite, useRevokeDevice, useRevokeInvitation } from '../hooks';
@@ -78,13 +79,16 @@ export function EmployeesScreen() {
 export function EmployeeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const employee = useEmployee(id);
+  // Fora do formulário, que remonta com os dados atuais depois de um 409 (o aviso sobrevive).
+  const mutations = useEmployeeMutations();
+  const [reload, setReload] = useState(0);
   if (employee.isLoading) return <Skeleton lines={4} />;
   if (!employee.data) return <ErrorState message={errorMessage(employee.error)} onRetry={() => void employee.refetch()} />;
-  return <EmployeeDetail employee={employee.data} />;
+  return <EmployeeDetail key={reload} employee={employee.data} mutations={mutations} onConflict={() => void employee.refetch().then(() => setReload((r) => r + 1))} />;
 }
 
-function EmployeeDetail({ employee: e }: { employee: Employee }) {
-  const m = useEmployeeMutations();
+function EmployeeDetail({ employee: e, mutations: m, onConflict }: { employee: Employee; mutations: ReturnType<typeof useEmployeeMutations>; onConflict: () => void }) {
+  const base = useBaseVersion(e.version);
   const timeZone = useSession((s) => s.me?.tenant.timeZone ?? 'America/Sao_Paulo');
   const [name, setName] = useState(e.displayName);
   const [roles, setRoles] = useState<Role[]>(e.roles);
@@ -113,7 +117,17 @@ function EmployeeDetail({ employee: e }: { employee: Employee }) {
         title="Salvar"
         disabled={roles.length === 0 || name.trim().length < 2}
         loading={m.update.isPending}
-        onPress={() => m.update.mutate({ employee: e, body: { displayName: name.trim(), roles } })}
+        onPress={() =>
+          m.update.mutate(
+            { employee: { ...e, version: base.version }, body: { displayName: name.trim(), roles } },
+            {
+              onSuccess: (saved) => base.set(saved.version),
+              onError: (err) => {
+                if (isApiError(err, 'VersionConflict')) onConflict();
+              },
+            },
+          )
+        }
       />
       <Button title="Gerar código de redefinição de senha" variant="secondary" loading={m.resetCode.isPending} onPress={() => m.resetCode.mutate(e, { onSuccess: setCode })} />
       {code ? (
@@ -136,7 +150,7 @@ function EmployeeDetail({ employee: e }: { employee: Employee }) {
         danger={confirm === 'deactivate'}
         loading={m.deactivate.isPending || m.reactivate.isPending}
         onCancel={() => setConfirm(null)}
-        onConfirm={() => (confirm === 'deactivate' ? m.deactivate : m.reactivate).mutate(e, { onSettled: () => setConfirm(null) })}
+        onConfirm={() => (confirm === 'deactivate' ? m.deactivate : m.reactivate).mutate(e, { onSuccess: (saved) => base.follow(e.version, saved.version), onSettled: () => setConfirm(null) })}
       />
     </Screen>
   );

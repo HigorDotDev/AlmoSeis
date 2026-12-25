@@ -220,9 +220,8 @@ export function ProductionCard({ order: o, status, flash, onFlashed }: { order: 
           { label: 'Pedido', value: `#${o.orderNumber}` },
           { label: 'Status', value: target ? `${productionNames[status]} → ${productionNames[target]}` : '' },
         ]}
-        warning={setStatus.error}
         confirmLabel={target === NEXT[status] ? ADVANCE_LABEL[status] : 'Voltar status'}
-        loading={setStatus.busy}
+        {...setStatus.dialog}
         onCancel={() => setTarget(null)}
         onConfirm={async () => {
           const outcome = await setStatus.run({ status: target!, version: o.version });

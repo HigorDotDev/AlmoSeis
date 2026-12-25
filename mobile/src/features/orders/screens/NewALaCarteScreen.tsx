@@ -110,9 +110,8 @@ export default function NewALaCarteScreen() {
           ...confirmLines(book, v.lines),
           { label: 'Prévia do total', value: formatBRL(preview) },
         ]}
-        warning={create.state === 'unknown' ? 'Não sabemos se o pedido foi registrado. Verificando…' : create.error}
         confirmLabel={`Abrir comanda · ${formatBRL(preview)}`}
-        loading={create.busy}
+        {...create.dialog}
         onCancel={() => setConfirming(false)}
         onConfirm={() => void submit()}
       >

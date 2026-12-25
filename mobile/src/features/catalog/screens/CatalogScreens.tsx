@@ -4,7 +4,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Switch, View } from 'react-native';
 
-import { errorMessage } from '@/api/errors';
+import { errorMessage, isApiError } from '@/api/errors';
 import { SiteSaleField } from '@/components/SiteSaleField';
 import type { MarmitaSize, Product, ProductKind } from '@/api/types';
 import {
@@ -35,6 +35,7 @@ import { StarterItemsButton } from '@/features/starterItems/StarterItemsButton';
 import { PRODUCT_CATALOG_MODULES, hasAnyModule } from '@/features/tenant/establishment';
 import { useCanWrite, useSession } from '@/stores/session';
 
+import { useBaseVersion } from '@/lib/useBaseVersion';
 import { useCreateProduct, useMarmitaSizes, useProduct, useProducts, useSaveSize, useUpdateProduct, useUploadProductImage } from '../hooks';
 
 /**
@@ -107,16 +108,42 @@ export function ProductFormScreen() {
   const { id, kind: kindParam, returnTo } = useLocalSearchParams<{ id?: string; kind?: ProductKind; returnTo?: string }>();
   const isNew = !id || id === 'new';
   const product = useProduct(isNew ? undefined : id);
+  // Fora do formulário, que remonta com os dados atuais depois de um 409 (o aviso sobrevive).
+  const update = useUpdateProduct();
+  const [reload, setReload] = useState(0);
   if (!isNew && product.isLoading) return <View style={{ padding: space.lg }}><Skeleton lines={4} /></View>;
   if (!isNew && !product.data) return <ErrorState message={errorMessage(product.error)} onRetry={() => void product.refetch()} />;
-  return <ProductForm product={isNew ? null : product.data!} initialKind={kindParam ?? 'MAIN_DISH'} returnTo={returnTo} />;
+  return (
+    <ProductForm
+      key={reload}
+      product={isNew ? null : product.data!}
+      initialKind={kindParam ?? 'MAIN_DISH'}
+      returnTo={returnTo}
+      update={update}
+      onConflict={() => void product.refetch().then(() => setReload((r) => r + 1))}
+    />
+  );
 }
 
 /** Preço por tipo (ADR-0020): bebida e adicional exigem preço; prato pode ter (usado no PF); acompanhamento não precisa. */
-function ProductForm({ product, initialKind, returnTo }: { product: Product | null; initialKind: ProductKind; returnTo?: string }) {
+function ProductForm({
+  product,
+  initialKind,
+  returnTo,
+  update,
+  onConflict,
+}: {
+  product: Product | null;
+  initialKind: ProductKind;
+  returnTo?: string;
+  update: ReturnType<typeof useUpdateProduct>;
+  onConflict: () => void;
+}) {
   const canManage = useCanManageProducts();
   const create = useCreateProduct();
-  const update = useUpdateProduct();
+  const base = useBaseVersion(product?.version ?? 0);
+  // Foto e reativação partem da versão atual e não mexem no que está digitado.
+  const follow = { onSuccess: (saved: Product) => base.follow(product?.version ?? 0, saved.version) };
   const upload = useUploadProductImage();
   const [kind, setKind] = useState<ProductKind>(product?.kind ?? initialKind);
   const [name, setName] = useState(product?.name ?? '');
@@ -141,7 +168,7 @@ function ProductForm({ product, initialKind, returnTo }: { product: Product | nu
       update.mutate(
         {
           id: product.id,
-          version: product.version,
+          version: base.version,
           body: {
             name: name.trim(),
             description: description.trim() || null,
@@ -155,7 +182,12 @@ function ProductForm({ product, initialKind, returnTo }: { product: Product | nu
             ...(kind === 'BEVERAGE' && onPage && sitePrice !== null && (product.sitePrice === null || toCents(sitePrice) !== toCents(product.sitePrice)) ? { sitePrice } : {}),
           },
         },
-        { onSuccess: () => router.back() },
+        {
+          onSuccess: () => router.back(),
+          onError: (e) => {
+            if (isApiError(e, 'VersionConflict')) onConflict();
+          },
+        },
       );
     } else {
       create.mutate(
@@ -183,7 +215,7 @@ function ProductForm({ product, initialKind, returnTo }: { product: Product | nu
       ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 })
       : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
     const asset = result.canceled ? null : result.assets[0];
-    if (asset) upload.mutate({ product, uri: asset.uri });
+    if (asset) upload.mutate({ product, uri: asset.uri }, follow);
   };
 
   return (
@@ -257,7 +289,7 @@ function ProductForm({ product, initialKind, returnTo }: { product: Product | nu
             </Row>
           ) : null}
           {canManage && product.imageUrl ? (
-            <Button title="Remover foto" variant="ghost" onPress={() => update.mutate({ id: product.id, version: product.version, body: { imageStorageKey: null } })} />
+            <Button title="Remover foto" variant="ghost" onPress={() => update.mutate({ id: product.id, version: product.version, body: { imageStorageKey: null } }, follow)} />
           ) : null}
         </Card>
       ) : (
@@ -270,7 +302,7 @@ function ProductForm({ product, initialKind, returnTo }: { product: Product | nu
         product.isActive ? (
           <Button title="Excluir (desativar)" variant="danger" onPress={() => setDeactivate(true)} />
         ) : (
-          <Button title="Reativar" variant="secondary" onPress={() => update.mutate({ id: product.id, version: product.version, body: { isActive: true } })} />
+          <Button title="Reativar" variant="secondary" onPress={() => update.mutate({ id: product.id, version: product.version, body: { isActive: true } }, follow)} />
         )
       ) : null}
       <ConfirmDialog

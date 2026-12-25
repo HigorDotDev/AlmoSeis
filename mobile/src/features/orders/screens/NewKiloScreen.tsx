@@ -112,9 +112,8 @@ export default function NewKiloScreen() {
           ...beverageLines(book, v.beverages),
           { label: 'Prévia do total', value: formatBRL(preview) },
         ]}
-        warning={create.state === 'unknown' ? 'Não sabemos se a comanda foi registrada. Verificando…' : create.error}
         confirmLabel={`Registrar ${formatBRL(preview)}`}
-        loading={create.busy}
+        {...create.dialog}
         onCancel={() => setConfirming(false)}
         onConfirm={() => void submit()}
       />

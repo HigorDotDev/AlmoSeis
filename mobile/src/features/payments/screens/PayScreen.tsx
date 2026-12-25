@@ -68,32 +68,35 @@ function PayForm({ order: o }: { order: Order }) {
   const [split, setSplit] = useState<SplitMode>('NONE');
   const [people, setPeople] = useState(2);
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
-  const [parcelIndex, setParcelIndex] = useState(0);
+  // Divisão igual: o que cada pessoa já pagou, em centavos.
+  const [paidParcels, setPaidParcels] = useState<number[]>([]);
+  const parcelIndex = paidParcels.length;
   const [confirm, setConfirm] = useState(false);
   const [conflict, setConflict] = useState<Order | null>(null);
 
-  // Parcelas (RN-009): iguais com o resto nos últimos centavos, ou pela soma dos itens marcados.
+  // Parcelas (RN-009): iguais com o resto nos últimos centavos, ou pela soma dos itens marcados. O saldo já desconta quem
+  // pagou, então ele é dividido só entre quem falta.
   const parcels = useMemo(() => {
-    if (split === 'EQUAL') return splitEvenly(balanceCents, people);
+    if (split === 'EQUAL') return [...paidParcels, ...splitEvenly(balanceCents, people - paidParcels.length)];
     if (split === 'ITEMS') {
       const sum = o.items.filter((i) => selectedItems.includes(i.id)).reduce((s, i) => s + itemWithChildrenCents(i), 0);
       return sum > 0 ? [Math.min(sum, balanceCents)] : [];
     }
     return [];
-  }, [split, people, selectedItems, balanceCents, o.items]);
+  }, [split, people, paidParcels, selectedItems, balanceCents, o.items]);
 
   // Valor sugerido: o saldo ou a parcela da vez; o que for digitado vale até mudar a divisão.
   const suggested = split === 'NONE' ? o.balance : parcels[parcelIndex] !== undefined ? fromCents(parcels[parcelIndex]!) : '0.00';
   const amount = typedAmount ?? suggested;
 
-  const register = useRegisterPayment(o, () => {
+  const register = useRegisterPayment(o, (result) => {
     setConfirm(false);
     setReceived(null);
     setAmount(null);
-    if (split === 'EQUAL' && parcelIndex + 1 < parcels.length) setParcelIndex(parcelIndex + 1);
+    if (split === 'EQUAL' && parcelIndex + 1 < people) setPaidParcels([...paidParcels, toCents(result.payment.amount)]);
     else if (split !== 'NONE') {
       setSplit('NONE');
-      setParcelIndex(0);
+      setPaidParcels([]);
       setSelectedItems([]);
     }
   });
@@ -112,7 +115,7 @@ function PayForm({ order: o }: { order: Order }) {
     if (outcome.kind === 'conflict') {
       setConfirm(false);
       setConflict(outcome.current as Order);
-    } else if (outcome.kind === 'rejected') setConfirm(false);
+    } else if (outcome.kind !== 'confirmed' && outcome.kind !== 'ignored') setConfirm(false); // o aviso fica na tela
   };
 
   return (
@@ -163,7 +166,7 @@ function PayForm({ order: o }: { order: Order }) {
               value={split}
               onChange={(s) => {
                 setSplit(s);
-                setParcelIndex(0);
+                setPaidParcels([]);
                 setAmount(null);
               }}
               options={[
@@ -176,7 +179,7 @@ function PayForm({ order: o }: { order: Order }) {
               <View style={{ gap: space.sm }}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Text>Pessoas</Text>
-                  <QuantityStepper label="Pessoas" min={2} max={20} value={people} onChange={(n) => { setPeople(n); setParcelIndex(0); setAmount(null); }} />
+                  <QuantityStepper label="Pessoas" min={2} max={20} value={people} onChange={(n) => { setPeople(n); setPaidParcels([]); setAmount(null); }} />
                 </Row>
                 <Text muted>
                   {parcels.map((p, i) => `Pessoa ${i + 1}: ${formatBRL(p)}${i < parcelIndex ? ' ✓' : ''}`).join(' · ')}
@@ -188,7 +191,7 @@ function PayForm({ order: o }: { order: Order }) {
                 {o.items.map((i) => (
                   <Chip
                     key={i.id}
-                    label={`${i.quantity}× ${i.name} · ${formatBRL(i.itemKind === 'COMBO' ? itemWithChildrenCents(i) : toCents(i.lineTotal))}`}
+                    label={`${i.quantity}× ${i.name} · ${formatBRL(itemWithChildrenCents(i))}`}
                     selected={selectedItems.includes(i.id)}
                     onPress={() => { setAmount(null); setSelectedItems((s) => (s.includes(i.id) ? s.filter((x) => x !== i.id) : [...s, i.id])); }}
                   />
@@ -252,9 +255,9 @@ function PayForm({ order: o }: { order: Order }) {
           ...(changeCents > 0 ? [{ label: 'Troco', value: formatBRL(changeCents) }] : []),
           { label: 'Saldo depois', value: formatBRL(balanceCents - amountCents) },
         ]}
-        warning={otherDay ? `Pedido de ${formatBusinessDate(o.businessDate)}. O recebimento entra no caixa de hoje.` : null}
         confirmLabel={`Receber ${formatBRL(amount)}`}
-        loading={register.busy}
+        {...register.dialog}
+        warning={register.dialog.warning ?? (otherDay ? `Pedido de ${formatBusinessDate(o.businessDate)}. O recebimento entra no caixa de hoje.` : null)}
         onCancel={() => setConfirm(false)}
         onConfirm={() => void submit()}
       />

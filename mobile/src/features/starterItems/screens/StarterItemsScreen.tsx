@@ -72,7 +72,6 @@ export default function StarterItemsScreen() {
       if (result.unlinkedAddonGroups.length > 0) setUnlinked(result.unlinkedAddonGroups);
       else leave();
     },
-    onResolvedCompleted: leave,
   });
 
   const toggle = (codes: string[], on: boolean) =>

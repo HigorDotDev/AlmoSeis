@@ -16,10 +16,13 @@ import type { ReactElement } from 'react';
 import { Text } from 'react-native';
 
 import { configureApiClient, qs } from '@/api/client';
+import { qk } from '@/api/queryKeys';
 import type { Customer, FixedMenu, Me, Order, OrderSummary, Product } from '@/api/types';
 import { useCustomerByPhone } from '@/features/customers/hooks';
 import DeliveryTab, { deliveryFilters } from '@/features/delivery/screens/DeliveryTab';
-import { fixedMenuBook, newComboLine, newDishLine } from '@/features/orders/aLaCarte';
+import { fixedMenuBook, newComboLine, newDishLine, previewALaCarteCents } from '@/features/orders/aLaCarte';
+import { fixedMenuAt, productsAt } from '@/features/orders/priceList';
+import { fromCents, toCents } from '@/lib/money';
 import { buildMarmitaBody, emptyMarmitaForm } from '@/features/orders/compose';
 import { OrderCard } from '@/features/orders/components';
 import {
@@ -799,6 +802,79 @@ describe('detalhe, taxa depois e pagamento', () => {
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Pix' })).toHaveProp('accessibilityState', { selected: true }));
     expect(screen.getByRole('radio', { name: 'Dinheiro' })).toHaveProp('accessibilityState', { selected: false });
     expect(writes).toHaveLength(0);
+  });
+});
+
+describe('dividir a conta (RN-009) e edição simultânea (ADR-0034)', () => {
+  const at = '2026-11-22T19:20:00Z';
+  const paid = (amount: string, balance: string, version: number) =>
+    json(201, { payment: { id: `p${version}`, amount, changeGiven: null }, order: { id: ORDER_ID, version, totalAmount: '57.00', paidAmount: fromCents(5700 - toCents(balance)), balance, isPaid: balance === '0.00' } });
+
+  it('três pessoas pagam partes iguais do total, não do que sobrou', async () => {
+    let balance = 5700;
+    writeHandler = () => {
+      const { amount } = writes[writes.length - 1]!.body as { amount: string };
+      balance -= toCents(amount);
+      orderResponse = { ...ORDER, version: orderResponse.version + 1, balance: fromCents(balance), paidAmount: fromCents(5700 - balance), isPaid: balance === 0 };
+      return paid(amount, fromCents(balance), orderResponse.version);
+    };
+    await renderWith(<PayScreen />);
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Igual' }));
+    await fireEvent.press(screen.getByLabelText('Aumentar Pessoas'));
+    expect(screen.getByText('Pessoa 1: R$ 19,00 · Pessoa 2: R$ 19,00 · Pessoa 3: R$ 19,00')).toBeTruthy();
+    for (let person = 1; person <= 3; person++) {
+      await fireEvent.press(await screen.findByLabelText(`Receber Pessoa ${person}`));
+      await confirm();
+      await waitFor(() => expect(writes).toHaveLength(person));
+    }
+    expect(writes.map((w) => (w.body as { amount: string }).amount)).toEqual(['19.00', '19.00', '19.00']);
+    expect(writes.map((w) => (w.body as { label: string }).label)).toEqual(['Pessoa 1', 'Pessoa 2', 'Pessoa 3']);
+    expect(await screen.findByText('Pedido quitado.')).toBeTruthy();
+  });
+
+  it('"Por itens": o botão do item mostra o valor com os adicionais', async () => {
+    const addon = { id: id('652'), itemKind: 'GROUP_ADDON' as const, productId: null, addonOptionId: id('e21'), name: 'Granola', quantity: 1, unitPrice: '2.00', lineTotal: '2.00', requiresPreparation: true, notes: null, createdAt: at, createdBy: null };
+    orderResponse = { ...ORDER, items: [{ ...ORDER.items[0]!, id: id('651'), itemKind: 'FIXED_DISH', name: 'Açaí 500 ml', quantity: 1, unitPrice: '18.00', lineTotal: '18.00', parts: [], addons: [addon] }] };
+    await renderWith(<PayScreen />);
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Por itens' }));
+    await fireEvent.press(screen.getByLabelText('1× Açaí 500 ml · R$ 20,00'));
+    expect(screen.getByText('Receber Por itens')).toBeTruthy();
+    expect(screen.getByLabelText('Valor (Por itens)').props.value).toContain('20,00');
+  });
+
+  it('editar: a versão enviada é a de quando a tela abriu, e o telefone incompleto não apaga o gravado', async () => {
+    writeHandler = (method) => (method === 'PATCH' ? json(200, { ...ORDER, version: 2 }, { ETag: '"2"' }) : undefined);
+    await renderWith(<EditOrderScreen />);
+    const client = clients[clients.length - 1]!;
+    await fireEvent.changeText(await screen.findByLabelText('Telefone'), '349888');
+    await fireEvent.press(screen.getByLabelText('Salvar'));
+    expect(screen.getByText('Telefone com DDD.')).toBeTruthy();
+    expect(screen.queryByText('Salvar alterações?')).toBeNull();
+
+    // Outro aparelho mudou o pedido, e o cache recarregou com a tela aberta.
+    await act(async () => {
+      client.setQueryData(qk.order(ORDER_ID), { ...ORDER, version: 9, notes: 'sem cebola' });
+    });
+    await fireEvent.changeText(screen.getByLabelText('Telefone'), '34988887777');
+    await fireEvent.press(screen.getByLabelText('Salvar'));
+    await confirm();
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]!.headers['If-Match']).toBe('"1"');
+    expect(writes[0]!.body).not.toHaveProperty('customerPhone');
+  });
+});
+
+describe('preço de site nos itens incluídos depois (ADR-0057)', () => {
+  it('só num pedido SITE, e só no que vende no site', () => {
+    const menu: FixedMenu = { ...MENU, combos: MENU.combos.map((c) => ({ ...c, sellsOnSite: true, sitePrice: '35.00' })) };
+    const line = newComboLine('k', menu.combos[0]!, fixedMenuBook(menu));
+    const cents = (list: 'SITE' | 'COUNTER') => previewALaCarteCents({ lines: [line] }, fixedMenuBook(fixedMenuAt(menu, list)));
+    expect(cents('COUNTER')).toBe(3200);
+    expect(cents('SITE')).toBe(3500);
+    const beverage = { id: 'coca', kind: 'BEVERAGE', defaultPrice: '6.00', sitePrice: '7.50', isVisibleOnPage: true } as Product;
+    expect(productsAt([beverage], 'SITE')[0]!.defaultPrice).toBe('7.50');
+    expect(productsAt([{ ...beverage, isVisibleOnPage: false }], 'SITE')[0]!.defaultPrice).toBe('6.00');
+    expect(productsAt([beverage], 'COUNTER')[0]!.defaultPrice).toBe('6.00');
   });
 });
 

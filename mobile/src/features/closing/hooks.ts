@@ -68,10 +68,6 @@ export function useFinalizeClosing(onFinalized: (closing: ClosingSummary) => voi
       }
       onFinalized(closing);
     },
-    onResolvedCompleted: () => {
-      void client.invalidateQueries({ queryKey: ['businessDay'] });
-      void client.invalidateQueries({ queryKey: ['closing'] });
-    },
     // 409: houve movimentação enquanto a tela estava aberta → recarrega e confere de novo (08 §8.9).
     onConflict: () => {
       void client.invalidateQueries({ queryKey: ['closing'] });
