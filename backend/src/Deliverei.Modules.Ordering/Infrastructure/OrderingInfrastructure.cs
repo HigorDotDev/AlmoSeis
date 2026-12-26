@@ -181,6 +181,7 @@ internal sealed class OrderStatusChangedMapper(ITenantContext tenant) : Integrat
             orderNumber = e.OrderNumber,
             from = UpperSnakeEnumConverter<ProductionStatus>.ToText(e.From),
             to = UpperSnakeEnumConverter<ProductionStatus>.ToText(e.To),
+            label = e.Label,
         });
     }
 }

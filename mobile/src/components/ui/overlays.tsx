@@ -130,11 +130,16 @@ export function Toaster() {
       {toasts.map((t) => (
         <Pressable
           key={t.id}
-          onPress={() => dismiss(t.id)}
+          onPress={() => {
+            dismiss(t.id);
+            t.onPress?.();
+          }}
           accessibilityRole="alert"
           style={{ backgroundColor: t.tone === 'error' ? c.danger : t.tone === 'info' ? c.info : c.text, padding: space.md, borderRadius: radius.md }}
         >
-          <Text style={{ color: c.bg, fontWeight: '600' }}>{t.message}</Text>
+          <Text variant={t.onPress ? 'subtitle' : 'body'} style={{ color: c.bg, fontWeight: t.onPress ? '700' : '600' }}>
+            {t.message}
+          </Text>
         </Pressable>
       ))}
     </View>

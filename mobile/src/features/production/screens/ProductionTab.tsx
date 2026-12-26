@@ -24,6 +24,7 @@ import {
 import { useCurrentBusinessDay } from '@/features/businessDay/hooks';
 import { useAcknowledgeAlerts, useOrderAlerts, useProduction, useSetProductionStatus } from '@/features/orders/hooks';
 import { FulfillmentActions, NewWebOrdersSection } from '@/features/orders/webOrderComponents';
+import { isOwnAction, orderNoticeOf } from '@/features/orders/useOrderNotices';
 import { useOrderSound } from '@/features/production/orderSound';
 import { onRealtimeEvent } from '@/features/realtime/realtime';
 import { relativeTime } from '@/lib/dates';
@@ -58,23 +59,19 @@ export default function ProductionTab() {
   const board = useProduction(day.data?.id, !!day.data);
   const ownId = useSession((s) => s.me?.employee.id);
   const sound = usePreferences((s) => s.orderSound);
-  const { play, needsUnlock, unlock } = useOrderSound();
+  const { needsUnlock, unlock } = useOrderSound();
   const [flash, setFlash] = useState<Set<string>>(new Set());
   // Celular: um grupo por vez (08 §8.9, docs/10-ux.md D7).
   const [tab, setTab] = useState<ProductionStatus>('OPEN');
 
-  // ADR-0036: aviso sonoro e destaque para pedido novo ou mudança que afeta a cozinha, exceto as próprias (RN-008.6).
+  // ADR-0036: o card pisca no pedido novo ou mudado. O som e a faixa vêm de `useOrderNotices`, em qualquer aba.
   useEffect(
     () =>
       onRealtimeEvent((e) => {
-        if (e.actorEmployeeId && e.actorEmployeeId === ownId) return;
-        const affects = e.eventType === 'OrderCreated' || (e.eventType === 'OrderAlertCreated' && e.data?.affectsProduction === true);
-        if (!affects) return;
-        if (e.data?.orderType === 'KILO') return;
-        if (sound) play();
+        if (orderNoticeOf(e)?.kind !== 'kitchen' || isOwnAction(e, ownId)) return;
         if (e.entityId) setFlash((s) => new Set(s).add(e.entityId!));
       }),
-    [ownId, sound, play],
+    [ownId],
   );
 
   // Web: o navegador bloqueia o som até um clique (ADR-0053 §7.2). No celular `needsUnlock` é sempre false.

@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConnectivityBar, useColors } from '@/components/ui';
+import { useOrderNotices } from '@/features/orders/useOrderNotices';
 import { useWebOrderSound } from '@/features/orders/useWebOrderSound';
 import { usePushRegistration, usePushTargetOpener } from '@/features/push/hooks';
 import { useMeSync } from '@/features/session/hooks';
@@ -26,6 +27,7 @@ function SignedIn() {
   useMeSync();
   useWaitingOrdersTitle();
   useWebOrderSound();
+  useOrderNotices();
   usePushRegistration();
   usePushTargetOpener();
   const touch = useSharedDeviceIdle();

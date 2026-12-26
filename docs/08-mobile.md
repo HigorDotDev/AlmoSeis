@@ -253,7 +253,7 @@ Os conflitos (RN-014.9/14.10) aparecem no envio, via `409 VersionConflict` (§8.
   1. ignora `eventId` repetido (memória com as últimas 500 entradas);
   2. invalida pelo mapa de §8.3;
   3. `seq` acima de `lastSeq + 1` → agenda o sync, porque algumas lacunas são esperadas: o feed é filtrado por permissão;
-  4. `actorEmployeeId === me.employee.id` → **não** toca som nem mostra toast (RN-008.6).
+  4. `actorEmployeeId === me.employee.id` → **não** toca som nem mostra toast (RN-008.6) se a ação foi **neste aparelho** (`isOwnAction`: gravou algo nos últimos 5 s). O mesmo usuário em outro aparelho é avisado.
 - `AccessRevoked` → tenta renovar o token. Falhou → sai, com o motivo.
 - `SubscriptionStatusChanged` → invalida `['me']`.
 - **Módulos (EP-003, ADR-0054 item 15):** `TenantModulesChanged` e a entrada `TENANT` do feed (`keysForEntity('TENANT')` = `['me']`, `['tenant']`) invalidam o `me`; o `useMeSync` grava o `me` novo na sessão, e as abas e o menu se remontam. Um `403 ModuleNotEnabled` em qualquer chamada também invalida o `['me']` (`onModuleNotEnabled` do cliente), porque o aparelho pode estar com módulos velhos. Um `me` guardado por um app anterior, sem `modules`, é tratado como restaurante até a recarga (06 §6.3).
@@ -263,8 +263,15 @@ Os conflitos (RN-014.9/14.10) aparecem no envio, via `409 VersionConflict` (§8.
 
 Na aba Pedidos:
 - `useKeepAwake()` mantém a tela ligada;
-- com a preferência local "Som de pedidos" ligada, `OrderCreated` e `OrderAlertCreated` com `affectsProduction` tocam um som curto (`expo-audio`, volume respeitando o sistema);
-- o card do pedido pisca uma vez.
+- o card do pedido novo ou mudado pisca uma vez.
+
+Em qualquer aba (`features/orders/useOrderNotices.ts`, no layout de `(app)`), faixa na tela por 10 s (o toque abre o pedido) e, com "Som de pedidos" ligado, um som curto (`expo-audio`):
+
+| Evento | Para quem | Faixa | Som |
+|---|---|---|---|
+| `OrderCreated` (exceto KILO) | `production.view` | "Novo pedido #12 · Mesa 5" | `new-order.wav` |
+| `OrderAlertCreated` com `affectsProduction` | `production.view` | "O pedido #12 mudou" | `new-order.wav` |
+| `OrderStatusChanged` com `to: COMPLETED` | todos | "Pedido #12 pronto · Mesa 5" | `order_ready.wav` |
 
 Em qualquer aba (`features/orders/useWebOrderSound.ts`, montado no layout de `(app)`): `OrderAwaitingAcceptance` (pedido do site chegou, ADR-0046 item 23) toca o som próprio dos pedidos do site (`assets/sounds/web_order.wav`, o mesmo do canal de push `web-orders`, ADR-0049 item 7) para quem tem `orders.view`, com a mesma preferência "Som de pedidos". O app não lê o `data` desse evento (`marmitaCount`/`itemCount`, 06 §6.14): a faixa e o card leem a API; o texto do push ("3 itens · Retirada · aceite em até 10 min" no pedido da lanchonete, EP-003 fatia 5) é montado no servidor, e em primeiro plano o app não mostra notificação. Os eventos `OrderAwaitingAcceptance`, `OrderAccepted`, `OrderRejected` e `OrderFulfillmentChanged` têm `entityType: ORDER`: o mapa de §8.3 já invalida `['orders', 'list']` (inclusive a faixa) e `['production']`, e o sync faz o mesmo pelo feed.
 

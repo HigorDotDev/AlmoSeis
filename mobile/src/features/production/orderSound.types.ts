@@ -9,6 +9,7 @@ export interface OrderSound {
 
 /**
  * `newOrder`: pedido novo e alteração na cozinha (ADR-0036, `assets/sounds/new-order.wav`). `webOrder`: pedido do
- * site esperando aceite (ADR-0049 item 7), o mesmo `assets/sounds/web_order.wav` do canal de push `web-orders`.
+ * site esperando aceite (ADR-0049 item 7), o mesmo `assets/sounds/web_order.wav` do canal de push `web-orders`. `orderReady`: a cozinha
+ * concluiu (`order_ready.wav`).
  */
-export type OrderSoundKind = 'newOrder' | 'webOrder';
+export type OrderSoundKind = 'newOrder' | 'webOrder' | 'orderReady';

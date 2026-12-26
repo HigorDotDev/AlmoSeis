@@ -101,7 +101,13 @@ export async function apiRequest<T>(method: HttpMethod, path: string, options: R
   return handle<T>(first, options);
 }
 
+let lastWriteAt = 0;
+
+/** Este aparelho gravou algo agora há pouco? Separa a ação feita aqui da do mesmo usuário em outro aparelho. */
+export const wroteRecently = (withinMs = 5000): boolean => Date.now() - lastWriteAt < withinMs;
+
 async function send(method: HttpMethod, path: string, options: RequestOptions): Promise<Response> {
+  if (method !== 'GET') lastWriteAt = Date.now();
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-App-Version': APP_VERSION,

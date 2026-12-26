@@ -32,7 +32,7 @@ import { useSetPin, useSettings, useSubscription, useSwitchTenant, useTenant, us
 import { confirmSignOut } from '@/features/shell/AppShell';
 import { WebOrderPushSettings } from '@/features/push/components';
 import { ChangePasswordSection } from '@/features/settings/ChangePasswordSection';
-import { behaviorNames, hasModule, labelsError, labelsFor, labelText, productionTabTitle, toggleLabel } from '@/features/tenant/establishment';
+import { behaviorNames, hasModule, labelsError, labelsFor, labelText, toggleLabel } from '@/features/tenant/establishment';
 import { discardPending, isExpired, resendPending, resolveUnknown } from '@/features/sync/operations';
 import { confirmAction } from '@/lib/confirm';
 import { entityLabel, operationLabel } from '@/lib/auditText';
@@ -283,12 +283,11 @@ export function AuditScreen() {
 export function GeneralSettingsScreen() {
   const prefs = usePreferences();
   const sharedDevice = useSession((s) => s.sharedDevice);
-  const productionTab = useSession((s) => productionTabTitle(s.me));
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Configurações' }} />
       <Row style={{ justifyContent: 'space-between' }}>
-        <Text style={{ flex: 1 }}>Som de pedidos (aba {productionTab} e pedidos do site com o app aberto)</Text>
+        <Text style={{ flex: 1 }}>Som de pedidos (novos, prontos e do site, com o app aberto)</Text>
         <Switch value={prefs.orderSound} onValueChange={prefs.setOrderSound} accessibilityLabel="Som de pedidos" />
       </Row>
       <Row style={{ justifyContent: 'space-between' }}>

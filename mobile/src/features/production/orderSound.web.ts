@@ -13,6 +13,7 @@ export type { OrderSound, OrderSoundKind } from './orderSound.types';
 const SOUNDS = {
   newOrder: require('../../../assets/sounds/new-order.wav'),
   webOrder: require('../../../assets/sounds/web_order.wav'),
+  orderReady: require('../../../assets/sounds/order_ready.wav'),
 } as const;
 
 function hasUserActivation(): boolean {

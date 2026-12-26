@@ -3265,7 +3265,7 @@ Uma repetição de `POST /orders` com a mesma chave e o mesmo corpo devolve **a 
 | `OrderRejected` | orders | `acceptanceStatus` (`REJECTED`/`EXPIRED`/`WITHDRAWN`), `reasonCode` (`null` em `EXPIRED`/`WITHDRAWN`) |
 | `OrderFulfillmentChanged` | orders, production | `orderNumber`, `from`, `to` |
 | `OrderUpdated` | orders, production | `orderNumber`, `orderType`, `productionStatus`, `isPaid` |
-| `OrderStatusChanged` | orders, production | `orderNumber`, `from`, `to` |
+| `OrderStatusChanged` | orders, production | `orderNumber`, `from`, `to`, `label` ("Mesa 5"; `null` no pedido do site). `to: "COMPLETED"` é o aviso de pedido pronto (ADR-0036) |
 | `OrderCanceled` | orders, production | `orderNumber` |
 | `OrderPaymentRegistered` | orders, closing | `orderNumber`, `paidAmount`, `balance` |
 | `OrderPaymentConfirmed` | orders, production, closing | `orderNumber` (quitou) |

@@ -837,7 +837,8 @@ internal sealed class Order : AggregateRoot, ITenantOwned, ISyncTracked
         ProductionStatus = to;
         ProductionStatusChangedAt = now;
         UpdatedAt = now;
-        Touch(new OrderStatusChanged(Id, OrderNumber, from, to, now));
+        // O rótulo diz ao salão de quem é o pedido pronto. Do site, não: o evento não leva dado pessoal (ADR-0046 item 23).
+        Touch(new OrderStatusChanged(Id, OrderNumber, from, to, Origin == OrderOrigin.App ? Label : null, now));
     }
 
     /// ADR-0022: só sem pagamentos válidos; o pedido cancelado é somente leitura.
@@ -1487,7 +1488,8 @@ internal sealed record OrderFulfillmentChanged(Guid OrderId, int? OrderNumber, F
 
 internal sealed record OrderUpdated(Guid OrderId, int? OrderNumber, OrderType OrderType, ProductionStatus? ProductionStatus, bool IsPaid, DateTimeOffset OccurredAt) : IDomainEvent;
 
-internal sealed record OrderStatusChanged(Guid OrderId, int? OrderNumber, ProductionStatus From, ProductionStatus To, DateTimeOffset OccurredAt) : IDomainEvent;
+internal sealed record OrderStatusChanged(
+    Guid OrderId, int? OrderNumber, ProductionStatus From, ProductionStatus To, string? Label, DateTimeOffset OccurredAt) : IDomainEvent;
 
 internal sealed record OrderCanceled(Guid OrderId, int? OrderNumber, DateTimeOffset OccurredAt) : IDomainEvent;
 
