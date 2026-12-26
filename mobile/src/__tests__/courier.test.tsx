@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { Linking } from 'react-native';
 
 import { configureApiClient } from '@/api/client';
+import { qk, shouldPersistQuery } from '@/api/queryKeys';
 import type { Delivery, Me, Permission } from '@/api/types';
 import CourierTab, { collectText, mapsSearchUrl } from '@/features/delivery/screens/CourierTab';
 import { visibleTabs } from '@/features/tenant/establishment';
@@ -70,6 +71,14 @@ const open = () =>
       <CourierTab />
     </QueryClientProvider>,
   );
+
+describe('troca de perfil', () => {
+  it('as permissões não vão para o cache guardado: ao abrir, vale a resposta do servidor', () => {
+    expect(shouldPersistQuery({ queryKey: qk.me, state: { status: 'success' } })).toBe(false);
+    expect(shouldPersistQuery({ queryKey: qk.deliveries, state: { status: 'success' } })).toBe(true);
+    expect(shouldPersistQuery({ queryKey: qk.deliveries, state: { status: 'error' } })).toBe(false);
+  });
+});
 
 describe('entregador', () => {
   it('só tem a aba Entregas; quem vê os pedidos não ganha a aba', () => {

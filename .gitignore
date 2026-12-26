@@ -35,3 +35,6 @@ Thumbs.db
 
 # Teste de carga: segredos de teste, credenciais geradas pela semente e resultados brutos (infra/load/run.sh)
 infra/load/.out/
+
+# Chave da conta de serviço do Firebase: secreta, sobe direto na Expo (docs/09 §9.4)
+*firebase-adminsdk*.json

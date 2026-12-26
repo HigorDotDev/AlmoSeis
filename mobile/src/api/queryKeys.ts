@@ -108,3 +108,11 @@ export function invalidateEntity(
     void client.invalidateQueries({ queryKey });
   }
 }
+
+/**
+ * O que vai para o cache guardado no aparelho. `me` fica de fora: quem o guarda é a sessão, e a cópia de até 5 minutos
+ * atrás passava por cima da resposta nova ao abrir o app, com as permissões antigas de quem acabou de mudar de perfil.
+ */
+export function shouldPersistQuery(query: { queryKey: readonly unknown[]; state: { status: string } }): boolean {
+  return query.state.status === 'success' && query.queryKey[0] !== qk.me[0];
+}

@@ -231,6 +231,14 @@ Subir só a API sem a versão mínima deixa o app antigo funcionando até o prim
 
 O token do EAS (`EXPO_TOKEN`) fica nos secrets do repositório.
 
+**Push no Android (Firebase, ADR-0049), uma vez por projeto do EAS:**
+
+1. No console do Firebase: criar o projeto e adicionar um app Android com o pacote `app.deliverei`. Baixar o `google-services.json`.
+2. Pôr esse arquivo em `mobile/google-services.json` e apontar `expo.android.googleServicesFile` para ele no `app.json`, no mesmo commit. Só tem identificadores públicos do app, e a documentação da Expo permite versionar.
+3. No Firebase, Configurações do projeto → Contas de serviço → **Gerar nova chave privada**. Essa chave é **secreta**: sobe direto em expo.dev (projeto → Credentials → Android → `app.deliverei` → *FCM V1 service account key*) e nunca entra no repositório.
+4. Gerar um APK novo. O `googleServicesFile` muda o fingerprint: o APK antigo para de receber atualização automática.
+5. Na VM, `Push__Provider=Expo` no `.env` (homologação está com `Fake` desde 2026-12-21) e recriar a API. `Push__Expo__AccessToken` só é preciso se o projeto da Expo exigir token para enviar push.
+
 `eas.json`:
 
 | Perfil | Canal | `EXPO_PUBLIC_API_BASE_URL` | Distribuição |

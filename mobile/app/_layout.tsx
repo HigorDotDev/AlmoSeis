@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { configureApiClient } from '@/api/client';
 import { isApiError } from '@/api/errors';
+import { shouldPersistQuery } from '@/api/queryKeys';
 import { Toaster, useColorMode, useColors } from '@/components/ui';
 import { draftsRepo } from '@/db/draftsRepo';
 import { queryCacheStorage } from '@/db/kvStorage';
@@ -103,7 +104,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: DAY, buster: tenantId }}>
+      <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: DAY, buster: tenantId, dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery } }}>
         <ThemeProvider value={navTheme}>
           <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }} />
