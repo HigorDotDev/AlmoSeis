@@ -402,6 +402,8 @@ export interface WebOrderTracking {
   expectedPaymentMethod: ExpectedPaymentMethod | null;
   changeFor: Money | null;
   changedByStore: boolean;
+  /** 6 números para confirmar a entrega (ADR-0067). Só do aceite até a entrega; uma API anterior não manda. */
+  deliveryCode?: string | null;
   trackingExpiresAt: string;
 }
 

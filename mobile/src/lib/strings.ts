@@ -146,6 +146,8 @@ export const errorMessages: Record<string, string> = {
   OrderAlreadyDispatched: 'Este pedido já saiu (ou foi retirado). Para incluir itens, crie outro pedido.',
   ModuleNotEnabled: 'Este recurso não está habilitado no estabelecimento.',
   UsedInActiveCombos: 'Este item é usado em combos ativos. Ajuste ou inative esses combos antes.',
+  DeliveryCodeRequired: 'Este pedido pede o código de entrega. Peça ao cliente os 6 números.',
+  DeliveryCodeLocked: 'Muitas tentativas com o código errado. Só o gerente ou o proprietário pode concluir esta entrega.',
   ProductionNotCompleted: 'A cozinha ainda não concluiu este pedido. Use "Concluir e marcar" ou espere a conclusão.',
 };
 

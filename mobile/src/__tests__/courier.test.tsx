@@ -102,6 +102,27 @@ describe('entregador', () => {
     await waitFor(() => expect(screen.queryByText('#12 · Carla Souza')).toBeNull());
   });
 
+  it('pedido do site: pede os 6 números, mostra quantas tentativas faltam e não oferece concluir sem o código', async () => {
+    list = [{ ...delivery, requiresCode: true }];
+    onWrite = () => ({ status: 422, body: { status: 422, errorCode: 'DeliveryCodeInvalid', attemptsLeft: 4 } });
+    await open();
+    await fireEvent.press(await screen.findByTestId('deliver-12'));
+    const confirm = () =>
+      act(async () => {
+        await fireEvent.press(screen.getByTestId('confirm-button'));
+      });
+    await confirm();
+    expect(screen.getByText('Digite os 6 números que o cliente informar.')).toBeTruthy();
+    expect(writes).toHaveLength(0);
+    expect(screen.queryByText('Concluir sem o código')).toBeNull();
+
+    await fireEvent.changeText(screen.getByTestId('delivery-code'), '12 34-567');
+    await confirm();
+    expect(writes[0]!.body).toEqual({ deliveryCode: '123456' });
+    expect(await screen.findByText('Código incorreto. Restam 4 tentativas.')).toBeTruthy();
+    expect(screen.getByTestId('delivery-code')).toBeTruthy(); // continua aberto para corrigir
+  });
+
   it('abre o mapa pelo endereço, sem complemento nem referência', async () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     list = [delivery];

@@ -207,6 +207,7 @@ export function ProductionCard({ order: o, status, flash, onFlashed }: { order: 
               fulfillmentType: o.fulfillmentType,
               fulfillmentStatus: o.fulfillmentStatus,
               productionStatus: status,
+              requiresDeliveryCode: o.requiresDeliveryCode,
             }}
           />
         ) : null}

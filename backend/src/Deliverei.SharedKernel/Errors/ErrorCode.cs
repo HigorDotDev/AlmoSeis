@@ -53,6 +53,10 @@ public static class ErrorCodes
     public static readonly ErrorCode TabNumberInUse = new("TabNumberInUse", 409, "Essa comanda já está em uso.");
     public static readonly ErrorCode OrderAlreadyDispatched = new("OrderAlreadyDispatched", 409, "O pedido já saiu ou foi entregue.");
     public static readonly ErrorCode ProductionNotCompleted = new("ProductionNotCompleted", 409, "A produção do pedido ainda não foi concluída.");
+    /// Código de entrega do pedido do site (ADR-0067).
+    public static readonly ErrorCode DeliveryCodeRequired = new("DeliveryCodeRequired", 422, "Informe o código de entrega do cliente.");
+    public static readonly ErrorCode DeliveryCodeInvalid = new("DeliveryCodeInvalid", 422, "Código de entrega incorreto.");
+    public static readonly ErrorCode DeliveryCodeLocked = new("DeliveryCodeLocked", 409, "Muitas tentativas com o código errado. O gerente precisa concluir a entrega.");
     public static readonly ErrorCode PaymentAlreadyReversed = new("PaymentAlreadyReversed", 409, "Este pagamento já foi estornado.");
     public static readonly ErrorCode ClosingAlreadyFinalized = new("ClosingAlreadyFinalized", 409, "O expediente já foi fechado.");
     public static readonly ErrorCode EmailAlreadyRegistered = new("EmailAlreadyRegistered", 409, "Este e-mail já está cadastrado.");
@@ -114,7 +118,7 @@ public static class ErrorCodes
         SubscriptionInactive, PermissionDenied, NoActiveMembership, OriginNotAllowed, NotFound, MenuNotFound, NoOpenBusinessDay,
         VersionConflict, OperationInProgress, BusinessDayRequired, BusinessDayClosed, BusinessDayAlreadyOpen, BusinessDayClosedToday,
         OrderAlreadyPaid, OrderCanceled, OrderHasPayments, OrderNotAccepted, OrderNotAwaitingAcceptance, WebOrderExpired,
-        TabNumberInUse, OrderAlreadyDispatched, ProductionNotCompleted, PaymentAlreadyReversed, ClosingAlreadyFinalized,
+        TabNumberInUse, OrderAlreadyDispatched, ProductionNotCompleted, DeliveryCodeRequired, DeliveryCodeInvalid, DeliveryCodeLocked, PaymentAlreadyReversed, ClosingAlreadyFinalized,
         EmailAlreadyRegistered, PhoneAlreadyRegistered, TrialAlreadyClaimed, LastOwner, InvitationNotPending,
         MenuAlreadyExists,
         SyncCursorExpired, ValidationFailed, IdempotencyKeyReused, PaymentExceedsBalance, TotalBelowPaidAmount,

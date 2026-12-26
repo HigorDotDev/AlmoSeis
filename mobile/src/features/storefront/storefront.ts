@@ -84,6 +84,7 @@ export interface StorefrontForm {
   minimumFee: MoneyString;
   /** Como digitado ("6", "6,5"); vazio = sem raio. */
   maxDistanceKm: string;
+  requireCode: boolean;
 }
 
 export function formFromStorefront(s: Storefront): StorefrontForm {
@@ -106,6 +107,7 @@ export function formFromStorefront(s: Storefront): StorefrontForm {
     pricePerKm: s.delivery.pricePerKm ?? '0.00',
     minimumFee: s.delivery.minimumFee,
     maxDistanceKm: s.delivery.maxDistanceKm ? s.delivery.maxDistanceKm.replace('.', ',') : '',
+    requireCode: s.delivery.requireCode ?? false,
   };
 }
 
@@ -232,6 +234,7 @@ export function toUpdateBody(
           pricePerKm: toCents(form.pricePerKm) > 0 ? form.pricePerKm : null,
           minimumFee: form.minimumFee,
           maxDistanceKm: parseKm(form.maxDistanceKm) ?? null,
+          requireCode: form.requireCode,
         },
       }
     : base;

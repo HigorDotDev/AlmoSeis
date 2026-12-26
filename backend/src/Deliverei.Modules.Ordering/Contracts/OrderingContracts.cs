@@ -254,6 +254,7 @@ public sealed record OrderDto(
     DateTimeOffset? DeliveredAt,
     DateTimeOffset? PickedUpAt,
     bool IsReadyForPickup,
+    bool RequiresDeliveryCode,
     IReadOnlyList<OrderItemDto> Items,
     IReadOnlyList<WeighingDto> Weighings,
     IReadOnlyList<OrderPaymentDto> Payments,
@@ -289,6 +290,7 @@ public sealed record OrderSummaryDto(
     ExpectedPaymentMethod? ExpectedPaymentMethod,
     Money? ChangeFor,
     bool ChangeForBelowTotal,
+    bool RequiresDeliveryCode,
     int ItemCount,
     int PendingAlertCount,
     DateTimeOffset CreatedAt) : IVersionedDto;
@@ -399,7 +401,10 @@ public sealed record RejectOrderRequest(RejectionReason ReasonCode, string? Mess
 public sealed record RejectOrderCommand(Guid OrderId, RejectOrderRequest Request);
 
 /// `completeProduction: true` conclui a produção na mesma operação ("Concluir e marcar"), e exige `production.update`.
-public sealed record ChangeFulfillmentRequest(FulfillmentStatus FulfillmentStatus, bool CompleteProduction);
+/// `deliveryCode`: o código que o cliente informa, exigido no `DELIVERED` quando `requiresDeliveryCode` (ADR-0067).
+/// `skipCodeReason`: concluir sem ele, com `deliveries.skip-code`.
+public sealed record ChangeFulfillmentRequest(
+    FulfillmentStatus FulfillmentStatus, bool CompleteProduction, string? DeliveryCode = null, string? SkipCodeReason = null);
 
 public sealed record ChangeFulfillmentCommand(Guid OrderId, ChangeFulfillmentRequest Request);
 
@@ -422,12 +427,18 @@ public sealed record DeliveryDto(
     Money TotalAmount,
     Money AmountDue,
     ExpectedPaymentMethod? ExpectedPaymentMethod,
-    Money? ChangeFor);
+    Money? ChangeFor,
+    bool RequiresCode);
 
 /// Entregas do expediente aberto: as que saíram e as prontas esperando sair.
 public sealed record ListDeliveriesQuery;
 
-public sealed record CompleteDeliveryCommand(Guid OrderId);
+public sealed record CompleteDeliveryRequest(string? DeliveryCode = null);
+
+public sealed record CompleteDeliveryCommand(Guid OrderId, CompleteDeliveryRequest Request);
+
+/// O pedido concluído só para o controller saber que deu certo: o entregador não o recebe.
+public sealed record DeliveryCompletedDto(Guid OrderId);
 
 public sealed record ListOrdersQuery(
     Guid? BusinessDayId,
@@ -480,6 +491,7 @@ public sealed record ProductionOrderDto(
     bool IsPaid,
     DateTimeOffset CreatedAt,
     DateTimeOffset AcceptedAt,
+    bool RequiresDeliveryCode,
     IReadOnlyList<ProductionItemDto> Items,
     int PendingAlertCount);
 

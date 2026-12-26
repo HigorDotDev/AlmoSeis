@@ -1,4 +1,5 @@
 using Deliverei.Api.Infrastructure;
+using Deliverei.Modules.Identity.Contracts;
 using Deliverei.Modules.Ordering.Contracts;
 using Deliverei.SharedKernel.Application;
 using Deliverei.SharedKernel.Security;
@@ -21,9 +22,10 @@ public sealed class DeliveriesController : ControllerBase
     [HasPermission(Permissions.Deliveries.Complete)]
     [RequiresIfMatch]
     public async Task<IActionResult> Complete(
-        Guid orderId, [FromServices] ICommandHandler<CompleteDeliveryCommand, bool> handler, CancellationToken cancellationToken)
+        Guid orderId, [FromBody] CompleteDeliveryRequest request,
+        [FromServices] ICommandHandler<CompleteDeliveryCommand, AuthOutcome<DeliveryCompletedDto>> handler, CancellationToken cancellationToken)
     {
-        await handler.HandleAsync(new CompleteDeliveryCommand(orderId), cancellationToken);
+        (await handler.HandleAsync(new CompleteDeliveryCommand(orderId, request), cancellationToken)).Unwrap();
         return NoContent();
     }
 }

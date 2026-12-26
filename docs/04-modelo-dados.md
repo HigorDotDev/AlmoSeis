@@ -412,6 +412,7 @@ Sem valor histórico (o pedido grava o snapshot): a edição do combo troca os c
 | DeliveryFee | Money | 0 se não for `DELIVERY` |
 | DeliveryFeeSource | enum? `FIXED_DEFAULT`, `DISTANCE`, `MANUAL` | só em `DELIVERY` (ADR-0048 item 20): padrão do estabelecimento, calculada pela página, ou digitada/editada no app (na criação, quem cria pode digitar outra taxa, gravada `MANUAL` com auditoria do valor; depois, só com `orders.delivery-fee.edit`, Q-315). Editar taxa ou endereço de um `DISTANCE` → `MANUAL`/`FIXED_DEFAULT`; nulo nas entregas anteriores à 0005 |
 | DeliveryDistanceMeters, DeliveryPricePerKm, DeliveryMinimumFee | int?, decimal(10,2)?, Money? | snapshot da regra por distância (os três juntos; obrigatórios em `DISTANCE`; ficam como histórico se a taxa for editada) |
+| DeliveryCode, DeliveryCodeAttempts | char(6)?, int | código de entrega do pedido do site (ADR-0067): só no acompanhamento, nunca no app, na auditoria nem nos eventos; apagado na anonimização. As tentativas (0 a 5) não sobem a versão |
 | ItemsTotal | Money | Σ `OrderItem.LineTotal` ativos |
 | WeighingsTotal | Money | Σ `WeighingEntry.Amount` ativas |
 | TotalAmount | Money | `ItemsTotal + WeighingsTotal + DeliveryFee` |
@@ -697,6 +698,7 @@ O ajuste **não** altera o `DailyClosing` relacionado nem o caixa físico. Apare
 | PricePerKm | decimal(10,2)? | > 0 |
 | MinimumDeliveryFee | Money | ≥ 0 |
 | MaxDeliveryDistanceKm | decimal(4,1)? | > 0 |
+| RequireDeliveryCode | bool | nasce `true` (ADR-0067) |
 
 Estado da página (derivado, ADR-0044 item 6): `UNAVAILABLE` (inativa ou assinatura sem escrita) → `CLOSED` (sem expediente aberto) → `PAUSED` → `OPEN`.
 

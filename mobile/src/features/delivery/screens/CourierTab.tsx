@@ -14,6 +14,7 @@ import { qk } from '@/api/queryKeys';
 import type { Address, Delivery } from '@/api/types';
 import { Banner, Button, Card, ConfirmDialog, EmptyState, ErrorState, Row, Section, Skeleton, space, Text, useColors, WEB_CONTENT_MAX } from '@/components/ui';
 import { addressText } from '@/features/address/address';
+import { DeliveryCodeField, useDeliveryCode } from '@/features/delivery/deliveryCode';
 import { changeToCarryText } from '@/features/orders/delivery';
 import { useCriticalMutation } from '@/features/sync/useCriticalMutation';
 import { formatBRL, toCents } from '@/lib/money';
@@ -116,8 +117,9 @@ function DeliveryCard({ delivery: d, onDeliver }: { delivery: Delivery; onDelive
 function DeliverDialog({ delivery: d, onClose }: { delivery: Delivery; onClose: () => void }) {
   const client = useQueryClient();
   const refresh = () => void client.invalidateQueries({ queryKey: qk.deliveries });
-  const complete = useCriticalMutation<void, null>({
-    request: () => versioned.completeDelivery(d.orderId, d.version),
+  const code = useDeliveryCode();
+  const complete = useCriticalMutation<string | undefined, null>({
+    request: (deliveryCode) => versioned.completeDelivery(d.orderId, d.version, deliveryCode),
     describe: () => `Entregue: pedido #${d.orderNumber}`,
     idempotent: false,
     onConfirmed: refresh,
@@ -141,13 +143,17 @@ function DeliverDialog({ delivery: d, onClose }: { delivery: Delivery; onClose: 
         onClose();
       }}
       onConfirm={async () => {
-        const outcome = await complete.run();
+        const proof = d.requiresCode ? code.proof() : {};
+        if (!proof) return;
+        const outcome = await complete.run(proof.deliveryCode);
         if (outcome.kind === 'confirmed') onClose();
         if (outcome.kind === 'conflict') {
           toast('O pedido mudou enquanto você conferia. Confira e refaça.', 'info');
           onClose();
         }
       }}
-    />
+    >
+      {d.requiresCode ? <DeliveryCodeField input={code} /> : null}
+    </ConfirmDialog>
   );
 }

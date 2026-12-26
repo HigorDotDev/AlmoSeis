@@ -2470,3 +2470,16 @@ ALTER TABLE employee_invitations ADD CONSTRAINT ck_employee_invitations_purpose 
         AND roles <@ ARRAY['OWNER', 'MANAGER', 'ATTENDANT', 'KITCHEN', 'CASHIER', 'ATTENDANT_CASHIER', 'COURIER'] AND target_employee_id IS NULL)
   OR (purpose = 'PASSWORD_RESET' AND roles IS NULL AND target_employee_id IS NOT NULL));
 ```
+
+### 0022_DeliveryCode — 2026-12-26 (ADR-0067)
+
+Código de entrega de 6 números do pedido do site e a chave que liga e desliga, em `storefront_settings` (nasce ligada). Pedido do app e pedido anterior à migração ficam sem código, e por isso não pedem. O código fica em claro porque o acompanhamento precisa mostrá-lo; a proteção é o limite de tentativas. Só acrescenta.
+
+```sql
+ALTER TABLE orders
+  ADD COLUMN delivery_code           char(6)  CHECK (delivery_code ~ '^[0-9]{6}$'),
+  ADD COLUMN delivery_code_attempts  integer  NOT NULL DEFAULT 0 CHECK (delivery_code_attempts BETWEEN 0 AND 5);
+
+ALTER TABLE storefront_settings
+  ADD COLUMN require_delivery_code boolean NOT NULL DEFAULT true;
+```

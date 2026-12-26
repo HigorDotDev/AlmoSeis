@@ -25,6 +25,7 @@ import {
   TRACKING_STATUS_TEXT,
   WITHDRAWN_TEXT,
 } from '@/lib/texts';
+import { DeliveryCode } from './DeliveryCode';
 
 const POLL_MS = 20_000;
 
@@ -183,6 +184,7 @@ export function TrackingClient({ slug, token, justSubmitted }: Props) {
         {data.estimatedReadyMinutes != null && !isFinal && data.acceptanceStatus === 'ACCEPTED' && (
           <p>Tempo estimado: {data.estimatedReadyMinutes} min.</p>
         )}
+        {data.deliveryCode && <DeliveryCode code={data.deliveryCode} />}
         {rejection && (
           <>
             <p>

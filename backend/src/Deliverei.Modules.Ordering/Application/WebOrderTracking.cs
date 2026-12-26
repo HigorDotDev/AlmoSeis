@@ -148,6 +148,7 @@ internal static class WebOrderTracking
             order.ExpectedPaymentMethod,
             order.ChangeFor,
             changedByStore,
+            store.RequiresDeliveryCode && order.AwaitsDeliveryCode ? order.DeliveryCode : null,
             expiresAt)
         {
             ETag = etag,

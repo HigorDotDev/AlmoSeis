@@ -1,4 +1,5 @@
 using Deliverei.Api.Infrastructure;
+using Deliverei.Modules.Identity.Contracts;
 using Deliverei.Modules.Ordering.Contracts;
 using Deliverei.SharedKernel.Application;
 using Deliverei.SharedKernel.Security;
@@ -144,8 +145,8 @@ public sealed class OrdersController : ControllerBase
     [RequiresIfMatch]
     public async Task<ActionResult<OrderDto>> ChangeFulfillment(
         Guid id, [FromBody] ChangeFulfillmentRequest request,
-        [FromServices] ICommandHandler<ChangeFulfillmentCommand, OrderDto> handler, CancellationToken cancellationToken) =>
-        Ok(await handler.HandleAsync(new ChangeFulfillmentCommand(id, request), cancellationToken));
+        [FromServices] ICommandHandler<ChangeFulfillmentCommand, AuthOutcome<OrderDto>> handler, CancellationToken cancellationToken) =>
+        Ok((await handler.HandleAsync(new ChangeFulfillmentCommand(id, request), cancellationToken)).Unwrap());
 
     [HttpGet("{id:guid}/history")]
     [HasPermission(Permissions.Orders.View)]

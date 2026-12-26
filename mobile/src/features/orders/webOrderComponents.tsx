@@ -25,6 +25,7 @@ import {
   useColors,
 } from '@/components/ui';
 import { addressText } from '@/features/address/address';
+import { DeliveryCodeField, useDeliveryCode } from '@/features/delivery/deliveryCode';
 import { WebOrderPushPrompt } from '@/features/push/components';
 import { useCurrentBusinessDay } from '@/features/businessDay/hooks';
 import { formatBRL } from '@/lib/money';
@@ -378,7 +379,7 @@ function RejectDialog({ orderId, version, lines, onClose }: { orderId: string; v
   );
 }
 
-type FulfillmentOrder = FulfillmentInput & { id: string; version: number; orderNumber: number | null };
+type FulfillmentOrder = FulfillmentInput & { id: string; version: number; orderNumber: number | null; requiresDeliveryCode?: boolean };
 
 /**
  * Ações de atendimento (ADR-0046 item 18). `compact` (cards de lista e da cozinha): só o avanço; as voltas ("Voltou sem
@@ -398,6 +399,8 @@ function FulfillmentButtons({ order: o, actions: shown, waitingKitchen }: { orde
   const online = useIsOnline();
   const set = useSetFulfillment(o.id, o.orderNumber);
   const [target, setTarget] = useState<FulfillmentAction | null>(null);
+  const code = useDeliveryCode();
+  const asksCode = target?.to === 'DELIVERED' && o.requiresDeliveryCode === true;
   const from = o.fulfillmentStatus ? fulfillmentStatusNames[o.fulfillmentStatus] : '';
   return (
     <>
@@ -442,7 +445,9 @@ function FulfillmentButtons({ order: o, actions: shown, waitingKitchen }: { orde
           setTarget(null);
         }}
         onConfirm={async () => {
-          const outcome = await set.run({ to: target!.to, completeProduction: target!.completeProduction, version: o.version });
+          const proof = asksCode ? code.proof() : undefined;
+          if (proof === null) return;
+          const outcome = await set.run({ to: target!.to, completeProduction: target!.completeProduction, version: o.version, proof });
           if (outcome.kind === 'confirmed') setTarget(null);
           if (outcome.kind === 'conflict') {
             // ADR-0034: mostra o que mudou (`current`) e pede para refazer; nada foi gravado.
@@ -451,7 +456,9 @@ function FulfillmentButtons({ order: o, actions: shown, waitingKitchen }: { orde
             setTarget(null);
           }
         }}
-      />
+      >
+        {asksCode ? <DeliveryCodeField input={code} /> : null}
+      </ConfirmDialog>
     </>
   );
 }

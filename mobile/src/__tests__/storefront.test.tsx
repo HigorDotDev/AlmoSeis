@@ -64,7 +64,7 @@ const base: Storefront = {
   hoursText: 'Seg a sáb, 10h30 às 14h',
   address: { street: null, number: null, complement: null, neighborhood: null, city: null, state: null, zipCode: null },
   location: null,
-  delivery: { feeMode: 'DISTANCE', pricePerKm: '0.80', minimumFee: '3.00', maxDistanceKm: '6.0' },
+  delivery: { feeMode: 'DISTANCE', pricePerKm: '0.80', minimumFee: '3.00', maxDistanceKm: '6.0', requireCode: true },
   pageDelivery: { available: false, missing: ['CONFIRMED_LOCATION'] },
   status: 'UNAVAILABLE',
   updatedAt: '2026-10-27T09:30:00Z',
@@ -468,7 +468,7 @@ describe('fatia 4: entrega por distância e ponto do restaurante (06 §6.18, ADR
     });
     await waitFor(() => expect(writes).toHaveLength(1));
     const body = writes[0]!.body as Record<string, unknown>;
-    expect(body.delivery).toEqual({ feeMode: 'DISTANCE', pricePerKm: '1.20', minimumFee: '3.00', maxDistanceKm: '8.5' });
+    expect(body.delivery).toEqual({ feeMode: 'DISTANCE', pricePerKm: '1.20', minimumFee: '3.00', maxDistanceKm: '8.5', requireCode: true });
     expect('location' in body).toBe(false);
   });
 

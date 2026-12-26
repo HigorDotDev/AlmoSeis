@@ -485,6 +485,13 @@ function DeliveryFields({ form, set, canEdit, fieldError }: { form: StorefrontFo
             : 'Toda entrega pela página cobra a taxa padrão de "Configuração de preços".'}
         </Text>
       )}
+      <ToggleRow
+        label="Código de entrega"
+        hint="O cliente vê 6 números na tela do pedido, e a entrega só é marcada como entregue com eles. Só pedidos do site."
+        value={form.requireCode}
+        disabled={!canEdit}
+        onChange={(v) => set('requireCode', v)}
+      />
     </View>
   );
 }

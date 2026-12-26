@@ -120,6 +120,7 @@ Conflito de versão (`409`) traz o estado atual em `current` (ADR-0034):
 | 503 | `ZipCodeUnavailable` | consulta de CEP fora do ar: a tela deixa digitar o endereço (ADR-0066) |
 | 409 | `TabNumberInUse` | criar pedido ou trocar a comanda para um número já usado por outro pedido do mesmo expediente, ativo e não quitado (ADR-0023). "02" e "2" são a mesma. A mesa pode se repetir. `detail` traz a frase pronta; extensões `orderId` e `orderNumber` |
 | 409 | `OrderAlreadyDispatched` | incluir itens, ou trocar entrega ↔ retirada, com o atendimento em `OUT_FOR_DELIVERY`, `DELIVERED` ou `PICKED_UP` (ADR-0046 item 19). O atendente cria outro pedido |
+| 409 | `DeliveryCodeLocked` | "Entregue" de pedido do site depois de 5 códigos errados: só com `skipCodeReason` (ADR-0067) |
 | 409 | `ProductionNotCompleted` | marcar "Saiu para entrega" ou "Retirado" com a produção não concluída e sem `completeProduction` (ADR-0046 item 18) |
 | 409 | `PaymentAlreadyReversed` | estorno repetido |
 | 409 | `ClosingAlreadyFinalized` | finalizar expediente já fechado |
@@ -149,6 +150,8 @@ Conflito de versão (`409`) traz o estado atual em `current` (ADR-0034):
 | 409 | `StoreUnavailable` | envio (ou cotação) com a página fora de `OPEN`. Extensão `storeStatus`: `CLOSED`, `PAUSED` ou `UNAVAILABLE`, nunca o motivo (ADR-0045 item 16) |
 | 409 | `CartChanged` | envio pela página com item indisponível ou fora do cardápio do dia, ou com `expectedTotal` diferente do total recalculado. Extensão `cart` com o carrinho recalculado (ADR-0044 item 21, §6.19) |
 | 422 | `DeliveryUnavailable` | entrega pela página indisponível agora: pausa de entrega, requisitos da entrega por distância ausentes (`pageDelivery.missing`, §6.18) ou provedor de mapas fora do ar, lento ou sem cota (`detail`: "Não conseguimos calcular a entrega agora. Você pode retirar no local.", ADR-0048 item 13). A página oferece retirada |
+| 422 | `DeliveryCodeRequired` | "Entregue" de pedido com `requiresDeliveryCode` sem o código (ADR-0067) |
+| 422 | `DeliveryCodeInvalid` | código de entrega errado. Extensão `attemptsLeft` (4 a 1); o quinto erro responde `409 DeliveryCodeLocked` |
 | 422 | `OutOfDeliveryArea` | cotação (ou recálculo no envio) com o endereço além do raio máximo, ou sem rota de carro até ele (ADR-0048 item 7). Extensões `distanceKm` e `maxDistanceKm` quando é o raio |
 | 409 | `DeliveryQuoteChanged` | envio pela página com cotação vencida, de outro endereço ou de outra configuração, e o recálculo deu outra taxa (ADR-0048 item 10). Extensão `quote` com a cotação nova (já gravada); o cliente confirma e reenvia com ela |
 | 403 | `CaptchaFailed` | envio pela página sem o token do Turnstile ou com token inválido, vencido ou repetido (ADR-0045 item 12) |
@@ -172,6 +175,7 @@ Cada endpoint indica a permissão exigida. Matriz em código (`Permissions.cs` /
 | `orders.delivery-fee.edit` (alterar a taxa de um pedido já criado; na criação, quem tem `orders.create` digita a taxa, Q-315 do EP-003) | ✓ | ✓ | | | | | |
 | `orders.accept` (aceitar e recusar pedido do site, ADR-0046) | ✓ | ✓ | ✓ | | ✓ | ✓ | |
 | `orders.fulfillment.update` (saiu para entrega, entregue, retirado, ADR-0046) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `deliveries.skip-code` (concluir a entrega do site sem o código, com motivo, ADR-0067) | ✓ | ✓ | | | | | |
 | `deliveries.complete` (ver as entregas e marcar "Entregue" pela rota `/deliveries`, ADR-0067) | ✓ | ✓ | | | | | ✓ |
 | `production.view`, `production.update` | ✓ | ✓ | | ✓ | | | |
 | `payments.register` | ✓ | ✓ | | | ✓ | ✓ | |
@@ -195,7 +199,7 @@ As permissões dizem **quem** pode; os **módulos** do estabelecimento (ADR-0054
 ```json
 {
   "items": [
-    { "role": "OWNER", "name": "Proprietário", "permissions": ["orders.view", "orders.create", "orders.edit", "orders.cancel", "orders.delivery-fee.edit", "orders.accept", "orders.fulfillment.update", "deliveries.complete", "production.view", "production.update", "payments.register", "payments.reverse", "cash.open", "cash.movement", "closing.view", "closing.finalize", "closing.adjust", "menu.manage", "catalog.manage", "catalog.availability", "customers.manage", "employees.manage", "devices.manage", "settings.manage", "storefront.manage", "audit.view", "subscription.view"] },
+    { "role": "OWNER", "name": "Proprietário", "permissions": ["orders.view", "orders.create", "orders.edit", "orders.cancel", "orders.delivery-fee.edit", "orders.accept", "orders.fulfillment.update", "deliveries.complete", "deliveries.skip-code", "production.view", "production.update", "payments.register", "payments.reverse", "cash.open", "cash.movement", "closing.view", "closing.finalize", "closing.adjust", "menu.manage", "catalog.manage", "catalog.availability", "customers.manage", "employees.manage", "devices.manage", "settings.manage", "storefront.manage", "audit.view", "subscription.view"] },
     { "role": "KITCHEN", "name": "Cozinha", "permissions": ["orders.view", "production.view", "production.update", "orders.fulfillment.update", "catalog.availability"] }
   ]
 }
@@ -237,7 +241,7 @@ Com `X-App-Platform: WEB`, `refreshToken` vem `null` e o refresh vai no cookie `
     "logoUrl": null
   },
   "employee": { "id": "0192d6a0-0000-7000-8000-000000000301", "displayName": "Ana", "roles": ["OWNER"], "hasPin": true },
-  "permissions": ["orders.view", "orders.create", "orders.edit", "orders.cancel", "orders.delivery-fee.edit", "orders.accept", "orders.fulfillment.update", "deliveries.complete", "production.view", "production.update", "payments.register", "payments.reverse", "cash.open", "cash.movement", "closing.view", "closing.finalize", "closing.adjust", "menu.manage", "catalog.manage", "catalog.availability", "customers.manage", "employees.manage", "devices.manage", "settings.manage", "audit.view", "subscription.view"],
+  "permissions": ["orders.view", "orders.create", "orders.edit", "orders.cancel", "orders.delivery-fee.edit", "orders.accept", "orders.fulfillment.update", "deliveries.complete", "deliveries.skip-code", "production.view", "production.update", "payments.register", "payments.reverse", "cash.open", "cash.movement", "closing.view", "closing.finalize", "closing.adjust", "menu.manage", "catalog.manage", "catalog.availability", "customers.manage", "employees.manage", "devices.manage", "settings.manage", "audit.view", "subscription.view"],
   "memberships": [
     { "tenantId": "0192d6a0-0000-7000-8000-000000000001", "tenantName": "Marmitaria da Ana", "employeeId": "0192d6a0-0000-7000-8000-000000000301", "roles": ["OWNER"] }
   ],
@@ -1799,6 +1803,7 @@ CEP com ou sem hífen. A nossa API consulta ViaCEP e, com ele fora do ar, Brasil
   "deliveredAt": null,
   "pickedUpAt": null,
   "isReadyForPickup": false,
+  "requiresDeliveryCode": false,
   "items": [
     {
       "id": "0192d6a0-0000-7000-8000-000000000601",
@@ -2174,6 +2179,7 @@ Pedido "pagar na entrega/retirada" enviado pela página, aguardando aceite. A ro
   "deliveredAt": null,
   "pickedUpAt": null,
   "isReadyForPickup": false,
+  "requiresDeliveryCode": false,
   "items": [
     {
       "id": "0192d6a0-0000-7000-8000-000000000641",
@@ -2265,6 +2271,7 @@ Ordenação: `createdAt` decrescente (na prática, pelo id UUID v7, que segue a 
       "acceptanceDeadline": null,
       "fulfillmentStatus": "PENDING",
       "isReadyForPickup": false,
+      "requiresDeliveryCode": false,
       "expectedPaymentMethod": "PIX",
       "changeFor": null,
       "changeForBelowTotal": false,
@@ -2303,6 +2310,7 @@ Ordenação: `createdAt` decrescente (na prática, pelo id UUID v7, que segue a 
       "acceptanceDeadline": "2026-10-27T12:10:00Z",
       "fulfillmentStatus": null,
       "isReadyForPickup": false,
+      "requiresDeliveryCode": false,
       "expectedPaymentMethod": "CASH",
       "changeFor": "50.00",
       "changeForBelowTotal": false,
@@ -2752,17 +2760,18 @@ A visão do entregador, que não tem `orders.view`: entregas aceitas e ativas do
       "totalAmount": "45.00",
       "amountDue": "45.00",
       "expectedPaymentMethod": "CASH",
-      "changeFor": "50.00"
+      "changeFor": "50.00",
+      "requiresCode": true
     }
   ]
 }
 ```
 
-`amountDue: "0.00"` = já pago.
+`amountDue: "0.00"` = já pago. `requiresCode`: pedido do site que pede o código do cliente.
 
 ### `POST /deliveries/{orderId}/complete` — `deliveries.complete` [M]
 
-Corpo `{}`. Só `OUT_FOR_DELIVERY` → `DELIVERED` → `204`. O pagamento não muda: quem registra é o caixa. Erros: `404 NotFound` (não é entrega), `422 ValidationFailed` (ainda não saiu, ou já entregue), `409 VersionConflict` (com `current: null` para quem não tem `orders.view`), `409 OrderCanceled`, `409 BusinessDayClosed`.
+Corpo `{ "deliveryCode": "048213" }`; sem `requiresCode`, `{}`. Só `OUT_FOR_DELIVERY` → `DELIVERED` → `204`. O pagamento não muda: quem registra é o caixa. Erros: `404 NotFound` (não é entrega), `422 ValidationFailed` (ainda não saiu, ou já entregue), `409 VersionConflict` (com `current: null` para quem não tem `orders.view`), `409 OrderCanceled`, `409 BusinessDayClosed` e os do código de entrega (abaixo).
 
 ### `PATCH /orders/{id}/fulfillment` — `orders.fulfillment.update` [M]
 
@@ -2782,6 +2791,7 @@ Atendimento de entrega e retirada (ADR-0046 item 18), em pedidos do site **e** d
 | `PICKED_UP` | `PENDING` | correção de toque errado |
 
 - **"Concluir e marcar"**: `completeProduction: true` conclui a produção e marca "Saiu"/"Retirado" na mesma transação (uma versão só). Exige também `production.update` (`403 PermissionDenied` com `permission: "production.update"`). Sem ele, marcar "Saiu"/"Retirado" com a produção aberta → `409 ProductionNotCompleted`.
+- **Código de entrega (ADR-0067):** com `requiresDeliveryCode: true`, o `DELIVERED` exige `"deliveryCode": "048213"` (6 números, o que o cliente vê no acompanhamento) ou `"skipCodeReason": "Cliente sem celular"` (3 a 200 letras, com `deliveries.skip-code`; vai para a auditoria). Sem nenhum → `422 DeliveryCodeRequired`; errado → `422 DeliveryCodeInvalid` com `attemptsLeft`, sem subir a versão; 5 erros → `409 DeliveryCodeLocked`. O código nunca aparece em resposta do app. `requiresDeliveryCode` só é `true` em entrega do site, aceita e não entregue, com a chave `delivery.requireCode` (§6.18) ligada.
 - Independente do financeiro: vale em pedido pago ou não; entregue e não pago continua com saldo.
 - O mesmo status → `200` sem mudança de versão.
 
@@ -2798,6 +2808,7 @@ Atendimento de entrega e retirada (ADR-0046 item 18), em pedidos do site **e** d
   "deliveredAt": null,
   "pickedUpAt": null,
   "isReadyForPickup": false,
+  "requiresDeliveryCode": false,
   "...": "demais campos do Order"
 }
 ```
@@ -3445,7 +3456,7 @@ A página nasce **inativa** no autocadastro, com o slug gerado do nome já reser
   "hoursText": "Seg a sáb, 10h30 às 14h",
   "address": { "street": "Rua das Flores", "number": "123", "complement": null, "neighborhood": "Centro", "city": "Uberlândia", "state": "MG", "zipCode": "38400000" },
   "location": { "latitude": -18.918600, "longitude": -48.277200, "isConfirmed": true },
-  "delivery": { "feeMode": "DISTANCE", "pricePerKm": "0.80", "minimumFee": "3.00", "maxDistanceKm": "6.0" },
+  "delivery": { "feeMode": "DISTANCE", "pricePerKm": "0.80", "minimumFee": "3.00", "maxDistanceKm": "6.0", "requireCode": true },
   "pageDelivery": { "available": true, "missing": [] },
   "status": "OPEN",
   "updatedAt": "2026-10-27T09:30:00Z"
@@ -3455,6 +3466,7 @@ A página nasce **inativa** no autocadastro, com o slug gerado do nome já reser
 - `slug`: o atual. `previousSlugs`: os antigos do mesmo tenant, que redirecionam para o atual (máximo 5, ADR-0044 item 15).
 - `status`: o estado que a página mostra agora (`OPEN`, `CLOSED`, `PAUSED`, `UNAVAILABLE`, §6.19), para o app exibir "Sua página está fechada agora".
 - `location` (ADR-0048 item 3): o ponto do restaurante, latitude/longitude como **número** com 6 casas. Ao salvar um endereço completo, a API o geocodifica **uma vez** e devolve o ponto com `isConfirmed: false`; o app mostra no mapa e o proprietário confirma ou arrasta o marcador (PUT com `isConfirmed: true`). `null` = sem ponto (endereço incompleto, não encontrado, provedor fora do ar ou `Maps:Provider = None`): o app deixa marcar no mapa.
+- `delivery.requireCode`: entrega do site só conclui com o código do cliente (ADR-0067). Nasce `true`; vale na hora para os pedidos em andamento. Ausente no `PUT` = não muda.
 - `delivery.feeMode`: `DISTANCE` (rota × `pricePerKm`, mínimo `minimumFee`, raio opcional `maxDistanceKm`) ou `FIXED` (a `defaultDeliveryFee` do estabelecimento, §6.4, sem mapa). `maxDistanceKm`: string com uma casa (`"6.0"`) ou `null`.
 - `pageDelivery`: se a página oferece entrega agora e, se não, o que falta, na ordem: `DELIVERY_OFF` (`offersDelivery` ou `isDeliveryEnabled` falso), `PRICE_PER_KM`, `CONFIRMED_LOCATION`, `MAPS_PROVIDER` (a API está sem provedor de mapas). Os três últimos só no modo `DISTANCE`. Salvar com algo faltando **não** é erro: a entrega só não aparece na página (`deliveryAvailable: false`), e o app explica com esta lista.
 
@@ -3480,7 +3492,7 @@ Substitui a configuração inteira (as chaves rápidas "pausar pedidos" e "pausa
   "contactPhone": "+5534999990000",
   "hoursText": "Seg a sáb, 10h30 às 14h",
   "address": { "street": "Rua das Flores", "number": "123", "complement": null, "neighborhood": "Centro", "city": "Uberlândia", "state": "MG", "zipCode": "38400-000" },
-  "delivery": { "feeMode": "DISTANCE", "pricePerKm": "0.80", "minimumFee": "3.00", "maxDistanceKm": "6.0" },
+  "delivery": { "feeMode": "DISTANCE", "pricePerKm": "0.80", "minimumFee": "3.00", "maxDistanceKm": "6.0", "requireCode": true },
   "location": { "latitude": -18.918600, "longitude": -48.277200, "isConfirmed": true }
 }
 ```
@@ -3967,9 +3979,12 @@ No envio com entrega, o pedido grava a taxa da cotação e o snapshot (`delivery
   "expectedPaymentMethod": "CASH",
   "changeFor": "50.00",
   "changedByStore": false,
+  "deliveryCode": "048213",
   "trackingExpiresAt": "2026-11-03T12:00:00Z"
 }
 ```
+
+`deliveryCode`: 6 números para confirmar a entrega (ADR-0067), do aceite até a entrega; `null` antes, depois, na retirada e com a chave desligada.
 
 - `status` (ADR-0047 item 7): `AWAITING_PAYMENT` (Fase 2), `AWAITING_ACCEPTANCE`, `REJECTED`, `EXPIRED`, `WITHDRAWN`, `CONFIRMED` (aceito, produção `OPEN`), `IN_PREPARATION`, `READY_FOR_DELIVERY`, `READY_FOR_PICKUP`, `OUT_FOR_DELIVERY`, `DELIVERED`, `PICKED_UP`, `CANCELED`. Um pedido que volta de `COMPLETED` para `IN_PROGRESS` volta a `IN_PREPARATION`. Prazo de aceite vencido antes de o job rodar já aparece como `EXPIRED`.
 - `timeline[].step`: `SUBMITTED`, `ACCEPTED`, `IN_PREPARATION`, `READY`, `OUT_FOR_DELIVERY`, `DELIVERED`, `PICKED_UP`, `REJECTED`, `EXPIRED`, `WITHDRAWN`, `CANCELED`, em ordem de horário.

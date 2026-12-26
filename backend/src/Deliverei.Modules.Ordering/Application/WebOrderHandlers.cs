@@ -114,15 +114,26 @@ internal sealed class ChangeFulfillmentHandler(
     IConcurrencyContext concurrency,
     IBusinessDayReader businessDays,
     IPermissionChecker permissions,
+    DeliveryCodeGate codes,
     IAuditWriter audit,
     OrderDtoBuilder dtos,
-    TimeProvider time) : ICommandHandler<ChangeFulfillmentCommand, OrderDto>
+    TimeProvider time) : ICommandHandler<ChangeFulfillmentCommand, AuthOutcome<OrderDto>>
 {
-    public async Task<OrderDto> HandleAsync(ChangeFulfillmentCommand command, CancellationToken cancellationToken)
+    public async Task<AuthOutcome<OrderDto>> HandleAsync(ChangeFulfillmentCommand command, CancellationToken cancellationToken)
     {
+        var to = command.Request.FulfillmentStatus;
+        if (to == FulfillmentStatus.Delivered)
+        {
+            await codes.LockAsync(command.OrderId, cancellationToken);
+        }
+
         var order = await OrderRules.LoadForEditAsync(db, businessDays, concurrency, command.OrderId, cancellationToken);
         var now = time.GetUtcNow();
-        var to = command.Request.FulfillmentStatus;
+        if (to == FulfillmentStatus.Delivered
+            && await codes.CheckAsync(order, command.Request.DeliveryCode, command.Request.SkipCodeReason, cancellationToken) is { } refused)
+        {
+            return refused.As<OrderDto>();
+        }
 
         var leaving = (order.FulfillmentStatus ?? FulfillmentStatus.Pending) == FulfillmentStatus.Pending
             && to is FulfillmentStatus.OutForDelivery or FulfillmentStatus.PickedUp;
@@ -149,7 +160,7 @@ internal sealed class ChangeFulfillmentHandler(
                 before: new { fulfillmentStatus = Text(from) }, after: new { fulfillmentStatus = Text(order.FulfillmentStatus) });
         }
 
-        return await dtos.BuildAsync(order, cancellationToken);
+        return AuthOutcome<OrderDto>.Success(await dtos.BuildAsync(order, cancellationToken));
     }
 
     private static string? Text(FulfillmentStatus? status) => status is { } s ? UpperSnakeEnumConverter<FulfillmentStatus>.ToText(s) : null;

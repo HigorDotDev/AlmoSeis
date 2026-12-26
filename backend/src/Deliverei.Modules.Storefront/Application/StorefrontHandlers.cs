@@ -191,7 +191,7 @@ internal sealed class UpdateStorefrontHandler(
             new StorefrontChanges(
                 request.PublicName, request.IsPageActive, request.IsAcceptingOrders, request.IsDeliveryEnabled, request.OffersDelivery,
                 request.OffersPickup, request.ContactPhone, request.HoursText, request.Address,
-                new DeliveryRule(delivery.FeeMode, delivery.PricePerKm, delivery.MinimumFee, StorefrontDtos.ParseKm(delivery.MaxDistanceKm)),
+                new DeliveryRule(delivery.FeeMode, delivery.PricePerKm, delivery.MinimumFee, StorefrontDtos.ParseKm(delivery.MaxDistanceKm), delivery.RequireCode),
                 request.Location),
             slugChanged,
             sellable.HasSellableItem,
@@ -229,6 +229,7 @@ internal sealed class UpdateStorefrontHandler(
         pricePerKm = s.PricePerKm?.ToString(),
         minimumDeliveryFee = s.MinimumDeliveryFee.ToString(),
         s.MaxDeliveryDistanceKm,
+        s.RequireDeliveryCode,
         hasLocation = s.Latitude is not null,
         locationConfirmed = s.IsLocationConfirmed,
     };
@@ -286,7 +287,7 @@ internal static class StorefrontDtos
             s.ContactPhone, s.HoursText,
             new StorefrontAddressDto(s.AddressStreet, s.AddressNumber, s.AddressComplement, s.AddressNeighborhood, s.AddressCity, s.AddressState, s.AddressZipCode),
             s.Latitude is { } lat && s.Longitude is { } lng ? new StorefrontLocationDto(lat, lng, s.IsLocationConfirmed) : null,
-            new StorefrontDeliveryDto(s.DeliveryFeeMode, s.PricePerKm, s.MinimumDeliveryFee, FormatKm(s.MaxDeliveryDistanceKm)),
+            new StorefrontDeliveryDto(s.DeliveryFeeMode, s.PricePerKm, s.MinimumDeliveryFee, FormatKm(s.MaxDeliveryDistanceKm), s.RequireDeliveryCode),
             new PageDeliveryStatusDto(missing.Count == 0, missing),
             status, s.UpdatedAt);
     }

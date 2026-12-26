@@ -122,6 +122,19 @@ public sealed class DeliveryQuoteFlowTests : IDisposable
         var tracking = await (await Public().GetAsync($"/api/v1/public/tracking/{placed.GetProperty("trackingToken").GetString()}", Ct)).ExpectAsync(HttpStatusCode.OK, _api);
         tracking.GetProperty("deliveryDistanceKm").GetString().ShouldBe("4.5");
         tracking.GetProperty("deliveryFee").GetString().ShouldBe("3.60");
+
+        // Aceito: o cliente vê o código de entrega; o gerente desliga na configuração e ele some na hora (ADR-0067).
+        tracking.GetProperty("deliveryCode").GetString()!.ShouldMatch("^[0-9]{6}$");
+        var config = await GetStorefront(s);
+        config.GetProperty("delivery").GetProperty("requireCode").GetBoolean().ShouldBeTrue();
+        var off = Body(Slug(config));
+        off["delivery"] = new { feeMode = "DISTANCE", pricePerKm = "0.80", minimumFee = "3.00", maxDistanceKm = "6.0", requireCode = false };
+        (await Put(s, off, config.Version())).GetProperty("delivery").GetProperty("requireCode").GetBoolean().ShouldBeFalse();
+        (await (await Public().GetAsync($"/api/v1/public/tracking/{placed.GetProperty("trackingToken").GetString()}", Ct)).ExpectAsync(HttpStatusCode.OK, _api))
+            .GetProperty("deliveryCode").ValueKind.ShouldBe(System.Text.Json.JsonValueKind.Null);
+
+        // App antigo manda o `PUT` sem o campo: a chave continua como estava.
+        (await Put(s, Body(Slug(config), number: "125"), config.Version() + 1)).GetProperty("delivery").GetProperty("requireCode").GetBoolean().ShouldBeFalse();
     }
 
     [Fact]

@@ -10,6 +10,7 @@ using Deliverei.Modules.Identity.Contracts;
 using Deliverei.Modules.Ordering.Contracts;
 using Deliverei.Modules.Ordering.Domain;
 using Deliverei.Modules.Catalog.Contracts;
+using Deliverei.Modules.Storefront.Contracts;
 using Deliverei.SharedKernel.Application;
 using Deliverei.SharedKernel.Domain;
 using Deliverei.SharedKernel.Errors;
@@ -406,7 +407,7 @@ internal sealed class OrderCurrentReader(IQueryHandler<GetOrderQuery, OrderDto> 
 /// GET /orders: padrão = expediente aberto; `allDays` ignora o expediente. Mais recentes primeiro (id UUID v7).
 /// `acceptanceStatus` (padrão `ACCEPTED`): a lista comum nunca mistura pedido do site não aceito (ADR-0046 item 4);
 /// a faixa "Novos do site" usa `acceptanceStatus=AWAITING_ACCEPTANCE`.
-internal sealed class ListOrdersQueryHandler(AppDbContext db, IBusinessDayReader businessDays, AlertCounter alerts)
+internal sealed class ListOrdersQueryHandler(AppDbContext db, IBusinessDayReader businessDays, AlertCounter alerts, IDeliveryCodePolicy codes)
     : IQueryHandler<ListOrdersQuery, PageDto<OrderSummaryDto>>
 {
     public async Task<PageDto<OrderSummaryDto>> HandleAsync(ListOrdersQuery query, CancellationToken cancellationToken)
@@ -487,6 +488,10 @@ internal sealed class ListOrdersQueryHandler(AppDbContext db, IBusinessDayReader
                 o.Id, o.Version, o.OrderNumber, o.BusinessDate, o.OrderType, o.Origin, o.FulfillmentType, o.CustomerName, o.TableLabel, o.TabNumber,
                 o.TotalAmount, o.PaidAmount, o.IsPaid, o.ProductionStatus, o.CancellationStatus, o.CreatedAt,
                 o.AcceptanceStatus, o.AcceptanceDeadline, o.FulfillmentStatus, o.ExpectedPaymentMethod, o.ChangeFor,
+                // O mesmo que `Order.AwaitsDeliveryCode`, em SQL; o código em si não sai do banco.
+                AwaitsDeliveryCode = o.DeliveryCode != null && o.FulfillmentType == FulfillmentType.Delivery
+                    && o.AcceptanceStatus == AcceptanceStatus.Accepted && o.CancellationStatus == CancellationStatus.Active
+                    && o.FulfillmentStatus != FulfillmentStatus.Delivered,
                 // Unidades do primeiro nível, como no `OrderAwaitingAcceptance` (ADR-0058 item 14): um combo conta 1,
                 // não 1 + partes + adicionais.
                 ItemCount = o.Items.Where(i => i.Status == LineStatus.Active && i.ParentOrderItemId == null).Sum(i => (int?)i.Quantity) ?? 0,
@@ -495,13 +500,14 @@ internal sealed class ListOrdersQueryHandler(AppDbContext db, IBusinessDayReader
 
         var page = rows.Take(query.Limit).ToList();
         var counts = await alerts.CountForOrdersAsync(page.Select(r => r.Id).ToList(), cancellationToken);
+        var requireCode = page.Any(r => r.AwaitsDeliveryCode) && await codes.IsRequiredAsync(cancellationToken);
         var items = page
             .Select(r => new OrderSummaryDto(
                 r.Id, r.Version, r.OrderNumber, r.BusinessDate, r.OrderType, r.Origin, r.FulfillmentType, r.CustomerName, r.TableLabel, r.TabNumber,
                 r.TotalAmount, r.PaidAmount, r.TotalAmount - r.PaidAmount, r.IsPaid, r.ProductionStatus, r.CancellationStatus,
                 r.AcceptanceStatus, r.AcceptanceDeadline, r.FulfillmentStatus,
                 Order.IsReadyForPickupRule(r.FulfillmentType, r.ProductionStatus, r.FulfillmentStatus), r.ExpectedPaymentMethod, r.ChangeFor,
-                Order.ChangeForBelowTotalRule(r.ChangeFor, r.TotalAmount), r.ItemCount,
+                Order.ChangeForBelowTotalRule(r.ChangeFor, r.TotalAmount), requireCode && r.AwaitsDeliveryCode, r.ItemCount,
                 counts.GetValueOrDefault(r.Id), r.CreatedAt))
             .ToList();
         return new PageDto<OrderSummaryDto>(items, rows.Count > query.Limit ? Paging.EncodeCursor(items[^1].Id) : null);
@@ -510,7 +516,7 @@ internal sealed class ListOrdersQueryHandler(AppDbContext db, IBusinessDayReader
 
 /// GET /production/orders: MARMITA e PF aceitos e ativos do expediente aberto, do mais antigo ao mais novo (RN-007.4/7.5).
 /// A ordem é a do aceite: para a cozinha, o pedido do site nasce no aceite (ADR-0046 item 7); no app, aceite = criação.
-internal sealed class GetProductionBoardQueryHandler(AppDbContext db, IBusinessDayReader businessDays, AlertCounter alerts)
+internal sealed class GetProductionBoardQueryHandler(AppDbContext db, IBusinessDayReader businessDays, AlertCounter alerts, IDeliveryCodePolicy codes)
     : IQueryHandler<GetProductionBoardQuery, ProductionBoardDto>
 {
     public async Task<ProductionBoardDto> HandleAsync(GetProductionBoardQuery query, CancellationToken cancellationToken)
@@ -524,6 +530,8 @@ internal sealed class GetProductionBoardQueryHandler(AppDbContext db, IBusinessD
             .ToListAsync(cancellationToken);
         var counts = await alerts.CountForOrdersAsync(orders.Select(o => o.Id).ToList(), cancellationToken);
 
+        var requireCode = orders.Any(o => o.AwaitsDeliveryCode) && await codes.IsRequiredAsync(cancellationToken);
+
         var board = orders.Select(o =>
         {
             var active = o.Items.Where(i => i.Status == LineStatus.Active).ToList();
@@ -534,7 +542,7 @@ internal sealed class GetProductionBoardQueryHandler(AppDbContext db, IBusinessD
                     .ToList();
             return (Status: o.ProductionStatus!.Value, Dto: new ProductionOrderDto(
                 o.Id, o.Version, o.OrderNumber!.Value, o.OrderType, o.Origin, o.FulfillmentType, o.FulfillmentStatus, o.Label, o.Notes, o.IsPaid,
-                o.CreatedAt, o.AcceptedAt ?? o.CreatedAt, items, counts.GetValueOrDefault(o.Id)));
+                o.CreatedAt, o.AcceptedAt ?? o.CreatedAt, requireCode && o.AwaitsDeliveryCode, items, counts.GetValueOrDefault(o.Id)));
         }).ToList();
 
         var groups = Enum.GetValues<ProductionStatus>().ToDictionary(

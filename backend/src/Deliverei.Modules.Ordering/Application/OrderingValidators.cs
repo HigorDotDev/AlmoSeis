@@ -311,10 +311,25 @@ internal sealed class RejectOrderRequestValidator : AbstractValidator<RejectOrde
     }
 }
 
+internal static class DeliveryCodeFormat
+{
+    public const string Message = "O código tem 6 números.";
+
+    public static bool IsValid(string? code) => code is null || (code.Length == 6 && code.All(char.IsAsciiDigit));
+}
+
+internal sealed class CompleteDeliveryRequestValidator : AbstractValidator<CompleteDeliveryRequest>
+{
+    public CompleteDeliveryRequestValidator() =>
+        RuleFor(x => x.DeliveryCode).Must(DeliveryCodeFormat.IsValid).WithMessage(DeliveryCodeFormat.Message);
+}
+
 internal sealed class ChangeFulfillmentRequestValidator : AbstractValidator<ChangeFulfillmentRequest>
 {
     public ChangeFulfillmentRequestValidator()
     {
+        RuleFor(x => x.DeliveryCode).Must(DeliveryCodeFormat.IsValid).WithMessage(DeliveryCodeFormat.Message);
+        RuleFor(x => x.SkipCodeReason).Must(r => r is null || r.Trim().Length is >= 3 and <= 200).WithMessage("Escreva o motivo, de 3 a 200 letras.");
         RuleFor(x => x.FulfillmentStatus).IsInEnum();
     }
 }

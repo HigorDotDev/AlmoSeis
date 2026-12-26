@@ -65,7 +65,9 @@ public sealed record StorefrontLocationDto(decimal Latitude, decimal Longitude, 
 public sealed record PageDeliveryStatusDto(bool Available, IReadOnlyList<PageDeliveryRequirement> Missing);
 
 /// Regra da taxa da página (ADR-0048). `maxDistanceKm` com uma casa ("6.0"), como a distância mostrada ao cliente.
-public sealed record StorefrontDeliveryDto(DeliveryFeeMode FeeMode, Money? PricePerKm, Money MinimumFee, string? MaxDistanceKm);
+/// `requireCode`: o cliente confirma a entrega com o código de 6 números (ADR-0067). Ausente no `PUT` = não muda.
+public sealed record StorefrontDeliveryDto(
+    DeliveryFeeMode FeeMode, Money? PricePerKm, Money MinimumFee, string? MaxDistanceKm, bool? RequireCode = null);
 
 public sealed record StorefrontDto(
     int Version,
@@ -296,7 +298,8 @@ public sealed record StorefrontOrderingContext(
     DateOnly? BusinessDate,
     string TimeZone,
     int SettingsVersion = 0,
-    IReadOnlyList<StoreSection>? Sections = null)
+    IReadOnlyList<StoreSection>? Sections = null,
+    bool RequiresDeliveryCode = false)
 {
     /// O que a página vende (sem a informação, só a marmita, como antes do EP-003).
     public IReadOnlyList<StoreSection> OfferedSections => Sections ?? [StoreSection.Marmita];
@@ -308,6 +311,12 @@ public interface IStorefrontGate
 
     /// Cardápio da página na data (o mesmo do `GET /public/stores/{slug}`): o envio confere o carrinho contra ele.
     Task<PublicMenuDto?> GetMenuAsync(DateOnly businessDate, CancellationToken cancellationToken);
+}
+
+/// Chave do código de entrega (ADR-0067 item 11), lida a cada uso: ligar e desligar vale na hora.
+public interface IDeliveryCodePolicy
+{
+    Task<bool> IsRequiredAsync(CancellationToken cancellationToken);
 }
 
 /// Slug → tenant, antes de o tenant ser conhecido (ADR-0045 item 4). `CurrentSlug` diferente de `Slug` = slug antigo

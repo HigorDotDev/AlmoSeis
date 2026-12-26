@@ -511,6 +511,27 @@ legend {
   background: var(--primary);
 }
 
+.delivery-code {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 2px solid var(--primary);
+  border-radius: var(--radius);
+  text-align: center;
+}
+.delivery-code p {
+  margin: 0;
+}
+.delivery-code-label {
+  font-weight: 700;
+}
+.delivery-code .delivery-code-number {
+  margin: 0.25rem 0;
+  font-size: 2.75rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
 .status-title {
   font-size: 1.375rem;
   margin-bottom: 0.25rem;

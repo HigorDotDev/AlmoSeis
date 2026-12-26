@@ -365,6 +365,23 @@ describe('atendimento [M] (ADR-0046 item 18)', () => {
     expect(writes[0]!.body).toEqual({ fulfillmentStatus: 'OUT_FOR_DELIVERY', completeProduction: false });
   });
 
+  it('"Entregue" com código: o gerente pode concluir sem ele, com motivo (ADR-0067)', async () => {
+    signIn(['orders.view', 'orders.fulfillment.update', 'deliveries.skip-code']);
+    writeHandler = () => json(200, { ...accepted, id: 'o1', version: 5, fulfillmentStatus: 'DELIVERED' });
+    await renderWith(<FulfillmentActions order={{ ...delivery, fulfillmentStatus: 'OUT_FOR_DELIVERY', productionStatus: 'COMPLETED', requiresDeliveryCode: true }} />);
+    await fireEvent.press(screen.getByTestId('fulfillment-DELIVERED'));
+    expect(screen.getByTestId('delivery-code')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Concluir sem o código'));
+    await fireEvent.press(screen.getByTestId('confirm-button'));
+    expect(screen.getByText('Escreva o motivo.')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Por que concluir sem o código?'), ' Cliente sem celular ');
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('confirm-button'));
+    });
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]!.body).toEqual({ fulfillmentStatus: 'DELIVERED', completeProduction: false, skipCodeReason: 'Cliente sem celular' });
+  });
+
   it('sem production.update e com a produção aberta: espera a cozinha', async () => {
     signIn(['orders.view', 'orders.fulfillment.update']);
     await renderWith(<FulfillmentActions order={{ ...delivery, productionStatus: 'OPEN' }} />);

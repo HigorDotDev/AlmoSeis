@@ -42,6 +42,9 @@ internal sealed class StorefrontSettings : AggregateRoot, ITenantOwned
     public Money? PricePerKm { get; private set; }
     public Money MinimumDeliveryFee { get; private set; } = Money.Zero;
     public decimal? MaxDeliveryDistanceKm { get; private set; }
+
+    /// Entrega de pedido do site só conclui com o código do cliente (ADR-0067). Nasce ligado.
+    public bool RequireDeliveryCode { get; private set; } = true;
     public DateTimeOffset UpdatedAt { get; private set; }
 
     public bool HasCompleteAddress =>
@@ -101,6 +104,7 @@ internal sealed class StorefrontSettings : AggregateRoot, ITenantOwned
         PricePerKm = changes.Delivery.PricePerKm;
         MinimumDeliveryFee = changes.Delivery.MinimumFee;
         MaxDeliveryDistanceKm = changes.Delivery.MaxDistanceKm;
+        RequireDeliveryCode = changes.Delivery.RequireCode ?? RequireDeliveryCode;
 
         if (changes.IsPageActive)
         {
@@ -212,6 +216,7 @@ internal sealed class StorefrontSettings : AggregateRoot, ITenantOwned
         PublicName, IsPageActive, IsAcceptingOrders, IsDeliveryEnabled, OffersDelivery, OffersPickup, ContactPhone, HoursText,
         AddressStreet, AddressNumber, AddressComplement, AddressNeighborhood, AddressCity, AddressState, AddressZipCode,
         Latitude, Longitude, LocationConfirmedAt, DeliveryFeeMode, PricePerKm, MinimumDeliveryFee, MaxDeliveryDistanceKm,
+        RequireDeliveryCode,
     }.Select(v => Convert.ToString(v, CultureInfo.InvariantCulture)));
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
@@ -235,7 +240,7 @@ internal sealed record StorefrontChanges(
     DeliveryRule Delivery,
     StorefrontLocationDto? Location = null);
 
-internal sealed record DeliveryRule(DeliveryFeeMode FeeMode, Money? PricePerKm, Money MinimumFee, decimal? MaxDistanceKm);
+internal sealed record DeliveryRule(DeliveryFeeMode FeeMode, Money? PricePerKm, Money MinimumFee, decimal? MaxDistanceKm, bool? RequireCode = null);
 
 /// Linha de `store_slugs` (ADR-0045 item 4). Tabela de plataforma: leitura aberta, escrita só no tenant da sessão.
 internal sealed class StoreSlug : ITenantOwned

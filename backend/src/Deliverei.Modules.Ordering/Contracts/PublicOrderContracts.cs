@@ -205,6 +205,7 @@ public sealed record WebOrderTrackingDto(
     ExpectedPaymentMethod? ExpectedPaymentMethod,
     Money? ChangeFor,
     bool ChangedByStore,
+    string? DeliveryCode,
     DateTimeOffset TrackingExpiresAt)
 {
     /// `ETag` do acompanhamento (ADR-0047 item 8): a versão do pedido não basta, porque o `status` também muda sozinho

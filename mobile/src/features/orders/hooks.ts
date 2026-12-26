@@ -1,7 +1,7 @@
 /** Pedidos, produção e alertas (06 §6.9). */
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
-import { critical, versioned } from '@/api/critical';
+import { critical, versioned, type DeliveryProof } from '@/api/critical';
 import type { ApiError } from '@/api/errors';
 import { ordersApi } from '@/api/endpoints/orders';
 import { qk } from '@/api/queryKeys';
@@ -328,8 +328,8 @@ export function useRejectOrder(orderId: string, onRejectedOk?: (order: Order) =>
  */
 export function useSetFulfillment(orderId: string, orderNumber: number | null) {
   const client = useQueryClient();
-  return useCriticalMutation<{ to: FulfillmentStatus; completeProduction: boolean; version: number }, Order>({
-    request: (v) => versioned.setFulfillment(orderId, v.to, v.completeProduction, v.version),
+  return useCriticalMutation<{ to: FulfillmentStatus; completeProduction: boolean; version: number; proof?: DeliveryProof }, Order>({
+    request: (v) => versioned.setFulfillment(orderId, v.to, v.completeProduction, v.version, v.proof),
     describe: (v) => `${v.completeProduction ? 'Concluir e marcar ' : ''}${fulfillmentStatusNames[v.to]} — pedido ${orderNumberLabel(orderNumber)}`,
     idempotent: false,
     onConfirmed: (o) => setOrderInCache(client, o),

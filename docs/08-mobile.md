@@ -459,7 +459,7 @@ Os problemas aparecem depois do primeiro "Registrar" e são recalculados a cada 
 
 ### Aba Entregas — `(tabs)/entregas` (ADR-0067)
 
-Única aba do entregador. `GET /deliveries`, a cada 30 s e a cada evento do grupo `deliveries`. Duas seções: **Saiu para entrega** e **Prontos, esperando sair**. No card: número e nome, endereço, itens, observação, "Cobrar R$ 55,00 · Dinheiro" (ou "Já está pago. Não cobre nada."), o troco a levar, **Ver no mapa** (abre o app de mapas com a rua, o número, o bairro, a cidade e o CEP) e **Ligar**. **Entregue** só no que saiu, com confirmação e `If-Match`, só com internet. Sem `orders.view`, o cabeçalho não mostra o expediente e o app não consulta `/business-days/current` nem `/tenant/settings`. Avisos com som: pedido pronto e saiu para entrega; o toque abre a aba.
+Única aba do entregador. `GET /deliveries`, a cada 30 s e a cada evento do grupo `deliveries`. Duas seções: **Saiu para entrega** e **Prontos, esperando sair**. No card: número e nome, endereço, itens, observação, "Cobrar R$ 55,00 · Dinheiro" (ou "Já está pago. Não cobre nada."), o troco a levar, **Ver no mapa** (abre o app de mapas com a rua, o número, o bairro, a cidade e o CEP) e **Ligar**. **Entregue** só no que saiu, com confirmação e `If-Match`, só com internet. Sem `orders.view`, o cabeçalho não mostra o expediente e o app não consulta `/business-days/current` nem `/tenant/settings`. Pedido do site com `requiresCode`: a confirmação pede o **Código de entrega** (6 números) e continua aberta quando ele está errado. O mesmo campo aparece no "Entregue" do detalhe e dos cards; gerente e proprietário têm ali **Concluir sem o código**, com motivo. A chave fica em Página de pedidos → Entrega. Avisos com som: pedido pronto e saiu para entrega; o toque abre a aba.
 
 ### Aba Delivery — `(tabs)/delivery` (EP-003 fatia 4, ADR-0059 itens 10 a 12, RF-315)
 
@@ -719,6 +719,8 @@ Segue o fluxo do PF (ADR-0058 item 5), com itens **só do cardápio fixo** e pre
 | `OrderNotAwaitingAcceptance` | Pela extensão `acceptanceStatus`: "Este pedido do site já foi aceito." / "…já foi recusado." / "O cliente desistiu deste pedido." / "O prazo acabou, o pedido expirou." |
 | `WebOrderExpired` | "O prazo acabou, o pedido expirou." |
 | `TabNumberInUse` | O `detail`: "A comanda 2 já está em uso no pedido #12." |
+| `DeliveryCodeRequired` / `DeliveryCodeLocked` | "Este pedido pede o código de entrega. Peça ao cliente os 6 números." / "Muitas tentativas com o código errado. Só o gerente ou o proprietário pode concluir esta entrega." |
+| `DeliveryCodeInvalid` | "Código incorreto. Restam 4 tentativas." |
 | `OrderAlreadyDispatched` | "Este pedido já saiu (ou foi retirado). Para incluir itens, crie outro pedido." |
 | `ProductionNotCompleted` | "A cozinha ainda não concluiu este pedido. Use "Concluir e marcar" ou espere a conclusão." |
 | `TooManyRequests` | "Muitas tentativas. Aguarde {Retry-After} s." |

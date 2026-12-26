@@ -40,6 +40,7 @@ export type Permission =
   | 'orders.fulfillment.update'
   /** Entregador (ADR-0067): `GET /deliveries` e marcar "Entregue". */
   | 'deliveries.complete'
+  | 'deliveries.skip-code'
   | 'production.view'
   | 'production.update'
   | 'payments.register'
@@ -1034,6 +1035,8 @@ export interface Order {
   expiredAt: Instant | null;
   withdrawnAt: Instant | null;
   fulfillmentStatus: FulfillmentStatus | null;
+  /** Falta o código do cliente para marcar "Entregue" (ADR-0067). O código em si nunca vem. */
+  requiresDeliveryCode?: boolean;
   fulfillmentStatusChangedAt: Instant | null;
   outForDeliveryAt: Instant | null;
   deliveredAt: Instant | null;
@@ -1076,6 +1079,8 @@ export interface Delivery {
   amountDue: MoneyString;
   expectedPaymentMethod: PaymentMethod | null;
   changeFor: MoneyString | null;
+  /** Pedido do site: "Entregue" pede o código do cliente. */
+  requiresCode?: boolean;
 }
 
 export interface OrderSummary {
@@ -1099,6 +1104,7 @@ export interface OrderSummary {
   acceptanceDeadline: Instant | null;
   fulfillmentStatus: FulfillmentStatus | null;
   isReadyForPickup: boolean;
+  requiresDeliveryCode?: boolean;
   /** EP-003 fatia 4: também no resumo, para o card do delivery. Uma API anterior pode não mandar. */
   expectedPaymentMethod?: PaymentMethod | null;
   changeFor?: MoneyString | null;
@@ -1256,6 +1262,7 @@ export interface ProductionOrder {
   createdAt: Instant;
   /** O painel ordena pelo aceite (no app, igual a `createdAt`). */
   acceptedAt: Instant;
+  requiresDeliveryCode?: boolean;
   items: ProductionItem[];
   pendingAlertCount: number;
 }
@@ -1518,6 +1525,8 @@ export interface StorefrontDelivery {
   pricePerKm: MoneyString | null;
   minimumFee: MoneyString;
   maxDistanceKm: string | null;
+  /** Entrega do site só conclui com o código do cliente (ADR-0067). */
+  requireCode?: boolean;
 }
 
 export interface Storefront {

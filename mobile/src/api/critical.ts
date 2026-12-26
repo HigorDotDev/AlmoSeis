@@ -84,6 +84,12 @@ export const critical = {
 };
 
 /** Escritas só [M] (If-Match, sem Idempotency-Key): passam por `useCriticalMutation` com `idempotent: false`. */
+/** Confirmação da entrega do site (ADR-0067): o código do cliente ou, para gerente e proprietário, o motivo de concluir sem ele. */
+export interface DeliveryProof {
+  deliveryCode?: string;
+  skipCodeReason?: string;
+}
+
 export const versioned = {
   updateOrder: (orderId: Uuid, body: UpdateOrderBody, version: number): CriticalRequest => ({
     method: 'PATCH',
@@ -127,17 +133,17 @@ export const versioned = {
     ifMatch: version,
   }),
   /** Atendimento de entrega/retirada (ADR-0046 item 18): só [M]. `completeProduction` exige também `production.update`. */
-  setFulfillment: (orderId: Uuid, fulfillmentStatus: FulfillmentStatus, completeProduction: boolean, version: number): CriticalRequest => ({
+  setFulfillment: (orderId: Uuid, fulfillmentStatus: FulfillmentStatus, completeProduction: boolean, version: number, proof: DeliveryProof = {}): CriticalRequest => ({
     method: 'PATCH',
     path: `/orders/${orderId}/fulfillment`,
-    body: { fulfillmentStatus, completeProduction },
+    body: { fulfillmentStatus, completeProduction, ...proof },
     ifMatch: version,
   }),
   /** Entregador (ADR-0067): `OUT_FOR_DELIVERY` → `DELIVERED`. */
-  completeDelivery: (orderId: Uuid, version: number): CriticalRequest => ({
+  completeDelivery: (orderId: Uuid, version: number, deliveryCode?: string): CriticalRequest => ({
     method: 'POST',
     path: `/deliveries/${orderId}/complete`,
-    body: {},
+    body: deliveryCode ? { deliveryCode } : {},
     ifMatch: version,
   }),
 };

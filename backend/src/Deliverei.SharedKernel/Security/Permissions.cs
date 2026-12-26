@@ -24,6 +24,9 @@ public static class Permissions
     {
         /// Entregador (ADR-0067): ver as entregas do expediente e marcar "Entregue". Não dá acesso aos pedidos.
         public const string Complete = "deliveries.complete";
+
+        /// Concluir a entrega sem o código do cliente, com motivo (ADR-0067 item 10): gerente e proprietário.
+        public const string SkipCode = "deliveries.skip-code";
     }
 
     public static class Production
@@ -69,7 +72,7 @@ public static class Permissions
     public static IReadOnlyList<string> All { get; } =
     [
         Orders.View, Orders.Create, Orders.Edit, Orders.Cancel, Orders.EditDeliveryFee, Orders.Accept, Orders.UpdateFulfillment,
-        Deliveries.Complete,
+        Deliveries.Complete, Deliveries.SkipCode,
         Production.View, Production.Update,
         Payments.Register, Payments.Reverse,
         Cash.Open, Cash.Movement,

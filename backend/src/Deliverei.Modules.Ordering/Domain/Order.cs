@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Deliverei.Modules.Ordering.Contracts;
 using Deliverei.Modules.Catalog.Contracts;
@@ -77,6 +79,18 @@ internal sealed class Order : AggregateRoot, ITenantOwned, ISyncTracked
     public DateTimeOffset? WithdrawnAt { get; private set; }
     public FulfillmentStatus? FulfillmentStatus { get; private set; }
     public DateTimeOffset? FulfillmentStatusChangedAt { get; private set; }
+
+    /// Código de entrega (ADR-0067): só o cliente vê, no acompanhamento. Nunca vai para o app, a auditoria nem os eventos.
+    /// Todo pedido do site nasce com um, porque a retirada pode virar entrega; nulo no pedido do app e nos anteriores.
+    public string? DeliveryCode { get; private set; }
+
+    /// Códigos errados já digitados. Muda por SQL, sem subir a versão do pedido (`DeliveryCodeGate`).
+    public int DeliveryCodeAttempts { get; private set; }
+
+    /// Falta confirmar a entrega com o código, se a chave da página estiver ligada.
+    public bool AwaitsDeliveryCode => DeliveryCode is not null && FulfillmentType == FulfillmentType.Delivery
+        && IsAccepted && CancellationStatus == CancellationStatus.Active
+        && FulfillmentStatus != Contracts.FulfillmentStatus.Delivered;
     public DateTimeOffset? OutForDeliveryAt { get; private set; }
     public DateTimeOffset? DeliveredAt { get; private set; }
     public DateTimeOffset? PickedUpAt { get; private set; }
@@ -241,6 +255,7 @@ internal sealed class Order : AggregateRoot, ITenantOwned, ISyncTracked
             ExpectedPaymentMethod = extras?.ExpectedPaymentMethod,
             ChangeFor = extras?.ChangeFor,
             RiskFlag = extras?.RiskFlag,
+            DeliveryCode = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture),
             CreatedByEmployeeId = null,
             CreatedAt = now,
             UpdatedAt = now,
@@ -918,6 +933,7 @@ internal sealed class Order : AggregateRoot, ITenantOwned, ISyncTracked
         CustomerName = anonymizedName;
         CustomerPhone = null;
         DeliveryAddress = address;
+        DeliveryCode = null;
         Changed(now);
     }
 

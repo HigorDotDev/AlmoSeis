@@ -21,6 +21,7 @@ public static class OrderingModule
         services.AddScoped<CustomerByPhone>();
         services.AddScoped<OrderNumberGenerator>();
         services.AddScoped<OrderDtoBuilder>();
+        services.AddScoped<DeliveryCodeGate>();
         services.AddScoped<CustomerDtoBuilder>();
         services.AddScoped<AlertCounter>();
         services.AddScoped<IProductUsageCheck, OrderProductUsageCheck>();

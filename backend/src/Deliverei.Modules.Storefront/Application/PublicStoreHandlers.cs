@@ -61,11 +61,18 @@ internal sealed class StorefrontGate(
         return new StorefrontOrderingContext(
             storeStatus, slug, settings.PublicName, settings.ContactPhone, settings.PublicAddress,
             settings.OffersPickup, settings.IsDeliveryAvailableOnPage(maps.IsConfigured), date, await calendar.TimeZoneAsync(cancellationToken), settings.Version,
-            StoreSections.For([.. await modules.GetAsync(cancellationToken)]));
+            StoreSections.For([.. await modules.GetAsync(cancellationToken)]),
+            settings.RequireDeliveryCode);
     }
 
     public Task<PublicMenuDto?> GetMenuAsync(DateOnly businessDate, CancellationToken cancellationToken) =>
         menus.BuildAsync(businessDate, cancellationToken);
+}
+
+internal sealed class DeliveryCodePolicy(AppDbContext db, ITenantContext tenant) : IDeliveryCodePolicy
+{
+    public Task<bool> IsRequiredAsync(CancellationToken cancellationToken) =>
+        db.Set<StorefrontSettings>().Where(s => s.Id == tenant.TenantId).Select(s => s.RequireDeliveryCode).SingleOrDefaultAsync(cancellationToken);
 }
 
 /// Cardápio da página (ADR-0044 item 5, RF-202): o `DAILY` de `MARMITA` da data do expediente aberto, tamanhos ativos

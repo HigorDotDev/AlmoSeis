@@ -26,6 +26,7 @@ public static class StorefrontModule
         services.AddScoped<PublicFixedMenuBuilder>();
         services.AddScoped<StorefrontActivation>();
         services.AddScoped<IStorefrontGate, StorefrontGate>();
+        services.AddScoped<IDeliveryCodePolicy, DeliveryCodePolicy>();
         services.AddScoped<IStoreSlugResolver, StoreSlugResolver>();
         services.AddScoped<ITenantCreatedListener, StorefrontProvisioner>();
 

@@ -73,6 +73,79 @@ public sealed class CourierFlowTests(PostgresFixture db) : IDisposable
         (await waiter.GetAsync("/api/v1/closing/current", Ct)).StatusCode.ShouldBeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
     }
 
+    /// O código só existe no acompanhamento; no app, só o aviso de que o pedido pede um. O entregador erra 5 vezes, trava,
+    /// e só quem pode conclui sem ele, com motivo (ADR-0067 itens 7 a 11).
+    [Fact]
+    public async Task Site_delivery_needs_the_customer_code()
+    {
+        var s = await OrderingScenario.CreateAsync(_api, db);
+        var courier = _api.Authenticated(await _api.EmployeeTokenAsync(db, s.Owner, "COURIER"));
+        var kitchen = _api.Authenticated(await _api.EmployeeTokenAsync(db, s.Owner, "KITCHEN"));
+        var first = await DispatchedWebOrderAsync(s);
+        var second = await DispatchedWebOrderAsync(s);
+
+        (await Deliveries(courier)).EnumerateArray().ShouldAllBe(d => d.GetProperty("requiresCode").GetBoolean());
+        var raw = await (await s.Client.GetAsync($"/api/v1/orders/{first.Id}", Ct)).Content.ReadAsStringAsync(Ct);
+        raw.ShouldContain("\"requiresDeliveryCode\":true");
+        raw.ShouldNotContain($"\"{first.Code}\"");
+
+        (await Complete(courier, first, null, HttpStatusCode.UnprocessableEntity)).GetProperty("errorCode").GetString().ShouldBe("DeliveryCodeRequired");
+        (await Complete(courier, first, "12a", HttpStatusCode.UnprocessableEntity)).GetProperty("errorCode").GetString().ShouldBe("ValidationFailed");
+        var wrong = await Complete(courier, first, Wrong(first.Code), HttpStatusCode.UnprocessableEntity);
+        wrong.GetProperty("errorCode").GetString().ShouldBe("DeliveryCodeInvalid");
+        wrong.GetProperty("attemptsLeft").GetInt32().ShouldBe(4);
+        // O erro não sobe a versão: o entregador tenta de novo na mesma tela.
+        (await courier.SendJsonAsync(HttpMethod.Post, $"/api/v1/deliveries/{first.Id}/complete", new { deliveryCode = first.Code }, first.Version))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await s.GetOrderAsync(first.Id)).GetProperty("requiresDeliveryCode").GetBoolean().ShouldBeFalse();
+
+        // Palpites ao mesmo tempo não passam do limite, e o quinto erro trava até para o código certo.
+        var guesses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ =>
+            courier.SendJsonAsync(HttpMethod.Post, $"/api/v1/deliveries/{second.Id}/complete", new { deliveryCode = Wrong(second.Code) }, second.Version)));
+        guesses.Count(g => g.StatusCode == HttpStatusCode.UnprocessableEntity).ShouldBe(4);
+        guesses.Count(g => g.StatusCode == HttpStatusCode.Conflict).ShouldBe(4);
+        (await Complete(courier, second, second.Code, HttpStatusCode.Conflict)).GetProperty("errorCode").GetString().ShouldBe("DeliveryCodeLocked");
+
+        var skip = new { fulfillmentStatus = "DELIVERED", completeProduction = false, skipCodeReason = "Cliente sem celular" };
+        (await Expect(kitchen, $"/api/v1/orders/{second.Id}/fulfillment", HttpMethod.Patch, skip, second.Version, HttpStatusCode.Forbidden))
+            .GetProperty("permission").GetString().ShouldBe("deliveries.skip-code");
+        await Expect(s.Client, $"/api/v1/orders/{second.Id}/fulfillment", HttpMethod.Patch, skip, second.Version, HttpStatusCode.OK);
+        (await s.ScalarAsync<string>("SELECT after->>'reason' FROM audit_logs WHERE tenant_id = @t AND operation_type = 'DeliveryCodeSkipped'"))
+            .ShouldBe("Cliente sem celular");
+        (await s.ScalarAsync<long>("SELECT count(*) FROM audit_logs WHERE tenant_id = @t AND operation_type = 'DeliveryCodeLocked'")).ShouldBe(1);
+    }
+
+    /// Desligar vale na hora para o pedido em andamento.
+    [Fact]
+    public async Task Turning_the_code_off_applies_to_orders_in_progress()
+    {
+        var s = await OrderingScenario.CreateAsync(_api, db);
+        var courier = _api.Authenticated(await _api.EmployeeTokenAsync(db, s.Owner, "COURIER"));
+        var order = await DispatchedWebOrderAsync(s);
+        await s.SqlAsync("UPDATE storefront_settings SET require_delivery_code = false WHERE tenant_id = @t");
+
+        (await Deliveries(courier)).EnumerateArray().Single().GetProperty("requiresCode").GetBoolean().ShouldBeFalse();
+        (await courier.SendJsonAsync(HttpMethod.Post, $"/api/v1/deliveries/{order.Id}/complete", new { }, order.Version)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    private sealed record WebDelivery(Guid Id, int Version, string Code);
+
+    private static string Wrong(string code) => (code[0] == '9' ? '0' : '9') + code[1..];
+
+    private async Task<WebDelivery> DispatchedWebOrderAsync(OrderingScenario s)
+    {
+        var id = await s.SubmitWebOrderAsync();
+        await (await s.Client.SendWithKeyAsync(HttpMethod.Post, $"/api/v1/orders/{id}/accept", new { estimatedReadyMinutes = (int?)null }, 1))
+            .ExpectAsync(HttpStatusCode.OK, _api);
+        var dispatched = await Expect(s.Client, $"/api/v1/orders/{id}/fulfillment", HttpMethod.Patch,
+            new { fulfillmentStatus = "OUT_FOR_DELIVERY", completeProduction = true }, 2, HttpStatusCode.OK);
+        var code = await s.ScalarAsync<string>("SELECT delivery_code::text FROM orders WHERE id = @o AND tenant_id = @t", ("o", id));
+        return new WebDelivery(id, dispatched.Version(), code!);
+    }
+
+    private Task<JsonElement> Complete(HttpClient client, WebDelivery order, string? deliveryCode, HttpStatusCode status) =>
+        Expect(client, $"/api/v1/deliveries/{order.Id}/complete", HttpMethod.Post, new { deliveryCode }, order.Version, status);
+
     private async Task<JsonElement> Deliveries(HttpClient client) =>
         (await (await client.GetAsync("/api/v1/deliveries", Ct)).ExpectAsync(HttpStatusCode.OK, _api)).GetProperty("items");
 

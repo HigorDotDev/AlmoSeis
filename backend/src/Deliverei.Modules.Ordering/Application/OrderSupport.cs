@@ -9,6 +9,7 @@ using Deliverei.Modules.Identity.Contracts;
 using Deliverei.Modules.Menu.Contracts;
 using Deliverei.Modules.Ordering.Contracts;
 using Deliverei.Modules.Ordering.Domain;
+using Deliverei.Modules.Storefront.Contracts;
 using Deliverei.SharedKernel.Application;
 using Deliverei.SharedKernel.Domain;
 using Deliverei.SharedKernel.Errors;
@@ -435,7 +436,7 @@ internal static class OrderRules
 }
 
 /// Monta o `Order` de 06 §6.9.
-internal sealed class OrderDtoBuilder(IEmployeeDirectory employees, IOrderPaymentsReader payments, AlertCounter alerts)
+internal sealed class OrderDtoBuilder(IEmployeeDirectory employees, IOrderPaymentsReader payments, AlertCounter alerts, IDeliveryCodePolicy codes)
 {
     public async Task<OrderDto> BuildAsync(Order order, CancellationToken cancellationToken)
     {
@@ -493,7 +494,7 @@ internal sealed class OrderDtoBuilder(IEmployeeDirectory employees, IOrderPaymen
             order.AcceptanceStatus, order.AcceptanceDeadline, order.AcceptedAt, MaybeAuthor(order.AcceptedByEmployeeId), order.EstimatedReadyMinutes,
             rejection, order.ExpiredAt, order.WithdrawnAt,
             order.FulfillmentStatus, order.FulfillmentStatusChangedAt, order.OutForDeliveryAt, order.DeliveredAt, order.PickedUpAt,
-            order.IsReadyForPickup, items,
+            order.IsReadyForPickup, order.AwaitsDeliveryCode && await codes.IsRequiredAsync(cancellationToken), items,
             weighings.Select(w => new WeighingDto(w.Id, w.WeightGrams.Value, w.PricePerKg, w.Amount, w.CreatedAt, Author(w.CreatedByEmployeeId))).ToList(),
             await payments.ListAsync(order.Id, cancellationToken),
             await alerts.CountForOrderAsync(order.Id, cancellationToken),
