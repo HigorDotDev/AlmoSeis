@@ -47,6 +47,9 @@ public static class RealtimeGroups
 
     public static string Catalog(Guid tenantId) => $"tenant:{tenantId}:catalog";
 
+    /// Entregador (ADR-0067): avisos das entregas, sem valores. Só para quem não está no grupo `orders`.
+    public static string Deliveries(Guid tenantId) => $"tenant:{tenantId}:deliveries";
+
     public static string Employee(Guid employeeId) => $"employee:{employeeId}";
 
     public static IEnumerable<string> ForConnection(Guid tenantId, Guid employeeId, IReadOnlySet<string> permissions)
@@ -57,6 +60,10 @@ public static class RealtimeGroups
         if (permissions.Contains(Permissions.Orders.View))
         {
             yield return Orders(tenantId);
+        }
+        else if (permissions.Contains(Permissions.Deliveries.Complete))
+        {
+            yield return Deliveries(tenantId);
         }
 
         if (permissions.Contains(Permissions.Production.View))
@@ -76,8 +83,10 @@ public static class RealtimeGroups
         "OrderCreated" => envelope["data"]?["orderType"]?.GetValue<string>() == "KILO"
             ? [Orders(tenantId)]
             : [Orders(tenantId), Production(tenantId)],
-        "OrderUpdated" or "OrderStatusChanged" or "OrderCanceled" or "OrderAlertCreated" or "OrderFulfillmentChanged"
-            => [Orders(tenantId), Production(tenantId)],
+        "OrderStatusChanged" when envelope["data"]?["fulfillmentType"]?.GetValue<string>() == "DELIVERY"
+            => [Orders(tenantId), Production(tenantId), Deliveries(tenantId)],
+        "OrderFulfillmentChanged" or "OrderUpdated" or "OrderCanceled" => [Orders(tenantId), Production(tenantId), Deliveries(tenantId)],
+        "OrderStatusChanged" or "OrderAlertCreated" => [Orders(tenantId), Production(tenantId)],
         // Pedido do site antes do aceite: só quem vê pedidos (ADR-0046 item 23). A cozinha recebe o OrderCreated do aceite.
         "OrderAwaitingAcceptance" or "OrderAccepted" or "OrderRejected" => [Orders(tenantId)],
         "OrderPaymentRegistered" => [Orders(tenantId), Closing(tenantId)],

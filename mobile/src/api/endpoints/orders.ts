@@ -2,6 +2,7 @@ import { critical, sendCritical } from '../critical';
 import { apiRequest, qs } from '../client';
 import type {
   CreateOrderBody,
+  Delivery,
   Items,
   NewItemInput,
   Order,
@@ -19,6 +20,8 @@ import type {
 /** 06 §6.9. */
 export const ordersApi = {
   list: (f: OrderFilters) => apiRequest<Page<OrderSummary>>('GET', `/orders${qs(f)}`),
+  /** Entregador (ADR-0067). */
+  deliveries: () => apiRequest<Items<Delivery>>('GET', '/deliveries'),
   get: (id: Uuid) => apiRequest<Order>('GET', `/orders/${id}`),
   create: (body: CreateOrderBody, key: string) => sendCritical<Order>(critical.createOrder(body), key),
   update: (id: Uuid, body: UpdateOrderBody, version: number) =>

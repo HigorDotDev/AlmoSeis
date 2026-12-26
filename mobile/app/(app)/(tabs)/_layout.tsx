@@ -47,6 +47,9 @@ export default function TabsLayout() {
         <TopTabs.Protected guard={shown('delivery')}>
           <TopTabs.Screen name="delivery" options={{ title: title('delivery') }} />
         </TopTabs.Protected>
+        <TopTabs.Protected guard={shown('entregas')}>
+          <TopTabs.Screen name="entregas" options={{ title: title('entregas') }} />
+        </TopTabs.Protected>
         {/* Rota `pedidos` para todos; o título é "Pedidos" ou "Cozinha" (ADR-0055 item 5). */}
         <TopTabs.Protected guard={shown('pedidos')}>
           <TopTabs.Screen name="pedidos" options={{ title: title('pedidos') }} />

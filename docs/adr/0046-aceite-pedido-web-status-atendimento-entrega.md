@@ -180,3 +180,8 @@ Decisões tomadas onde o texto acima deixava espaço. Contrato em `docs/06-contr
 - Item 21: na lanchonete, a faixa **"Novos do site"** fica na aba **Delivery** (ADR-0055), no lugar das abas Marmitas e Pedidos.
 - Item 23: `OrderAwaitingAcceptance` ganha `itemCount` (pratos, combos e bebidas). No pedido `A_LA_CARTE`, `marmitaCount` vai `0`.
 - Itens 18 a 20: os status de atendimento valem para entrega e retirada `A_LA_CARTE`, do telefone e do site.
+
+## Complementado pelo ADR-0067 (2026-12-26)
+
+- Item 18: marcar "Entregue" num pedido do site pode exigir o código de entrega do cliente.
+- Item 22: o Entregador não tem `orders.fulfillment.update`; ele só marca "Entregue", pela rota `/deliveries`.

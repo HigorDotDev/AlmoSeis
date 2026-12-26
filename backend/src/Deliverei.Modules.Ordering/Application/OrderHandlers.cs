@@ -394,13 +394,13 @@ internal sealed class GetOrderQueryHandler(AppDbContext db, OrderDtoBuilder dtos
     }
 }
 
-/// `current` do 409 nas rotas [M] de pedido.
-internal sealed class OrderCurrentReader(IQueryHandler<GetOrderQuery, OrderDto> query) : ICurrentResourceReader
+/// `current` do 409 nas rotas [M] de pedido. O entregador não lê pedidos (ADR-0067): recebe o conflito sem o `current`.
+internal sealed class OrderCurrentReader(IQueryHandler<GetOrderQuery, OrderDto> query, IPermissionChecker permissions) : ICurrentResourceReader
 {
     public string EntityType => "ORDER";
 
     public async Task<IVersionedDto?> ReadAsync(Guid entityId, CancellationToken cancellationToken) =>
-        await query.HandleAsync(new GetOrderQuery(entityId), cancellationToken);
+        permissions.Has(Permissions.Orders.View) ? await query.HandleAsync(new GetOrderQuery(entityId), cancellationToken) : null;
 }
 
 /// GET /orders: padrão = expediente aberto; `allDays` ignora o expediente. Mais recentes primeiro (id UUID v7).

@@ -8,11 +8,14 @@ import { qk } from '@/api/queryKeys';
 import type { BusinessDay, OpenBusinessDayResult } from '@/api/types';
 import { formatBRL } from '@/lib/money';
 import { useCriticalMutation } from '@/features/sync/useCriticalMutation';
+import { hasPermission, useSession } from '@/stores/session';
 
-/** `null` = nenhum expediente aberto (404 NoOpenBusinessDay não é erro de tela). */
+/** `null` = nenhum expediente aberto (404 NoOpenBusinessDay não é erro de tela). Exige `orders.view`: o entregador não consulta. */
 export function useCurrentBusinessDay() {
+  const canView = useSession((s) => hasPermission(s.me, 'orders.view'));
   return useQuery({
     queryKey: qk.businessDay,
+    enabled: canView,
     queryFn: async (): Promise<BusinessDay | null> => {
       try {
         return (await businessDaysApi.current()).data;

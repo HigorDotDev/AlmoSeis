@@ -164,28 +164,29 @@ Conflito de versão (`409`) traz o estado atual em `current` (ADR-0034):
 
 Cada endpoint indica a permissão exigida. Matriz em código (`Permissions.cs` / `RolePermissions.cs`):
 
-| Permissão | OWNER | MANAGER | ATTENDANT | KITCHEN | CASHIER |
-|---|:-:|:-:|:-:|:-:|:-:|
-| `orders.view` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `orders.create`, `orders.edit` | ✓ | ✓ | ✓ | | |
-| `orders.cancel` | ✓ | ✓ | | | |
-| `orders.delivery-fee.edit` (alterar a taxa de um pedido já criado; na criação, quem tem `orders.create` digita a taxa, Q-315 do EP-003) | ✓ | ✓ | | | |
-| `orders.accept` (aceitar e recusar pedido do site, ADR-0046) | ✓ | ✓ | ✓ | | ✓ |
-| `orders.fulfillment.update` (saiu para entrega, entregue, retirado, ADR-0046) | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `production.view`, `production.update` | ✓ | ✓ | | ✓ | |
-| `payments.register` | ✓ | ✓ | | | ✓ |
-| `payments.reverse` | ✓ | ✓ | | | |
-| `cash.open`, `cash.movement`, `closing.view`, `closing.finalize` | ✓ | ✓ | | | ✓ |
-| `closing.adjust` | ✓ | ✓ | | | |
-| `menu.manage`, `catalog.manage` | ✓ | ✓ | | | |
-| `catalog.availability` (pausar e reativar itens do cardápio fixo; EP-003 Q-306, ADR-0028) | ✓ | ✓ | ✓ | ✓ | |
-| `customers.manage` | ✓ | ✓ | ✓ | | ✓ |
-| `employees.manage` | ✓ | | | | |
-| `devices.manage`, `settings.manage`, `audit.view` | ✓ | ✓ | | | |
-| `storefront.manage` (página de pedidos: slug, perfil, pausa, endereço, entrega; ADR-0046 item 22) | ✓ | ✓ | | | |
-| `subscription.view` | ✓ | | | | |
+| Permissão | OWNER | MANAGER | ATTENDANT | KITCHEN | CASHIER | ATTENDANT_CASHIER | COURIER |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `orders.view` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `orders.create`, `orders.edit` | ✓ | ✓ | ✓ | | | ✓ | |
+| `orders.cancel` | ✓ | ✓ | | | | | |
+| `orders.delivery-fee.edit` (alterar a taxa de um pedido já criado; na criação, quem tem `orders.create` digita a taxa, Q-315 do EP-003) | ✓ | ✓ | | | | | |
+| `orders.accept` (aceitar e recusar pedido do site, ADR-0046) | ✓ | ✓ | ✓ | | ✓ | ✓ | |
+| `orders.fulfillment.update` (saiu para entrega, entregue, retirado, ADR-0046) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `deliveries.complete` (ver as entregas e marcar "Entregue" pela rota `/deliveries`, ADR-0067) | ✓ | ✓ | | | | | ✓ |
+| `production.view`, `production.update` | ✓ | ✓ | | ✓ | | | |
+| `payments.register` | ✓ | ✓ | | | ✓ | ✓ | |
+| `payments.reverse` | ✓ | ✓ | | | | | |
+| `cash.open`, `cash.movement`, `closing.view`, `closing.finalize` | ✓ | ✓ | | | ✓ | | |
+| `closing.adjust` | ✓ | ✓ | | | | | |
+| `menu.manage`, `catalog.manage` | ✓ | ✓ | | | | | |
+| `catalog.availability` (pausar e reativar itens do cardápio fixo; EP-003 Q-306, ADR-0028) | ✓ | ✓ | ✓ | ✓ | | ✓ | |
+| `customers.manage` | ✓ | ✓ | ✓ | | ✓ | ✓ | |
+| `employees.manage` | ✓ | | | | | | |
+| `devices.manage`, `settings.manage`, `audit.view` | ✓ | ✓ | | | | | |
+| `storefront.manage` (página de pedidos: slug, perfil, pausa, endereço, entrega; ADR-0046 item 22) | ✓ | ✓ | | | | | |
+| `subscription.view` | ✓ | | | | | | |
 
-Leitura de produtos, tamanhos, cardápios e clientes exige só `orders.view`.
+Leitura de produtos, tamanhos, cardápios e clientes exige só `orders.view`, que todos os perfis têm, menos o `COURIER` (ADR-0067).
 
 As permissões dizem **quem** pode; os **módulos** do estabelecimento (ADR-0054, §6.3) dizem **o que** existe nele. Uma rota de módulo ausente responde `403 ModuleNotEnabled` mesmo para o `OWNER`. A fatia 2 do EP-003 acrescenta `catalog.availability` (pausa do cardápio fixo, separada da edição com `catalog.manage`). Não há permissão nova na fatia 1 do EP-003: os rótulos são editados com `settings.manage` (`PATCH /tenant`), e o acréscimo de comportamento é rota de plataforma (§6.15).
 
@@ -194,7 +195,7 @@ As permissões dizem **quem** pode; os **módulos** do estabelecimento (ADR-0054
 ```json
 {
   "items": [
-    { "role": "OWNER", "name": "Proprietário", "permissions": ["orders.view", "orders.create", "orders.edit", "orders.cancel", "orders.delivery-fee.edit", "orders.accept", "orders.fulfillment.update", "production.view", "production.update", "payments.register", "payments.reverse", "cash.open", "cash.movement", "closing.view", "closing.finalize", "closing.adjust", "menu.manage", "catalog.manage", "catalog.availability", "customers.manage", "employees.manage", "devices.manage", "settings.manage", "storefront.manage", "audit.view", "subscription.view"] },
+    { "role": "OWNER", "name": "Proprietário", "permissions": ["orders.view", "orders.create", "orders.edit", "orders.cancel", "orders.delivery-fee.edit", "orders.accept", "orders.fulfillment.update", "deliveries.complete", "production.view", "production.update", "payments.register", "payments.reverse", "cash.open", "cash.movement", "closing.view", "closing.finalize", "closing.adjust", "menu.manage", "catalog.manage", "catalog.availability", "customers.manage", "employees.manage", "devices.manage", "settings.manage", "storefront.manage", "audit.view", "subscription.view"] },
     { "role": "KITCHEN", "name": "Cozinha", "permissions": ["orders.view", "production.view", "production.update", "orders.fulfillment.update", "catalog.availability"] }
   ]
 }
@@ -236,7 +237,7 @@ Com `X-App-Platform: WEB`, `refreshToken` vem `null` e o refresh vai no cookie `
     "logoUrl": null
   },
   "employee": { "id": "0192d6a0-0000-7000-8000-000000000301", "displayName": "Ana", "roles": ["OWNER"], "hasPin": true },
-  "permissions": ["orders.view", "orders.create", "orders.edit", "orders.cancel", "orders.delivery-fee.edit", "orders.accept", "orders.fulfillment.update", "production.view", "production.update", "payments.register", "payments.reverse", "cash.open", "cash.movement", "closing.view", "closing.finalize", "closing.adjust", "menu.manage", "catalog.manage", "catalog.availability", "customers.manage", "employees.manage", "devices.manage", "settings.manage", "audit.view", "subscription.view"],
+  "permissions": ["orders.view", "orders.create", "orders.edit", "orders.cancel", "orders.delivery-fee.edit", "orders.accept", "orders.fulfillment.update", "deliveries.complete", "production.view", "production.update", "payments.register", "payments.reverse", "cash.open", "cash.movement", "closing.view", "closing.finalize", "closing.adjust", "menu.manage", "catalog.manage", "catalog.availability", "customers.manage", "employees.manage", "devices.manage", "settings.manage", "audit.view", "subscription.view"],
   "memberships": [
     { "tenantId": "0192d6a0-0000-7000-8000-000000000001", "tenantName": "Marmitaria da Ana", "employeeId": "0192d6a0-0000-7000-8000-000000000301", "roles": ["OWNER"] }
   ],
@@ -2730,6 +2731,39 @@ Erros: os mesmos do aceite, e `422 ValidationFailed` (`message` faltando em `OTH
 
 **Prazo e expiração:** o pedido aguarda **10 minutos** a partir do envio (`acceptanceDeadline`). Um job a cada 30 s passa os vencidos para `EXPIRED` (`expiredAt`, auditoria `SYSTEM`). Aceite e expiração disputam pela `version`: só um grava. **Desistência:** enquanto aguarda aceite, o cliente pode desistir pela página de acompanhamento (`WITHDRAWN`, `withdrawnAt`), rota da página (EP-002 F-208). **Fechamento:** ao finalizar, os ainda aguardando viram `REJECTED` com `BUSINESS_DAY_CLOSED` (§6.11).
 
+### `GET /deliveries` — `deliveries.complete` (ADR-0067)
+
+A visão do entregador, que não tem `orders.view`: entregas aceitas e ativas do expediente aberto que já saíram (`OUT_FOR_DELIVERY`, primeiro) ou estão prontas esperando sair (`PENDING` com a produção concluída). Sem expediente aberto, lista vazia. → `200`:
+
+```json
+{
+  "items": [
+    {
+      "orderId": "0192d6a0-0000-7000-8000-000000000504",
+      "version": 4,
+      "orderNumber": 13,
+      "fulfillmentStatus": "OUT_FOR_DELIVERY",
+      "outForDeliveryAt": "2026-10-27T15:40:00Z",
+      "customerName": "Carla Souza",
+      "customerPhone": "+5534988887777",
+      "address": { "street": "Rua das Palmeiras", "number": "45", "complement": "Casa 2", "neighborhood": "Centro", "reference": null, "zipCode": "38400100", "city": "Uberlândia", "state": "MG" },
+      "notes": null,
+      "items": [{ "quantity": 2, "name": "Marmita M" }],
+      "totalAmount": "45.00",
+      "amountDue": "45.00",
+      "expectedPaymentMethod": "CASH",
+      "changeFor": "50.00"
+    }
+  ]
+}
+```
+
+`amountDue: "0.00"` = já pago.
+
+### `POST /deliveries/{orderId}/complete` — `deliveries.complete` [M]
+
+Corpo `{}`. Só `OUT_FOR_DELIVERY` → `DELIVERED` → `204`. O pagamento não muda: quem registra é o caixa. Erros: `404 NotFound` (não é entrega), `422 ValidationFailed` (ainda não saiu, ou já entregue), `409 VersionConflict` (com `current: null` para quem não tem `orders.view`), `409 OrderCanceled`, `409 BusinessDayClosed`.
+
 ### `PATCH /orders/{id}/fulfillment` — `orders.fulfillment.update` [M]
 
 Atendimento de entrega e retirada (ADR-0046 item 18), em pedidos do site **e** do app (uso opcional: sem marcação, o pedido fica `PENDING` e nada é bloqueado).
@@ -3255,6 +3289,7 @@ Uma repetição de `POST /orders` com a mesma chave e o mesmo corpo devolve **a 
 - **Grupos**, atribuídos pelo servidor na conexão:
   - `tenant:{id}:orders` — `orders.view`;
   - `tenant:{id}:production` — `production.view`;
+  - `tenant:{id}:deliveries` — `deliveries.complete` **sem** `orders.view` (o entregador, ADR-0067);
   - `tenant:{id}:closing` — `closing.view`;
   - `tenant:{id}:catalog` — todos;
   - `employee:{id}` — o próprio funcionário.
@@ -3281,10 +3316,10 @@ Uma repetição de `POST /orders` com a mesma chave e o mesmo corpo devolve **a 
 | `OrderAwaitingAcceptance` | orders | `fulfillmentType`, `marmitaCount`, `itemCount`, `totalAmount`, `acceptanceDeadline` (pedido do site chegou; sem nome, telefone nem endereço). `itemCount` (EP-003 fatia 5, ADR-0058 item 14): unidades do primeiro nível (marmitas, pratos, combos e bebidas: 2 combos + 1 prato + 3 bebidas = 6); `marmitaCount` vai `0` no pedido `A_LA_CARTE` |
 | `OrderAccepted` | orders | `orderNumber`, `acceptedBy` (`{ "id", "displayName" }`; `null` no aceite do sistema, Fase 2) |
 | `OrderRejected` | orders | `acceptanceStatus` (`REJECTED`/`EXPIRED`/`WITHDRAWN`), `reasonCode` (`null` em `EXPIRED`/`WITHDRAWN`) |
-| `OrderFulfillmentChanged` | orders, production | `orderNumber`, `from`, `to` |
-| `OrderUpdated` | orders, production | `orderNumber`, `orderType`, `productionStatus`, `isPaid` |
-| `OrderStatusChanged` | orders, production | `orderNumber`, `from`, `to`, `label` ("Mesa 5"; `null` no pedido do site). `to: "COMPLETED"` é o aviso de pedido pronto (ADR-0036) |
-| `OrderCanceled` | orders, production | `orderNumber` |
+| `OrderFulfillmentChanged` | orders, production, deliveries | `orderNumber`, `from`, `to` |
+| `OrderUpdated` | orders, production, deliveries | `orderNumber`, `orderType`, `productionStatus`, `isPaid` |
+| `OrderStatusChanged` | orders, production, deliveries (só `fulfillmentType: "DELIVERY"`) | `orderNumber`, `from`, `to`, `label` ("Mesa 5"; `null` no pedido do site), `fulfillmentType`. `to: "COMPLETED"` é o aviso de pedido pronto (ADR-0036) |
+| `OrderCanceled` | orders, production, deliveries | `orderNumber` |
 | `OrderPaymentRegistered` | orders, closing | `orderNumber`, `paidAmount`, `balance` |
 | `OrderPaymentConfirmed` | orders, production, closing | `orderNumber` (quitou) |
 | `OrderPaymentReversed` | orders, production, closing | `orderNumber`, `isPaid` |

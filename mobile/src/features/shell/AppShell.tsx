@@ -45,6 +45,7 @@ export function AppHeader() {
   const setThemeMode = usePreferences((s) => s.setThemeMode);
   const [menuOpen, setMenuOpen] = useState(false);
   if (!me) return null;
+  const seesDay = hasPermission(me, 'orders.view');
   const open = !!day.data;
   const dayText = day.data ? `Aberto · ${formatBusinessDate(day.data.businessDate)}` : day.isLoading ? '…' : 'Fechado';
   return (
@@ -65,7 +66,7 @@ export function AppHeader() {
             </Text>
           </Row>
         )}
-        <View
+        {seesDay ? <View
           accessibilityLabel={open ? `Expediente de ${formatBusinessDate(day.data!.businessDate)} aberto` : 'Sem expediente aberto'}
           style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: radius.pill, backgroundColor: open ? c.successBg : c.neutralBg }}
         >
@@ -73,7 +74,7 @@ export function AppHeader() {
           <Text variant="small" style={{ color: open ? c.success : c.neutral, fontWeight: '700' }}>
             {dayText}
           </Text>
-        </View>
+        </View> : null}
         {/* Escolha guardada no aparelho; vale para todos que usam este aparelho ou navegador. */}
         <IconButton
           icon={mode === 'dark' ? 'sunny-outline' : 'moon-outline'}

@@ -133,6 +133,13 @@ export const versioned = {
     body: { fulfillmentStatus, completeProduction },
     ifMatch: version,
   }),
+  /** Entregador (ADR-0067): `OUT_FOR_DELIVERY` → `DELIVERED`. */
+  completeDelivery: (orderId: Uuid, version: number): CriticalRequest => ({
+    method: 'POST',
+    path: `/deliveries/${orderId}/complete`,
+    body: {},
+    ifMatch: version,
+  }),
 };
 
 /** `idempotencyKey` nulo: escrita só [M], protegida pelo If-Match (reenviar com a mesma versão dá 409, nunca duplica). */

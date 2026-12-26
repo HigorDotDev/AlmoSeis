@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Deliverei.SharedKernel.Security;
 
 /// Permissões do ADR-0028, com o complemento de leitura (orders.view, production.view).
@@ -16,6 +18,12 @@ public static class Permissions
 
         /// Saiu para entrega, entregue, retirado (ADR-0046 item 22).
         public const string UpdateFulfillment = "orders.fulfillment.update";
+    }
+
+    public static class Deliveries
+    {
+        /// Entregador (ADR-0067): ver as entregas do expediente e marcar "Entregue". Não dá acesso aos pedidos.
+        public const string Complete = "deliveries.complete";
     }
 
     public static class Production
@@ -61,6 +69,7 @@ public static class Permissions
     public static IReadOnlyList<string> All { get; } =
     [
         Orders.View, Orders.Create, Orders.Edit, Orders.Cancel, Orders.EditDeliveryFee, Orders.Accept, Orders.UpdateFulfillment,
+        Deliveries.Complete,
         Production.View, Production.Update,
         Payments.Register, Payments.Reverse,
         Cash.Open, Cash.Movement,
@@ -77,22 +86,32 @@ public enum Role
     Attendant,
     Kitchen,
     Cashier,
+
+    /// Atendente que recebe na mesa: o Atendente mais `payments.register`, sem abrir nem fechar o caixa (ADR-0067).
+    AttendantCashier,
+
+    /// Entregador (ADR-0067).
+    Courier,
 }
 
 /// Matriz perfil × permissão de 06 §6.2. Alterar aqui exige alterar o 06 e o teste correspondente.
 public static class RolePermissions
 {
+    private static readonly HashSet<string> Attendant =
+    [
+        Permissions.Orders.View, Permissions.Orders.Create, Permissions.Orders.Edit, Permissions.CustomersManage,
+        Permissions.Orders.Accept, Permissions.Orders.UpdateFulfillment, Permissions.CatalogAvailability,
+    ];
+
     private static readonly IReadOnlyDictionary<Role, IReadOnlySet<string>> Map = new Dictionary<Role, IReadOnlySet<string>>
     {
         [Role.Owner] = Permissions.All.ToHashSet(),
         [Role.Manager] = Permissions.All
             .Except([Permissions.EmployeesManage, Permissions.SubscriptionView])
             .ToHashSet(),
-        [Role.Attendant] = new HashSet<string>
-        {
-            Permissions.Orders.View, Permissions.Orders.Create, Permissions.Orders.Edit, Permissions.CustomersManage,
-            Permissions.Orders.Accept, Permissions.Orders.UpdateFulfillment, Permissions.CatalogAvailability,
-        },
+        [Role.Attendant] = Attendant,
+        [Role.AttendantCashier] = new HashSet<string>(Attendant) { Permissions.Payments.Register },
+        [Role.Courier] = new HashSet<string> { Permissions.Deliveries.Complete },
         [Role.Kitchen] = new HashSet<string>
         {
             Permissions.Orders.View, Permissions.Production.View, Permissions.Production.Update,
@@ -113,10 +132,10 @@ public static class RolePermissions
     public static IReadOnlySet<string> For(IEnumerable<Role> roles) =>
         roles.SelectMany(r => Map[r]).ToHashSet();
 
-    /// Nome do perfil na API/banco: OWNER, MANAGER...
-    public static string ToApiName(this Role role) => role.ToString().ToUpperInvariant();
+    /// Nome do perfil na API/banco: OWNER, ATTENDANT_CASHIER...
+    public static string ToApiName(this Role role) => JsonNamingPolicy.SnakeCaseUpper.ConvertName(role.ToString());
 
-    public static Role FromApiName(string name) => Enum.Parse<Role>(name, ignoreCase: true);
+    public static Role FromApiName(string name) => Enum.Parse<Role>(name.Replace("_", string.Empty, StringComparison.Ordinal), ignoreCase: true);
 }
 
 /// Permissão que depende do valor enviado (ex.: taxa de entrega diferente da padrão), checada no handler (07 §7.4).

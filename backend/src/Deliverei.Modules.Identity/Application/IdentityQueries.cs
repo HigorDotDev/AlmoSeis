@@ -33,6 +33,8 @@ internal sealed class ListRolesQueryHandler : IQueryHandler<ListRolesQuery, IRea
         [Role.Attendant] = "Atendente",
         [Role.Kitchen] = "Cozinha",
         [Role.Cashier] = "Caixa",
+        [Role.AttendantCashier] = "Atendente que recebe",
+        [Role.Courier] = "Entregador",
     };
 
     public Task<IReadOnlyList<RoleDto>> HandleAsync(ListRolesQuery query, CancellationToken cancellationToken)

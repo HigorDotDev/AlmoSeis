@@ -29,6 +29,8 @@ export const qk = {
    * filtro (aba Delivery: à la carte de entrega/retirada; aba Marmitas: marmita), uma entrada por filtro.
    */
   awaitingOrders: (f: OrderFilters = {}) => ['orders', 'list', 'awaiting', f] as const,
+  /** Entregas do entregador (ADR-0067): sob `['orders', 'list']`, invalidadas pelos mesmos eventos. */
+  deliveries: ['orders', 'list', 'deliveries'] as const,
   lastMarmitaOrder: (customerId: string | null) => ['orders', 'lastMarmita', customerId] as const,
   orderAlerts: (id: string) => ['orders', id, 'alerts'] as const,
   orderHistory: (id: string) => ['orders', id, 'history'] as const,

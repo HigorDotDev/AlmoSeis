@@ -6,7 +6,7 @@ import { authApi } from '@/api/endpoints/auth';
 import { tenantApi } from '@/api/endpoints/tenant';
 import { qk } from '@/api/queryKeys';
 import type { Session, TenantPatch, TenantSettings } from '@/api/types';
-import { useSession } from '@/stores/session';
+import { hasPermission, useSession } from '@/stores/session';
 
 const MIN = 60_000;
 
@@ -21,8 +21,10 @@ export function useMeSync() {
   return query;
 }
 
+/** Exige `orders.view`; o entregador (ADR-0067) fica com os padrões de quem lê. */
 export function useSettings() {
-  return useQuery({ queryKey: qk.settings, queryFn: async () => (await tenantApi.settings()).data, staleTime: 10 * MIN });
+  const canView = useSession((s) => hasPermission(s.me, 'orders.view'));
+  return useQuery({ enabled: canView, queryKey: qk.settings, queryFn: async () => (await tenantApi.settings()).data, staleTime: 10 * MIN });
 }
 
 export function useTenant() {

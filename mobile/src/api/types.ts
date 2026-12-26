@@ -28,7 +28,7 @@ export interface Author {
 
 // ---------------------------------------------------------------- 6.2 Permissões
 
-export type Role = 'OWNER' | 'MANAGER' | 'ATTENDANT' | 'KITCHEN' | 'CASHIER';
+export type Role = 'OWNER' | 'MANAGER' | 'ATTENDANT' | 'KITCHEN' | 'CASHIER' | 'ATTENDANT_CASHIER' | 'COURIER';
 
 export type Permission =
   | 'orders.view'
@@ -38,6 +38,8 @@ export type Permission =
   | 'orders.delivery-fee.edit'
   | 'orders.accept'
   | 'orders.fulfillment.update'
+  /** Entregador (ADR-0067): `GET /deliveries` e marcar "Entregue". */
+  | 'deliveries.complete'
   | 'production.view'
   | 'production.update'
   | 'payments.register'
@@ -1054,6 +1056,26 @@ export interface OrderRejection {
   rejectedAt: Instant;
   /** `null` na recusa do sistema ao finalizar o fechamento. */
   rejectedBy: Author | null;
+}
+
+/** `GET /deliveries` (06 §6.9, ADR-0067): só o que a entrega precisa. */
+export interface Delivery {
+  orderId: Uuid;
+  version: number;
+  orderNumber: number;
+  /** `PENDING` = pronto, esperando sair; `OUT_FOR_DELIVERY` = na rua. */
+  fulfillmentStatus: FulfillmentStatus;
+  outForDeliveryAt: Instant | null;
+  customerName: string;
+  customerPhone: string | null;
+  address: Address;
+  notes: string | null;
+  items: { quantity: number; name: string }[];
+  totalAmount: MoneyString;
+  /** Quanto cobrar na entrega; `"0.00"` = já pago. */
+  amountDue: MoneyString;
+  expectedPaymentMethod: PaymentMethod | null;
+  changeFor: MoneyString | null;
 }
 
 export interface OrderSummary {

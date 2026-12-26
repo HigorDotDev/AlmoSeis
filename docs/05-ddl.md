@@ -2454,3 +2454,19 @@ ALTER TABLE daily_closing_lines ADD CONSTRAINT ck_daily_closing_lines_dimension 
   OR (dimension = 'PAYMENT_METHOD' AND key IN ('CASH', 'PIX', 'CARD')
         AND sold IS NULL AND pending IS NULL));
 ```
+
+### 0021_CourierAndAttendantCashierRoles — 2026-12-26 (ADR-0067)
+
+Dois perfis novos, `ATTENDANT_CASHIER` (atendente que recebe) e `COURIER` (entregador), aceitos nos funcionários e nos convites. Só amplia as listas.
+
+```sql
+ALTER TABLE tenant_employee_roles DROP CONSTRAINT tenant_employee_roles_role_check;
+ALTER TABLE tenant_employee_roles ADD CONSTRAINT tenant_employee_roles_role_check
+  CHECK (role IN ('OWNER', 'MANAGER', 'ATTENDANT', 'KITCHEN', 'CASHIER', 'ATTENDANT_CASHIER', 'COURIER'));
+
+ALTER TABLE employee_invitations DROP CONSTRAINT ck_employee_invitations_purpose;
+ALTER TABLE employee_invitations ADD CONSTRAINT ck_employee_invitations_purpose CHECK (
+     (purpose = 'INVITE' AND roles IS NOT NULL AND cardinality(roles) >= 1
+        AND roles <@ ARRAY['OWNER', 'MANAGER', 'ATTENDANT', 'KITCHEN', 'CASHIER', 'ATTENDANT_CASHIER', 'COURIER'] AND target_employee_id IS NULL)
+  OR (purpose = 'PASSWORD_RESET' AND roles IS NULL AND target_employee_id IS NOT NULL));
+```

@@ -38,15 +38,30 @@ public sealed class RolePermissionsTests
              "orders.accept", "orders.fulfillment.update"],
             ignoreOrder: true);
 
-    /// ADR-0046 item 22: aceite para quem atende (não a cozinha); atendimento para todos os perfis.
+    /// ADR-0067: o atendente que recebe é o atendente mais o recebimento, sem caixa; o entregador só vê e conclui entregas.
+    [Fact]
+    public void Attendant_cashier_and_courier_matrix()
+    {
+        RolePermissions.For(Role.AttendantCashier).ShouldBe(RolePermissions.For(Role.Attendant).Append("payments.register"), ignoreOrder: true);
+        RolePermissions.For(Role.Courier).ShouldBe(["deliveries.complete"]);
+    }
+
+    [Fact]
+    public void Api_names_round_trip()
+    {
+        Role.AttendantCashier.ToApiName().ShouldBe("ATTENDANT_CASHIER");
+        Enum.GetValues<Role>().ShouldAllBe(r => RolePermissions.FromApiName(r.ToApiName()) == r);
+    }
+
+    /// ADR-0046 item 22: aceite para quem atende (não a cozinha nem o entregador); atendimento para todos, menos o entregador.
     [Fact]
     public void Accept_and_fulfillment_follow_adr_0046()
     {
         foreach (var role in Enum.GetValues<Role>())
         {
             var permissions = RolePermissions.For(role);
-            permissions.Contains(Permissions.Orders.Accept).ShouldBe(role != Role.Kitchen, role.ToString());
-            permissions.Contains(Permissions.Orders.UpdateFulfillment).ShouldBeTrue(role.ToString());
+            permissions.Contains(Permissions.Orders.Accept).ShouldBe(role is not (Role.Kitchen or Role.Courier), role.ToString());
+            permissions.Contains(Permissions.Orders.UpdateFulfillment).ShouldBe(role != Role.Courier, role.ToString());
         }
     }
 
@@ -57,7 +72,7 @@ public sealed class RolePermissionsTests
         foreach (var role in Enum.GetValues<Role>())
         {
             var permissions = RolePermissions.For(role);
-            permissions.Contains(Permissions.CatalogAvailability).ShouldBe(role != Role.Cashier, role.ToString());
+            permissions.Contains(Permissions.CatalogAvailability).ShouldBe(role is not (Role.Cashier or Role.Courier), role.ToString());
             permissions.Contains(Permissions.CatalogManage).ShouldBe(role is Role.Owner or Role.Manager, role.ToString());
         }
     }

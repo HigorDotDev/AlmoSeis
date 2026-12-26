@@ -33,7 +33,7 @@ import { useSession, useTimeZone } from '@/stores/session';
 
 import { useDevices, useEmployee, useEmployeeMutations, useEmployees, useInvitations, useInvite, useRevokeDevice, useRevokeInvitation } from '../hooks';
 
-const ROLES: Role[] = ['OWNER', 'MANAGER', 'ATTENDANT', 'KITCHEN', 'CASHIER'];
+const ROLES: Role[] = ['OWNER', 'MANAGER', 'ATTENDANT', 'ATTENDANT_CASHIER', 'KITCHEN', 'CASHIER', 'COURIER'];
 
 function RolePicker({ value, onChange }: { value: Role[]; onChange: (r: Role[]) => void }) {
   return (

@@ -220,7 +220,7 @@ export async function queryOperation(key: string, options: ResolveOptions = {}):
 /** Invalida o que uma escrita pode ter mudado, a partir do caminho (usado quando a resposta original se perdeu). */
 export function invalidateForPath(client: QueryClient, path: string): void {
   const keys: string[][] = [];
-  if (path.startsWith('/orders') || path.startsWith('/payments')) {
+  if (path.startsWith('/orders') || path.startsWith('/payments') || path.startsWith('/deliveries')) {
     keys.push(['orders'], ['production'], ['customers'], ['closing']);
   }
   if (path.startsWith('/business-days')) {

@@ -161,7 +161,7 @@ Conjunto: uma linha por comportamento habilitado. **Pelo menos um** por tenant.
 | Campo | Tipo | Regra |
 |---|---|---|
 | TenantEmployeeId | Guid | PK composta |
-| Role | enum `OWNER`, `MANAGER`, `ATTENDANT`, `KITCHEN`, `CASHIER` | PK composta |
+| Role | enum `OWNER`, `MANAGER`, `ATTENDANT`, `KITCHEN`, `CASHIER`, `ATTENDANT_CASHIER`, `COURIER` (ADR-0067) | PK composta |
 
 As permissões efetivas são a união dos mapas perfil → permissões definidos em código (ADR-0028).
 

@@ -19,6 +19,8 @@ export const roleNames: Record<Role, string> = {
   ATTENDANT: 'Atendente',
   KITCHEN: 'Cozinha',
   CASHIER: 'Caixa',
+  ATTENDANT_CASHIER: 'Atendente que recebe',
+  COURIER: 'Entregador',
 };
 
 /** Módulos do estabelecimento (ADR-0054 item 12), para a mensagem do `403 ModuleNotEnabled`. */

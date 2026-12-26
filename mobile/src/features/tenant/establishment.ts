@@ -117,7 +117,7 @@ export interface TabSpec {
   title: string;
 }
 
-export const TAB_NAMES: TabName[] = ['marmitas', 'salao', 'delivery', 'pedidos', 'fechamento'];
+export const TAB_NAMES: TabName[] = ['marmitas', 'salao', 'delivery', 'entregas', 'pedidos', 'fechamento'];
 
 export function isTabName(value: unknown): value is TabName {
   return typeof value === 'string' && (TAB_NAMES as string[]).includes(value);
@@ -128,6 +128,7 @@ export function isTabName(value: unknown): value is TabName {
  * - Marmitas: `MARMITA` + `orders.view`;
  * - Salão: `PF`, `KILO` ou `A_LA_CARTE` + `orders.view`;
  * - Delivery: `DELIVERY` + `orders.view`;
+ * - Entregas: `deliveries.complete` sem `orders.view` (o entregador, ADR-0067; quem vê os pedidos já entrega por eles);
  * - produção: `production.view`, "Pedidos" quando o tenant só tem os módulos do restaurante e "Cozinha" nos outros casos (item 5);
  * - Fechamento: `closing.view`.
  */
@@ -138,6 +139,7 @@ export function visibleTabs(me: Me | null): TabSpec[] {
   if (can('orders.view') && hasModule(me, 'MARMITA')) tabs.push({ name: 'marmitas', title: 'Marmitas' });
   if (can('orders.view') && hasAnyModule(me, ['PF', 'KILO', 'A_LA_CARTE'])) tabs.push({ name: 'salao', title: 'Salão' });
   if (can('orders.view') && hasModule(me, 'DELIVERY')) tabs.push({ name: 'delivery', title: 'Delivery' });
+  if (can('deliveries.complete') && !can('orders.view')) tabs.push({ name: 'entregas', title: 'Entregas' });
   if (can('production.view')) tabs.push({ name: 'pedidos', title: productionTabTitle(me) });
   if (can('closing.view')) tabs.push({ name: 'fechamento', title: 'Fechamento' });
   return tabs;

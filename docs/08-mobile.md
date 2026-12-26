@@ -353,6 +353,7 @@ As abas saem de `visibleTabs(me)` (`features/tenant/establishment.ts`): **só** 
 | Marmitas | `MARMITA` + `orders.view` | Card "Abrir expediente" (`cash.open`) ou "Peça para o caixa abrir o expediente" |
 | Salão | (`PF`, `KILO` ou `A_LA_CARTE`) + `orders.view` | idem (PF, Quilo e Comandas; o segmentado continua visível). O "Prepare seu restaurante" só aparece com o módulo `MARMITA` |
 | Delivery | `DELIVERY` + `orders.view` | idem (card "Abrir expediente" ou "Peça para o caixa"). Ver "Aba Delivery" em §8.9 (EP-003 fatia 4) |
+| Entregas | `deliveries.complete` sem `orders.view` (o entregador, ADR-0067) | lista vazia. Ver "Aba Entregas" em §8.9 |
 | Pedidos / Cozinha | `production.view` | "Nenhum expediente aberto" |
 | Fechamento | `closing.view` | Histórico de fechamentos + "Abrir expediente" |
 
@@ -455,6 +456,10 @@ Formulário de uma página, **marmita primeiro** (`docs/10-ux.md` D5). O rascunh
 Sucesso → vai para `orders/[id]`, com o toast "Pedido #12 registrado".
 
 Os problemas aparecem depois do primeiro "Registrar" e são recalculados a cada mudança (somem ao corrigir). O Confirma mostra a taxa ("(digitada)"), a forma prevista e o troco. `422 ValidationFailed` do servidor aparece no campo (`customerName`, `customerPhone`, `deliveryAddress`, `deliveryFee`, `expectedPaymentMethod`, `changeFor`); `422 PaymentMethodDisabled` → "Essa forma de pagamento está desabilitada." e as formas (`['settings']`) recarregam.
+
+### Aba Entregas — `(tabs)/entregas` (ADR-0067)
+
+Única aba do entregador. `GET /deliveries`, a cada 30 s e a cada evento do grupo `deliveries`. Duas seções: **Saiu para entrega** e **Prontos, esperando sair**. No card: número e nome, endereço, itens, observação, "Cobrar R$ 55,00 · Dinheiro" (ou "Já está pago. Não cobre nada."), o troco a levar, **Ver no mapa** (abre o app de mapas com a rua, o número, o bairro, a cidade e o CEP) e **Ligar**. **Entregue** só no que saiu, com confirmação e `If-Match`, só com internet. Sem `orders.view`, o cabeçalho não mostra o expediente e o app não consulta `/business-days/current` nem `/tenant/settings`. Avisos com som: pedido pronto e saiu para entrega; o toque abre a aba.
 
 ### Aba Delivery — `(tabs)/delivery` (EP-003 fatia 4, ADR-0059 itens 10 a 12, RF-315)
 

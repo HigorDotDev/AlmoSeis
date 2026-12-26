@@ -403,6 +403,32 @@ public sealed record ChangeFulfillmentRequest(FulfillmentStatus FulfillmentStatu
 
 public sealed record ChangeFulfillmentCommand(Guid OrderId, ChangeFulfillmentRequest Request);
 
+// ---------- Entregas: a visão do entregador (ADR-0067, 06 §6.9) ----------
+
+public sealed record DeliveryItemDto(int Quantity, string Name);
+
+/// Só o que a entrega precisa: quem, onde, o que e quanto cobrar. `amountDue` "0.00" = nada a receber.
+public sealed record DeliveryDto(
+    Guid OrderId,
+    int Version,
+    int OrderNumber,
+    FulfillmentStatus FulfillmentStatus,
+    DateTimeOffset? OutForDeliveryAt,
+    string CustomerName,
+    string? CustomerPhone,
+    DeliveryAddressDto Address,
+    string? Notes,
+    IReadOnlyList<DeliveryItemDto> Items,
+    Money TotalAmount,
+    Money AmountDue,
+    ExpectedPaymentMethod? ExpectedPaymentMethod,
+    Money? ChangeFor);
+
+/// Entregas do expediente aberto: as que saíram e as prontas esperando sair.
+public sealed record ListDeliveriesQuery;
+
+public sealed record CompleteDeliveryCommand(Guid OrderId);
+
 public sealed record ListOrdersQuery(
     Guid? BusinessDayId,
     bool AllDays,
