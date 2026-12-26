@@ -373,6 +373,36 @@ internal static class OrderRules
         return order;
     }
 
+    /// Comanda física em uso: outro pedido do expediente, ativo e não quitado, com o mesmo número (ADR-0023, complemento de
+    /// 2026-12-26). "02" e "2" são a mesma comanda. A mesa pode se repetir. A trava, até o fim da transação, impede que dois
+    /// aparelhos abram a mesma comanda ao mesmo tempo.
+    public static async Task EnsureTabNumberFreeAsync(
+        AppDbContext db, Guid businessDayId, string? tabNumber, Guid? exceptOrderId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(tabNumber))
+        {
+            return;
+        }
+
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({"tab:" + businessDayId}, 0))", cancellationToken);
+        var open = await db.Set<Order>().AsNoTracking()
+            .Where(o => o.BusinessDayId == businessDayId && o.TabNumber != null && !o.IsPaid
+                && o.CancellationStatus == CancellationStatus.Active && o.Id != exceptOrderId)
+            .Select(o => new { o.Id, o.OrderNumber, o.TabNumber })
+            .ToListAsync(cancellationToken);
+        var typed = TabKey(tabNumber);
+        if (open.FirstOrDefault(o => TabKey(o.TabNumber!) == typed) is { } other)
+        {
+            throw new BusinessException(
+                ErrorCodes.TabNumberInUse,
+                $"A comanda {tabNumber.Trim()} já está em uso no pedido #{other.OrderNumber}.",
+                new Dictionary<string, object?> { ["orderId"] = other.Id, ["orderNumber"] = other.OrderNumber });
+        }
+    }
+
+    private static string TabKey(string tabNumber) => tabNumber.Trim().TrimStart('0').ToUpperInvariant();
+
     /// Alterar a taxa de um pedido existente para um valor diferente da padrão exige `orders.delivery-fee.edit`
     /// (ADR-0021). Na criação, não: quem cria digita a taxa (Q-315).
     public static void EnsureCanSetDeliveryFee(IPermissionChecker permissions, Money fee, Money defaultFee)

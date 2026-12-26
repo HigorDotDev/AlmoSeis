@@ -130,6 +130,8 @@ export const errorMessages: Record<string, string> = {
   OrderNotAccepted: 'Este pedido do site ainda não foi aceito.',
   OrderNotAwaitingAcceptance: 'Este pedido do site não aguarda mais aceite.',
   WebOrderExpired: 'O prazo acabou, o pedido expirou.',
+  ProductUnavailable: 'Um produto não está disponível hoje.',
+  TabNumberInUse: 'Essa comanda já está em uso. Use outra ou inclua os itens no pedido dela.',
   OrderAlreadyDispatched: 'Este pedido já saiu (ou foi retirado). Para incluir itens, crie outro pedido.',
   ModuleNotEnabled: 'Este recurso não está habilitado no estabelecimento.',
   UsedInActiveCombos: 'Este item é usado em combos ativos. Ajuste ou inative esses combos antes.',

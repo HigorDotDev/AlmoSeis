@@ -37,8 +37,8 @@ export function useItemSplit(order: Order): ItemSplitState {
     select: (lineId, parts) => setSelected((s) => ({ ...s, [lineId]: parts })),
     divide: (line, divisor) => {
       setDivisors((d) => ({ ...d, [line.id]: divisor }));
-      // Quem já tinha marcado o item fica com uma das partes novas.
-      setSelected((s) => ({ ...s, [line.id]: line.selectedParts > 0 ? 1 : 0 }));
+      // Quem toca em "Dividir" está cobrando desta pessoa: ela já fica com uma das partes.
+      setSelected((s) => ({ ...s, [line.id]: 1 }));
     },
     selectAll: () => setSelected(Object.fromEntries(lines.map((l) => [l.id, l.totalParts - l.paidParts]))),
     clear: () => setSelected({}),

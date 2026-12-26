@@ -56,6 +56,44 @@ public sealed class OrderFlowTests(PostgresFixture db) : IDisposable
     }
 
     [Fact]
+    public async Task Comanda_em_uso_nao_repete_mas_a_mesa_pode_ter_varias()
+    {
+        var s = await OrderingScenario.CreateAsync(_api, db);
+        async Task<HttpResponseMessage> Open(string table, string tab)
+        {
+            var body = JsonSerializer.Deserialize<Dictionary<string, object?>>(JsonSerializer.Serialize(s.Pf(table)))!;
+            body["tabNumber"] = tab;
+            return await s.Client.PostIdempotentAsync("/api/v1/orders", body, Guid.NewGuid());
+        }
+
+        async Task<JsonElement> Refused(HttpResponseMessage response)
+        {
+            var problem = await response.ExpectAsync(HttpStatusCode.Conflict, _api);
+            problem.GetProperty("errorCode").GetString().ShouldBe("TabNumberInUse");
+            return problem;
+        }
+
+        // Mesa 2 com comanda 2, e outra comanda na mesma mesa.
+        var first = await (await Open("2", "2")).ExpectAsync(HttpStatusCode.Created, _api);
+        var second = await (await Open("2", "3")).ExpectAsync(HttpStatusCode.Created, _api);
+
+        // A comanda 2 de novo, em qualquer mesa e escrita como "02".
+        var refused = await Refused(await Open("2", "2"));
+        refused.GetProperty("orderId").GetString().ShouldBe(first.GetProperty("id").GetString());
+        refused.GetProperty("orderNumber").GetInt32().ShouldBe(first.GetProperty("orderNumber").GetInt32());
+        await Refused(await Open("7", "02"));
+
+        // Trocar a comanda de um pedido para uma em uso também não; regravar a própria pode.
+        var secondId = second.GetProperty("id").GetString();
+        await Refused(await s.Client.SendJsonAsync(HttpMethod.Patch, $"/api/v1/orders/{secondId}", new { tabNumber = "2" }, 1));
+        await (await s.Client.SendJsonAsync(HttpMethod.Patch, $"/api/v1/orders/{secondId}", new { tabNumber = "3", notes = "x" }, 1)).ExpectAsync(HttpStatusCode.OK, _api);
+
+        // Quitado, a comanda volta para a pilha.
+        await s.MarkPaidAsync(Guid.Parse(first.GetProperty("id").GetString()!));
+        await (await Open("9", "2")).ExpectAsync(HttpStatusCode.Created, _api);
+    }
+
+    [Fact]
     public async Task Numbers_follow_the_business_date_and_a_replay_does_not_consume_one()
     {
         var s = await OrderingScenario.CreateAsync(_api, db);

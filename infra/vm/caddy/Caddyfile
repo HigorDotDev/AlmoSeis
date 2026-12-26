@@ -41,13 +41,13 @@
 }
 
 # App do restaurante no navegador (ADR-0053 §2), alternativa ao Cloudflare Pages. Mesmos cabeçalhos de
-# infra/pages/_headers: CSP com a API (HTTPS e WSS) e a origem das fotos (APP_IMG_ORIGIN, vazio sem R2), noindex,
+# infra/pages/_headers: CSP com a API (HTTPS e WSS) e a origem das fotos (APP_IMG_ORIGIN, vazio sem R2), a do envio delas (APP_UPLOAD_ORIGIN, o endpoint S3 do R2; `blob:` é o arquivo já reduzido, lido antes do PUT), noindex,
 # no-cache no HTML, cache de 1 ano só nos arquivos com hash. Rota desconhecida → index.html (SPA, export `single`).
 {$APP_DOMAIN:http://app-web.invalid} {
 	import common
 	root * /srv/app-web/current
 	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$APP_IMG_ORIGIN}; font-src 'self' data:; connect-src 'self' https://{$API_DOMAIN} wss://{$API_DOMAIN} {$APP_IMG_ORIGIN}; media-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$APP_IMG_ORIGIN}; font-src 'self' data:; connect-src 'self' https://{$API_DOMAIN} wss://{$API_DOMAIN} {$APP_IMG_ORIGIN} {$APP_UPLOAD_ORIGIN} blob:; media-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		Referrer-Policy "same-origin"
 		X-Frame-Options "DENY"
 		X-Robots-Tag "noindex, nofollow"

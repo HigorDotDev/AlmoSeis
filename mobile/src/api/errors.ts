@@ -107,8 +107,9 @@ export function errorMessage(e: unknown): string {
       const joined = `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
       return `Este item é usado nos combos ativos ${joined}. Ajuste ou inative esses combos antes.`;
     }
+    case 'TabNumberInUse':
     case 'ProductUnavailable':
-      return e.detail ?? 'Um produto não está disponível hoje.';
+      return e.detail ?? errorMessages[e.errorCode]!;
     case 'TooManyRequests':
       return `Muitas tentativas. Aguarde ${e.retryAfterSeconds ?? 60} s.`;
     case 'ValidationFailed': {

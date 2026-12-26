@@ -539,11 +539,12 @@ Segue o fluxo do PF (ADR-0058 item 5), com itens **só do cardápio fixo** e pre
 - **Dinheiro:** campo "Recebido" opcional, com atalhos "Exato" e as três próximas cédulas acima do valor (de R$ 5, 10, 20, 50, 100, 200), e o troco em destaque ("Troco R$ 15,00").
 - **"Dividir conta":**
   - *Igual entre N pessoas*: gera N parcelas (a última absorve os centavos);
-  - *Por itens* (`itemSplit.ts`): em cada linha (item com adicionais, pesagem, taxa de entrega), quantas **unidades** a pessoa da vez paga; "Dividir" reparte cada unidade em até 20 partes ("1/3 Coca-Cola 2 L"). "Marcar tudo o que falta" cobra o saldo. Depois de receber, a tela segue em "Por itens", com o que já foi pago descontado ("falta 2/3"); o estorno devolve. Recebimento sem item marcado (outro aparelho, valor livre) aparece como aviso e só abate do saldo.
+  - *Por itens* (`itemSplit.ts`): em cada linha (item com adicionais, pesagem, taxa de entrega), quantas **unidades** a pessoa da vez paga; "Dividir" reparte cada unidade em até 20 partes ("1/3 Coca-Cola 2 L"). Quem toca em "Dividir" já fica com uma parte. "Marcar tudo o que falta" cobra o saldo. Depois de receber, a tela segue em "Por itens", com o que já foi pago descontado ("falta 2/3"); o estorno devolve. Recebimento sem item marcado (outro aparelho, valor livre) aparece como aviso e só abate do saldo.
 
   Cada parcela vira um pagamento separado com `label` "Pessoa N" ou o resumo dos itens (até 30 caracteres), confirmado um a um. Cada um é uma `useCriticalMutation` própria e usa a versão devolvida pelo anterior.
 - "Confirmar recebimento" → Confirma ("Receber R$ 35,00 em dinheiro do pedido #12? Troco R$ 15,00") → `POST /orders/{id}/payments` [I][M].
 - **Forma prevista** (site ou telefone, ADR-0059 item 8): vem **pré-selecionada** como sugestão, se estiver habilitada, com "Forma prevista: Dinheiro, troco para R$ 100,00. Confira o que chegou antes de confirmar."; o "troco para" vira mais um atalho de "Cliente deu". Nada é registrado sem o Confirma: a forma prevista nunca cria pagamento.
+- **"Voltar"** embaixo do botão de receber, sempre; com o pedido quitado, vira o botão principal.
 - **Pedido de outro dia** (fiado, RF-011): a confirmação avisa "Pedido de 26/10. O recebimento entra no caixa de hoje."
 - **Estornar** (lista de pagamentos, `payments.reverse`): motivo → Confirma → `POST /payments/{id}/reverse` [I][M].
 
@@ -705,6 +706,7 @@ Segue o fluxo do PF (ADR-0058 item 5), com itens **só do cardápio fixo** e pre
 | `OrderNotAccepted` | "Este pedido do site ainda não foi aceito." |
 | `OrderNotAwaitingAcceptance` | Pela extensão `acceptanceStatus`: "Este pedido do site já foi aceito." / "…já foi recusado." / "O cliente desistiu deste pedido." / "O prazo acabou, o pedido expirou." |
 | `WebOrderExpired` | "O prazo acabou, o pedido expirou." |
+| `TabNumberInUse` | O `detail`: "A comanda 2 já está em uso no pedido #12." |
 | `OrderAlreadyDispatched` | "Este pedido já saiu (ou foi retirado). Para incluir itens, crie outro pedido." |
 | `ProductionNotCompleted` | "A cozinha ainda não concluiu este pedido. Use "Concluir e marcar" ou espere a conclusão." |
 | `TooManyRequests` | "Muitas tentativas. Aguarde {Retry-After} s." |

@@ -403,7 +403,7 @@ Sem valor histórico (o pedido grava o snapshot): a edição do combo troca os c
 | CustomerPhone | string(16)? | snapshot; obrigatório (na aplicação) na entrega e na retirada `A_LA_CARTE` e na entrega de `MARMITA` (ADR-0059, Q-312) |
 | DeliveryAddress | json? | snapshot do endereço; obrigatório se `DELIVERY`. No delivery por telefone o endereço fica **só no pedido**; o app oferece "usar o endereço do último pedido" do cliente (Q-313). A marmita mantém os endereços salvos (`CustomerAddress`) |
 | TableLabel | string(10)? | mesa (PF/KILO/A_LA_CARTE no salão) |
-| TabNumber | string(10)? | número da comanda física (ADR-0023) |
+| TabNumber | string(10)? | número da comanda física (ADR-0023). Não se repete entre os pedidos do expediente ativos e não quitados; a mesa pode se repetir |
 | Notes | string(300)? | |
 | ExpectedPaymentMethod | enum `CASH`, `PIX`, `CARD`? | forma que o cliente pretende usar, só em `DELIVERY`/`PICKUP`: pedido `WEB` (ADR-0044 item 19) e, desde o EP-003, pedido do app (ADR-0059 item 5), obrigatória na entrega e opcional na retirada (Q-316). Não cria `Payment` nem marca pago |
 | ChangeFor | Money? | só com `CASH` (`WEB` ou app): "troco para R$ X", ≥ total na criação e quando a forma ou o valor mudam (aplicação); uma edição posterior do total não é recusada por ele |

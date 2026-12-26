@@ -57,7 +57,7 @@ import { memory } from '@/test-utils/fakeDb';
 jest.setTimeout(60_000);
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   Stack: { Screen: () => null },
   useLocalSearchParams: () => ({ id: '0192d6a0-0000-7000-8000-000000000501' }),
 }));
@@ -853,8 +853,8 @@ describe('dividir a conta (RN-009) e edição simultânea (ADR-0034)', () => {
 
     // Pessoa 1: um dos dois hambúrgueres e metade da Coca.
     await fireEvent.press(screen.getByLabelText('Aumentar X-Burguer'));
+    // "Dividir" já põe uma das partes na conta desta pessoa.
     await fireEvent.press(screen.getByLabelText('Dividir Coca-Cola 2 L'));
-    await fireEvent.press(screen.getByLabelText('Aumentar Coca-Cola 2 L'));
     expect(screen.getByLabelText('Valor (itens marcados)').props.value).toContain('29,00');
     await fireEvent.press(screen.getByLabelText('Receber itens marcados'));
     expect(screen.getByText('1 X-Burguer, 1/2 Coca-Cola 2 L')).toBeTruthy();
@@ -875,6 +875,8 @@ describe('dividir a conta (RN-009) e edição simultânea (ADR-0034)', () => {
     await waitFor(() => expect(writes).toHaveLength(2));
     expect(writes[1]!.body).toMatchObject({ amount: '29.00' });
     expect(await screen.findByText('Pedido quitado.')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Voltar'));
+    expect(router.back).toHaveBeenCalled();
   });
 
   it('editar: a versão enviada é a de quando a tela abriu, e o telefone incompleto não apaga o gravado', async () => {

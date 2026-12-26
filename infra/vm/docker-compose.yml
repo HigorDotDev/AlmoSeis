@@ -41,6 +41,7 @@ services:
       # App do restaurante no navegador servido pelo Caddy, alternativa ao Cloudflare Pages (vazio = desligado).
       APP_DOMAIN: ${APP_DOMAIN:-http://app-web.invalid}
       APP_IMG_ORIGIN: ${APP_IMG_ORIGIN:-}
+      APP_UPLOAD_ORIGIN: ${APP_UPLOAD_ORIGIN:-}
     volumes:
       # Diretório (não o arquivo): o deploy troca o Caddyfile no lugar e o contêiner enxerga a versão nova
       # (um bind mount de arquivo ficaria preso ao inode antigo). Depois: caddy reload.

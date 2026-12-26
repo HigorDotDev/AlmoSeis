@@ -50,6 +50,7 @@ public static class ErrorCodes
     public static readonly ErrorCode OrderNotAccepted = new("OrderNotAccepted", 409, "O pedido ainda não foi aceito.");
     public static readonly ErrorCode OrderNotAwaitingAcceptance = new("OrderNotAwaitingAcceptance", 409, "O pedido não está mais aguardando aceite.");
     public static readonly ErrorCode WebOrderExpired = new("WebOrderExpired", 409, "O prazo para aceitar este pedido acabou.");
+    public static readonly ErrorCode TabNumberInUse = new("TabNumberInUse", 409, "Essa comanda já está em uso.");
     public static readonly ErrorCode OrderAlreadyDispatched = new("OrderAlreadyDispatched", 409, "O pedido já saiu ou foi entregue.");
     public static readonly ErrorCode ProductionNotCompleted = new("ProductionNotCompleted", 409, "A produção do pedido ainda não foi concluída.");
     public static readonly ErrorCode PaymentAlreadyReversed = new("PaymentAlreadyReversed", 409, "Este pagamento já foi estornado.");
@@ -109,7 +110,7 @@ public static class ErrorCodes
         SubscriptionInactive, PermissionDenied, NoActiveMembership, OriginNotAllowed, NotFound, MenuNotFound, NoOpenBusinessDay,
         VersionConflict, OperationInProgress, BusinessDayRequired, BusinessDayClosed, BusinessDayAlreadyOpen, BusinessDayClosedToday,
         OrderAlreadyPaid, OrderCanceled, OrderHasPayments, OrderNotAccepted, OrderNotAwaitingAcceptance, WebOrderExpired,
-        OrderAlreadyDispatched, ProductionNotCompleted, PaymentAlreadyReversed, ClosingAlreadyFinalized,
+        TabNumberInUse, OrderAlreadyDispatched, ProductionNotCompleted, PaymentAlreadyReversed, ClosingAlreadyFinalized,
         EmailAlreadyRegistered, PhoneAlreadyRegistered, TrialAlreadyClaimed, LastOwner, InvitationNotPending,
         MenuAlreadyExists,
         SyncCursorExpired, ValidationFailed, IdempotencyKeyReused, PaymentExceedsBalance, TotalBelowPaidAmount,

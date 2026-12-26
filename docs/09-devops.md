@@ -254,7 +254,7 @@ O Pages já devolve o `index.html` para rotas desconhecidas (SPA, sem `404.html`
 **Alternativa sem o Pages: o Caddy da VM serve o app web.** Enquanto não houver conta na Cloudflare (homologação provisória, `infra/README.md` §13), o Caddyfile tem um site opcional `{$APP_DOMAIN}`, ativo só com `APP_DOMAIN` no `.env` (vazio = o site fica em `http://app-web.invalid`, que não resolve: nada é servido nem emitido):
 
 - serve `APP_WEB_DIR` (padrão `/opt/deliverei/app-web`, montado só leitura em `/srv/app-web`) pelo link `current` → `releases/<data>`. `infra/vm/scripts/app-web-publish.sh` recebe o export (`tar.gz` pela entrada padrão), grava uma versão nova, troca o link de uma vez e guarda as 3 últimas (`--rollback` volta à anterior), sem recriar o Caddy;
-- os mesmos cabeçalhos de `infra/pages/_headers`: CSP com `https://` e `wss://` de `API_DOMAIN` e a origem das fotos `APP_IMG_ORIGIN` (vazia sem R2), `noindex`, `nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, HSTS, `no-cache` no HTML e `immutable` em `/_expo/static/*` e `/assets/*`;
+- os mesmos cabeçalhos de `infra/pages/_headers`: CSP com `https://` e `wss://` de `API_DOMAIN` e a origem das fotos `APP_IMG_ORIGIN` (vazia sem R2), a do envio delas `APP_UPLOAD_ORIGIN` e `blob:` (sem as duas, o navegador recusa subir foto), `noindex`, `nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, HSTS, `no-cache` no HTML e `immutable` em `/_expo/static/*` e `/assets/*`;
 - rota desconhecida → `index.html` (`try_files`), menos em `/_expo/static/*` e `/assets/*` (arquivo ausente = 404, para não guardar o HTML com cache longo);
 - o certificado sai do mesmo Let's Encrypt da API e da página, e `Cors__RestaurantAppOrigins__0` = `https://{APP_DOMAIN}`. O app e a API precisam ser do mesmo *site* (cookie `SameSite=Strict`, ADR-0053 §2): `app.X` e `api.X` são;
 - o export é feito na máquina do desenvolvedor com `EXPO_PUBLIC_WEB_API_BASE_URL`, `EXPO_PUBLIC_API_BASE_URL` e `EXPO_PUBLIC_PUBLIC_PAGE_BASE_URL` do ambiente (as variáveis do shell têm precedência sobre o `mobile/.env` local), **depois** do deploy da API (ADR-0053 §6.4). O `deploy.sh` só avisa se o app não responde; não volta a API por isso.
@@ -357,7 +357,7 @@ S = segredo. Obrig. = a API não sobe fora de Development sem o valor (validaç�
 |---|---|---|
 | `DEPLOY_ENVIRONMENT` | | `homolog` \| `production` (telemetria) |
 | `API_DOMAIN`, `WEB_DOMAIN`, `ACME_EMAIL`, `CADDY_GLOBAL_OPTIONS`, `HTTP_PORT`, `HTTPS_PORT` | | Caddy (`ACME_EMAIL` vazio = conta ACME sem e-mail de contato) |
-| `APP_DOMAIN`, `APP_IMG_ORIGIN`, `APP_WEB_DIR` | | app web servido pelo Caddy, alternativa ao Pages (§9.4). Vazio = desligado |
+| `APP_DOMAIN`, `APP_IMG_ORIGIN`, `APP_UPLOAD_ORIGIN`, `APP_WEB_DIR` | | app web servido pelo Caddy, alternativa ao Pages (§9.4). Vazio = desligado |
 | `DOCKER_SUBNET`, `VOLUME_PREFIX`, `PGDATA_VOLUME` | | rede e volumes (o `PGDATA_VOLUME` muda só na restauração) |
 | `CADDY_MEM_LIMIT`, `API_MEM_LIMIT`, `WEB_MEM_LIMIT`, `PG_MEM_LIMIT` | | limites de memória |
 | `POSTGRES_SUPERUSER_PASSWORD` | S | superusuário `postgres` (só administração; a API nunca usa) |

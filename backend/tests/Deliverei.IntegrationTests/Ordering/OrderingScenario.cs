@@ -161,13 +161,16 @@ public sealed class OrderingScenario
         weighings = Array.Empty<object>(),
     };
 
+    /// A comanda não se repete entre pedidos abertos (ADR-0023): cada pedido de teste usa a próxima, a partir da 47.
+    private int _nextTab = 47;
+
     public object Kilo(params int[] grams) => new
     {
         orderType = "KILO",
         fulfillmentType = "DINE_IN",
         customerName = "Mesa 3",
         tableLabel = "3",
-        tabNumber = "47",
+        tabNumber = $"{_nextTab++}",
         items = Array.Empty<object>(),
         weighings = grams.Select(g => new { weightGrams = g }).ToArray(),
     };

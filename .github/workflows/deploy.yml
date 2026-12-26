@@ -283,6 +283,7 @@ jobs:
             put Storage__R2__SecretAccessKey "$S_R2_SECRET"
             put Storage__R2__PublicBaseUrl "$r2_public"
             put APP_IMG_ORIGIN "$r2_public"
+            put APP_UPLOAD_ORIGIN "${S_R2_ACCOUNT:+https://$S_R2_ACCOUNT.r2.cloudflarestorage.com}"
             put WALG_AWS_ENDPOINT "${S_R2_ACCOUNT:+https://$S_R2_ACCOUNT.r2.cloudflarestorage.com}"
             put WALG_AWS_ACCESS_KEY_ID "$S_WALG_KEY"
             put WALG_AWS_SECRET_ACCESS_KEY "$S_WALG_SECRET"

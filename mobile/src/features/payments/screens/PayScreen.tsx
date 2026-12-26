@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -230,6 +230,8 @@ function PayForm({ order: o }: { order: Order }) {
           />
         </>
       ) : null}
+
+      <Button title="Voltar" icon="arrow-back" variant={o.isPaid ? 'primary' : 'secondary'} onPress={() => (router.canGoBack() ? router.back() : router.replace(`/orders/${o.id}`))} />
 
       <PaymentsList order={o} />
 

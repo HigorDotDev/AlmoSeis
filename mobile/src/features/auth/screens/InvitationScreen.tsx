@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { errorMessage, isApiError } from '@/api/errors';
-import { FormTextField } from '@/components/form';
+import { FormTextField, serverFieldError } from '@/components/form';
 import { Banner, Button, Card, SegmentedControl, Skeleton, Text, TextField } from '@/components/ui';
 import { MOBILE_ERROR, maskBR, normalizeLogin, toMobileE164 } from '@/lib/phone';
 import { roleNames } from '@/lib/strings';
@@ -44,10 +44,18 @@ export default function InvitationScreen() {
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
-  const { control, handleSubmit } = useForm<Form>({
+  const { control, handleSubmit, clearErrors, setError } = useForm<Form>({
     resolver: (v, c, o) => zodResolver(schemas[modeRef.current])(v, c, o),
     defaultValues: { displayName: '', fullName: '', phone: '', email: '', password: '', login: '', existingPassword: '' },
+    mode: 'onTouched',
   });
+
+  /** Os erros do modo anterior não valem no outro. */
+  const switchMode = (m: 'new' | 'existing') => {
+    setMode(m);
+    clearErrors();
+    accept.reset();
+  };
 
   const submit = handleSubmit((v) =>
     accept.mutate(
@@ -56,7 +64,16 @@ export default function InvitationScreen() {
         newAccount: mode === 'new' ? { fullName: v.fullName.trim(), email: v.email || null, phoneNumber: toMobileE164(v.phone)!, password: v.password } : null,
         existingAccount: mode === 'existing' ? { login: normalizeLogin(v.login), password: v.existingPassword } : null,
       },
-      { onSuccess: () => router.replace('/') },
+      {
+        onSuccess: () => router.replace('/'),
+        // E-mail ou celular recusado pelo servidor (repetido, inválido) aparece no próprio campo.
+        onError: (e) => {
+          const email = serverFieldError(e, 'newAccount.email');
+          const phone = serverFieldError(e, 'newAccount.phoneNumber');
+          if (email) setError('email', { message: email });
+          if (phone) setError('phone', { message: phone });
+        },
+      },
     ),
   );
 
@@ -81,7 +98,7 @@ export default function InvitationScreen() {
           </Card>
           <SegmentedControl
             value={mode}
-            onChange={setMode}
+            onChange={switchMode}
             options={[
               { value: 'new', label: 'Sou novo' },
               { value: 'existing', label: 'Já tenho conta' },
@@ -93,7 +110,7 @@ export default function InvitationScreen() {
               <FormTextField control={control} name="fullName" label="Nome completo" autoCapitalize="words" />
               <FormTextField control={control} name="phone" label="Celular com DDD" keyboardType="phone-pad" format={maskBR} />
               <FormTextField control={control} name="email" label="E-mail (opcional)" keyboardType="email-address" autoCapitalize="none" />
-              <FormTextField control={control} name="password" label="Senha" secureTextEntry />
+              <FormTextField control={control} name="password" label="Senha" secureTextEntry serverError={serverFieldError(accept.error, 'newAccount.password')} />
             </>
           ) : (
             <>
@@ -105,7 +122,7 @@ export default function InvitationScreen() {
             <Banner
               tone="danger"
               text={errorMessage(accept.error)}
-              action={isApiError(accept.error, 'EmailAlreadyRegistered') || isApiError(accept.error, 'PhoneAlreadyRegistered') ? { label: 'Entrar com essa conta', onPress: () => setMode('existing') } : undefined}
+              action={isApiError(accept.error, 'EmailAlreadyRegistered') || isApiError(accept.error, 'PhoneAlreadyRegistered') ? { label: 'Entrar com essa conta', onPress: () => switchMode('existing') } : undefined}
             />
           ) : null}
           <Button title="Aceitar convite" onPress={submit} loading={accept.isPending} />

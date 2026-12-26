@@ -116,6 +116,7 @@ Conflito de versão (`409`) traz o estado atual em `current` (ADR-0034):
 | 409 | `OrderNotAccepted` | escrita em pedido do site não aceito (aguardando, recusado, expirado ou desistência): dados, itens, pesagens, produção, pagamento, cancelamento e atendimento (ADR-0046 item 4). Extensão `acceptanceStatus` |
 | 409 | `OrderNotAwaitingAcceptance` | aceite, recusa ou desistência de pedido que não aguarda mais aceite (já aceito, recusado ou desistência). Extensão `acceptanceStatus`. Com `If-Match` desatualizado, o `VersionConflict` (com `current`) vem antes |
 | 409 | `WebOrderExpired` | aceite, recusa ou desistência depois do prazo de aceite, vencido ou já `EXPIRED` (ADR-0046 item 16). Vem antes do `VersionConflict`: o job de expiração muda a versão |
+| 409 | `TabNumberInUse` | criar pedido ou trocar a comanda para um número já usado por outro pedido do mesmo expediente, ativo e não quitado (ADR-0023). "02" e "2" são a mesma. A mesa pode se repetir. `detail` traz a frase pronta; extensões `orderId` e `orderNumber` |
 | 409 | `OrderAlreadyDispatched` | incluir itens, ou trocar entrega ↔ retirada, com o atendimento em `OUT_FOR_DELIVERY`, `DELIVERED` ou `PICKED_UP` (ADR-0046 item 19). O atendente cria outro pedido |
 | 409 | `ProductionNotCompleted` | marcar "Saiu para entrega" ou "Retirado" com a produção não concluída e sem `completeProduction` (ADR-0046 item 18) |
 | 409 | `PaymentAlreadyReversed` | estorno repetido |

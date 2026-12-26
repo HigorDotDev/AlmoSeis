@@ -59,6 +59,7 @@ internal sealed class CreateOrderHandler(
         var resolvedItems = await items.ResolveAsync(command.Items, new ItemResolution(day.BusinessDate, PriceList.Counter, command.OrderType), cancellationToken);
         var customer = await customers.ResolveAsync(command, cancellationToken);
         var number = await numbers.NextAsync(day.BusinessDate, cancellationToken);
+        await OrderRules.EnsureTabNumberFreeAsync(db, day.Id, command.TabNumber, null, cancellationToken);
 
         var feeSource = command.FulfillmentType == FulfillmentType.Delivery
             ? fee == config.DefaultDeliveryFee ? DeliveryFeeSource.FixedDefault : DeliveryFeeSource.Manual
@@ -143,6 +144,11 @@ internal sealed class UpdateOrderHandler(
         var phone = c.CustomerPhone is { HasValue: true, Value: { } typed }
             ? new Optional<string?>(OrderingFormats.NormalizePhone(typed))
             : c.CustomerPhone;
+
+        if (c.TabNumber.HasValue && c.TabNumber.Value != order.TabNumber)
+        {
+            await OrderRules.EnsureTabNumberFreeAsync(db, order.BusinessDayId, c.TabNumber.Value, order.Id, cancellationToken);
+        }
 
         var before = Details(order);
         var version = order.Version;
