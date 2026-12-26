@@ -65,6 +65,8 @@ public sealed class ApiFactory(PostgresFixture db, Action<IServiceCollection>? s
             // Taxa por distância (ADR-0048): provedor determinístico, sem rede; retenção só por RunOnceAsync.
             ["Maps:Provider"] = "Fake",
             ["Maps:RetentionJobEnabled"] = "false",
+            // CEP (ADR-0066): sem rede.
+            ["ZipCodes:Provider"] = "Fake",
             // Push (ADR-0049): sem rede; manutenção (recibos e limpeza) só por RunOnceAsync.
             ["Push:Provider"] = "Fake",
             ["Push:MaintenanceJobEnabled"] = "false",

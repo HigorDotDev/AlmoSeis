@@ -28,6 +28,7 @@ import {
 } from '@/components/ui';
 import { ToggleRow } from '@/components/ToggleRow';
 import { PUBLIC_PAGE_BASE_URL } from '@/config';
+import { AddressFields } from '@/features/address/AddressFields';
 import { useMarmitaSizes } from '@/features/catalog/hooks';
 import { useFixedMenu } from '@/features/fixedMenu/hooks';
 import { WebOrderPushPrompt } from '@/features/push/components';
@@ -49,12 +50,12 @@ import {
   aLaCarteSectionReady,
   formatCoordinate,
   formErrors,
+  ADDRESS_PARTS,
   formFromStorefront,
   HOURS_TEXT_MAX,
   isFormDirty,
   mapsUrl,
   marmitaSectionReady,
-  maskZipCode,
   normalizeSlugInput,
   pageDeliveryText,
   pageMenuWord,
@@ -286,34 +287,15 @@ function StorefrontView({ storefront: s, toggle, save }: { storefront: Storefron
 
       <Section title="Endereço do restaurante">
         <Text variant="small" muted>
-          Para ativar a página: rua, número, bairro, cidade e UF.
+          O CEP preenche a rua, o bairro, a cidade e a UF. Complete com o número.
         </Text>
-        <TextField label="Rua" value={form.street} onChangeText={(t) => set('street', t)} editable={canEdit} maxLength={120} error={fieldError('address.street')} />
-        <Row style={{ alignItems: 'flex-start' }}>
-          <View style={{ flex: 1 }}>
-            <TextField label="Número" value={form.number} onChangeText={(t) => set('number', t)} editable={canEdit} maxLength={10} error={fieldError('address.number')} />
-          </View>
-          <View style={{ flex: 2 }}>
-            <TextField label="Complemento (opcional)" value={form.complement} onChangeText={(t) => set('complement', t)} editable={canEdit} maxLength={60} error={fieldError('address.complement')} />
-          </View>
-        </Row>
-        <TextField label="Bairro" value={form.neighborhood} onChangeText={(t) => set('neighborhood', t)} editable={canEdit} maxLength={60} error={fieldError('address.neighborhood')} />
-        <Row style={{ alignItems: 'flex-start' }}>
-          <View style={{ flex: 3 }}>
-            <TextField label="Cidade" value={form.city} onChangeText={(t) => set('city', t)} editable={canEdit} maxLength={80} error={fieldError('address.city')} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <TextField
-              label="UF"
-              value={form.state}
-              onChangeText={(t) => set('state', t.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 2))}
-              editable={canEdit}
-              autoCapitalize="characters"
-              error={fieldError('address.state')}
-            />
-          </View>
-        </Row>
-        <TextField label="CEP (opcional)" value={form.zipCode} onChangeText={(t) => set('zipCode', maskZipCode(t))} editable={canEdit} keyboardType="number-pad" error={fieldError('address.zipCode')} />
+        <AddressFields
+          value={form}
+          onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+          editable={canEdit}
+          withReference={false}
+          errors={Object.fromEntries(ADDRESS_PARTS.map((k) => [k, fieldError(`address.${k}`)]))}
+        />
       </Section>
 
       <Section title="Retirada e entrega">

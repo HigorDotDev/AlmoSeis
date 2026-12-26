@@ -385,7 +385,7 @@ Sem valor histórico (o pedido grava o snapshot): a edição do combo troca os c
 
 ### CustomerAddress [T]
 
-`CustomerId`, `Label` string(30)?, `Street` string(120), `Number` string(10)?, `Complement` string(60)?, `Neighborhood` string(60)?, `Reference` string(120)?, `IsDefault` bool.
+`CustomerId`, `Label` string(30)?, `Street` string(120), `Number` string(10)?, `Complement` string(60)?, `Neighborhood` string(60)?, `Reference` string(120)?, `IsDefault` bool, `ZipCode` char(8)?, `City` string(80)?, `State` char(2)? (vêm do CEP, ADR-0066: obrigatório nos endereços novos, nulos nos de antes de 2026-12-26).
 
 ### Order [T][V][S] — agregado raiz (ADR-0005)
 
@@ -401,7 +401,7 @@ Sem valor histórico (o pedido grava o snapshot): a edição do combo troca os c
 | CustomerId | Guid? | → Customer. Pedido `WEB`: vinculado só no aceite, pelo telefone (ADR-0044 item 20) |
 | CustomerName | string(80)? | snapshot; obrigatório em `MARMITA` e, desde o EP-003, na entrega e na retirada `A_LA_CARTE` (ADR-0059 item 2) |
 | CustomerPhone | string(16)? | snapshot; obrigatório (na aplicação) na entrega e na retirada `A_LA_CARTE` e na entrega de `MARMITA` (ADR-0059, Q-312) |
-| DeliveryAddress | json? | snapshot do endereço; obrigatório se `DELIVERY`. No delivery por telefone o endereço fica **só no pedido**; o app oferece "usar o endereço do último pedido" do cliente (Q-313). A marmita mantém os endereços salvos (`CustomerAddress`) |
+| DeliveryAddress | json? | snapshot do endereço; obrigatório se `DELIVERY`. No delivery por telefone o endereço fica **só no pedido**; o app oferece "usar o endereço do último pedido" do cliente (Q-313). A marmita mantém os endereços salvos (`CustomerAddress`). CEP, cidade e UF desde 2026-12-26 (ADR-0066) |
 | TableLabel | string(10)? | mesa (PF/KILO/A_LA_CARTE no salão) |
 | TabNumber | string(10)? | número da comanda física (ADR-0023). Não se repete entre os pedidos do expediente ativos e não quitados; a mesa pode se repetir |
 | Notes | string(300)? | |

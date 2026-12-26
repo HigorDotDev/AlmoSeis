@@ -275,6 +275,12 @@ img {
   color: var(--text);
   font: inherit;
 }
+/* Endereço que veio do CEP (ADR-0066). */
+.input:read-only {
+  background: var(--bg);
+  border-style: dashed;
+  color: var(--muted);
+}
 .textarea {
   min-height: 5rem;
   resize: vertical;

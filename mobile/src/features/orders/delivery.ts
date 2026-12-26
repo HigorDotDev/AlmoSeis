@@ -6,6 +6,7 @@
  * item 8). A conferência do "troco para" usa a prévia do app; quem decide é o servidor (`422` em `changeFor`).
  */
 import type { Address, CreateOrderBody, FulfillmentType, PaymentMethod } from '@/api/types';
+import { addressIssues, cleanAddress, emptyAddress } from '@/features/address/address';
 import { formatBRL, toCents, type MoneyString } from '@/lib/money';
 import { toE164 } from '@/lib/phone';
 import { paymentMethodNames } from '@/lib/strings';
@@ -168,8 +169,6 @@ export function expectedPaymentShort(method: PaymentMethod | null | undefined): 
 
 // ---------------------------------------------------------------- Pedido à la carte por telefone
 
-export const emptyAddress = (): Address => ({ street: '', number: null, complement: null, neighborhood: null, reference: null });
-
 export interface DeliveryForm extends ExpectedPayment {
   /** Máscara BR enquanto digita; vai em E.164. */
   phone: string;
@@ -203,7 +202,7 @@ export function previewDeliveryCents(form: DeliveryForm, book: FixedMenuBook, de
   return previewALaCarteCents(form, book) + deliveryFeeCents(form, defaultFee);
 }
 
-export type DeliveryField = 'phone' | 'name' | 'street' | 'expectedPaymentMethod' | 'changeFor' | 'lines';
+export type DeliveryField = 'phone' | 'name' | 'zipCode' | 'street' | 'expectedPaymentMethod' | 'changeFor' | 'lines';
 
 /** Problemas por campo, na ordem da tela; vazio = pode confirmar. */
 export function deliveryFormIssues(form: DeliveryForm, book: FixedMenuBook, totalCents: number, enabled?: readonly PaymentMethod[]): Partial<Record<DeliveryField, string>> {
@@ -211,7 +210,7 @@ export function deliveryFormIssues(form: DeliveryForm, book: FixedMenuBook, tota
   if (form.phone.trim() === '') issues.phone = 'Informe o telefone do cliente.';
   else if (toE164(form.phone) === null) issues.phone = 'Telefone com DDD.';
   if (form.name.trim() === '') issues.name = 'Informe o nome do cliente.';
-  if (form.fulfillmentType === 'DELIVERY' && form.address.street.trim() === '') issues.street = 'Informe o endereço de entrega.';
+  if (form.fulfillmentType === 'DELIVERY') Object.assign(issues, addressIssues(form.address));
   const payment = expectedPaymentIssue(form.fulfillmentType, form, enabled);
   if (payment) issues.expectedPaymentMethod = payment;
   const change = changeForIssue(form, totalCents);
@@ -230,16 +229,12 @@ export function deliveryFormIssues(form: DeliveryForm, book: FixedMenuBook, tota
 }
 
 export function firstDeliveryIssue(issues: Partial<Record<DeliveryField, string>>): string | null {
-  const order: DeliveryField[] = ['phone', 'name', 'street', 'expectedPaymentMethod', 'changeFor', 'lines'];
+  const order: DeliveryField[] = ['phone', 'name', 'zipCode', 'street', 'expectedPaymentMethod', 'changeFor', 'lines'];
   for (const f of order) if (issues[f]) return issues[f]!;
   return null;
 }
 
 const nullIfBlank = (s: string | null | undefined) => (!s || s.trim() === '' ? null : s.trim());
-
-export function cleanAddress(a: Address): Address {
-  return { street: a.street.trim(), number: nullIfBlank(a.number), complement: nullIfBlank(a.complement), neighborhood: nullIfBlank(a.neighborhood), reference: nullIfBlank(a.reference) };
-}
 
 /**
  * Corpo do delivery por telefone (06 §6.9, exemplo "À la carte, entrega por telefone"): sem `customerId` nem
@@ -267,12 +262,6 @@ export function buildDeliveryBody(form: DeliveryForm, book: FixedMenuBook): Crea
   };
 }
 
-/** Endereço numa linha: "Rua das Flores, 123, Centro · Portão verde". */
-export function addressText(a: Address): string {
-  const main = [a.street, a.number, a.complement, a.neighborhood].filter(Boolean).join(', ');
-  return a.reference ? `${main} · ${a.reference}` : main;
-}
-
 /**
  * Mensagem de um campo do `422 ValidationFailed` do servidor (`errors`), sem diferença de caixa e aceitando os
  * filhos (`deliveryAddress.street` cai em `deliveryAddress`).
@@ -285,4 +274,10 @@ export function fieldMessage(errors: Record<string, string[]> | undefined, field
     return lk === f || lk.startsWith(`${f}.`) || lk.startsWith(`${f}[`);
   });
   return key ? (errors[key]?.[0] ?? null) : null;
+}
+
+/** Erros do `422` em `deliveryAddress`, por campo; o que não é do CEP aparece na rua. */
+export function serverAddressErrors(errors: Record<string, string[]> | undefined): { zipCode: string | null; street: string | null } {
+  const zipCode = fieldMessage(errors, 'deliveryAddress.zipCode');
+  return { zipCode, street: zipCode ? null : fieldMessage(errors, 'deliveryAddress') };
 }

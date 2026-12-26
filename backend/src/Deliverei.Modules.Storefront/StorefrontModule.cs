@@ -30,6 +30,7 @@ public static class StorefrontModule
         services.AddScoped<ITenantCreatedListener, StorefrontProvisioner>();
 
         AddMaps(services);
+        AddZipCodes(services);
         services.AddScoped<DeliveryQuoteCalculator>();
         services.AddScoped<GeocodeCacheWriter>();
         services.AddSingleton<DetachedTenantWork>();
@@ -46,6 +47,20 @@ public static class StorefrontModule
 
         services.AddValidatorsFromAssemblyContaining<SlugWriter>(includeInternalTypes: true);
         return services;
+    }
+
+    /// CEP → endereço (ADR-0066). Sem log de requisição, como nos mapas.
+    private static void AddZipCodes(IServiceCollection services)
+    {
+        services.AddOptions<ZipCodeOptions>().BindConfiguration(ZipCodeOptions.Section);
+        services.AddMemoryCache();
+        services.AddHttpClient<ViaCepProvider>().RemoveAllLoggers();
+        services.AddHttpClient<BrasilApiProvider>().RemoveAllLoggers();
+        services.AddScoped<IEnumerable<IZipCodeProvider>>(sp =>
+            sp.GetRequiredService<IOptions<ZipCodeOptions>>().Value.Provider == ZipCodeProvider.Fake
+                ? [new FakeZipCodes()]
+                : [sp.GetRequiredService<ViaCepProvider>(), sp.GetRequiredService<BrasilApiProvider>()]);
+        services.AddScoped<ZipCodeDirectory>();
     }
 
     /// `Maps:Provider` escolhe o par geocodificador + rota (ADR-0048 item 15). Os clientes HTTP não registram log de

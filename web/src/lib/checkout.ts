@@ -46,6 +46,7 @@ export const EMPTY_ADDRESS: DeliveryAddressInput = {
   city: null,
   zipCode: null,
   reference: null,
+  state: null,
 };
 
 export type FieldErrors = Partial<Record<string, string>>;

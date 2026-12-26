@@ -274,7 +274,7 @@ describe('tela "Página de pedidos"', () => {
     signIn(['orders.view', 'storefront.manage']);
     await renderWith(<StorefrontScreen />);
     await screen.findByText(/Sua página está/);
-    await fireEvent.changeText(screen.getByLabelText('Rua'), 'Rua das Flores');
+    await fireEvent.changeText(screen.getByLabelText('CEP'), '38400100');
     expect(screen.getByLabelText('Página ativa').props.disabled).toBe(true);
     expect(screen.getByText('Salve ou desfaça as alterações abaixo antes de ativar ou pausar.')).toBeTruthy();
   });

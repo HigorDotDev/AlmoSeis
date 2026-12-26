@@ -40,7 +40,7 @@ public sealed class CustomerFlowTests(PostgresFixture db) : IDisposable
         var customer = await CreateAsync(s, "+5534999990002");
 
         var withWork = await (await s.Client.SendJsonAsync(HttpMethod.Post, $"/api/v1/customers/{customer.Id()}/addresses",
-                new { label = "Trabalho", street = "Av. Rondon Pacheco", number = "500", isDefault = true }, 1))
+                new { label = "Trabalho", street = "Av. Rondon Pacheco", number = "500", zipCode = "38400100", isDefault = true }, 1))
             .ExpectAsync(HttpStatusCode.Created, _api);
 
         var addresses = withWork.GetProperty("addresses");
@@ -176,7 +176,7 @@ public sealed class CustomerFlowTests(PostgresFixture db) : IDisposable
         name = "Maria Souza",
         phoneNumber = phone,
         notes = (string?)null,
-        addresses = new[] { new { label = "Casa", street = "Rua das Flores", number = "10", complement = (string?)null, neighborhood = "Centro", reference = (string?)null, isDefault = true } },
+        addresses = new[] { new { label = "Casa", street = "Rua das Flores", number = "10", complement = (string?)null, neighborhood = "Centro", reference = (string?)null, zipCode = "38400100", isDefault = true } },
     };
 
     private async Task<JsonElement> CreateAsync(OrderingScenario s, string phone) =>

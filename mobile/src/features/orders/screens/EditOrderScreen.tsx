@@ -15,6 +15,8 @@ import {
   Text,
   TextField,
 } from '@/components/ui';
+import { AddressFields } from '@/features/address/AddressFields';
+import { addressIssues, cleanAddress, emptyAddress } from '@/features/address/address';
 import { useSettings } from '@/features/session/hooks';
 import { formatBRL, toCents } from '@/lib/money';
 import { PHONE_ERROR, formatPhone, maskBR, phoneEdit } from '@/lib/phone';
@@ -27,6 +29,7 @@ import {
   expectedPaymentEditIssues,
   expectedPaymentPatch,
   fieldMessage,
+  serverAddressErrors,
   type ExpectedPayment,
 } from '../delivery';
 import { ExpectedPaymentFields } from '../deliveryComponents';
@@ -60,9 +63,7 @@ function EditOrder({ order, onRedo }: { order: Order; onRedo: () => void }) {
   const [table, setTable] = useState(o.tableLabel ?? '');
   const [tab, setTab] = useState(o.tabNumber ?? '');
   const [notes, setNotes] = useState(o.notes ?? '');
-  const [street, setStreet] = useState(o.deliveryAddress?.street ?? '');
-  const [number, setNumber] = useState(o.deliveryAddress?.number ?? '');
-  const [neighborhood, setNeighborhood] = useState(o.deliveryAddress?.neighborhood ?? '');
+  const [address, setAddress] = useState(o.deliveryAddress ?? emptyAddress());
   const [payment, setPayment] = useState<ExpectedPayment>({ expectedPaymentMethod: o.expectedPaymentMethod, changeFor: o.changeFor });
   const [tried, setTried] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -90,6 +91,11 @@ function EditOrder({ order, onRedo }: { order: Order; onRedo: () => void }) {
   const typedPhone = phoneEdit(phone, o.customer?.phoneNumber);
   const phoneInvalid = phoneOrder && !isPaid && typedPhone.kind === 'invalid';
 
+  // Só vai quando muda: o pedido de antes do CEP obrigatório (ADR-0066) continua editável no resto.
+  const addressChanged = !o.deliveryAddress || JSON.stringify(cleanAddress(address)) !== JSON.stringify(cleanAddress(o.deliveryAddress));
+  const addressProblems = phoneOrder && !isPaid && fulfillment === 'DELIVERY' && addressChanged ? addressIssues(address) : {};
+  const serverAddress = serverAddressErrors(update.fieldErrors);
+
   const body = {
     ...(isPaid
       ? {}
@@ -98,7 +104,7 @@ function EditOrder({ order, onRedo }: { order: Order; onRedo: () => void }) {
             customerName: name.trim() || null,
             ...(typedPhone.kind === 'changed' ? { customerPhone: typedPhone.value } : {}),
             fulfillmentType: fulfillment,
-            deliveryAddress: fulfillment === 'DELIVERY' ? { street, number: number || null, complement: o.deliveryAddress?.complement ?? null, neighborhood: neighborhood || null, reference: o.deliveryAddress?.reference ?? null } : null,
+            ...(fulfillment !== 'DELIVERY' ? { deliveryAddress: null } : addressChanged ? { deliveryAddress: cleanAddress(address) } : {}),
             ...(sentFee !== undefined ? { deliveryFee: sentFee } : {}),
             ...paymentBody,
           }
@@ -135,15 +141,14 @@ function EditOrder({ order, onRedo }: { order: Order; onRedo: () => void }) {
           )}
           {fulfillment === 'DELIVERY' ? (
             <>
-              <TextField label="Rua" value={street} onChangeText={setStreet} />
-              <Row>
-                <View style={{ flex: 1 }}>
-                  <TextField label="Número" value={number} onChangeText={setNumber} />
-                </View>
-                <View style={{ flex: 2 }}>
-                  <TextField label="Bairro" value={neighborhood} onChangeText={setNeighborhood} />
-                </View>
-              </Row>
+              <AddressFields
+                value={address}
+                onChange={(patch) => setAddress((a) => ({ ...a, ...patch }))}
+                errors={{
+                  zipCode: (tried ? addressProblems.zipCode : null) ?? serverAddress.zipCode,
+                  street: (tried ? addressProblems.street : null) ?? serverAddress.street,
+                }}
+              />
               {canEditFee ? (
                 <MoneyInput label="Taxa de entrega" value={fee} onChange={setFee} />
               ) : (
@@ -184,7 +189,7 @@ function EditOrder({ order, onRedo }: { order: Order; onRedo: () => void }) {
         title="Salvar"
         onPress={() => {
           setTried(true);
-          if (!phoneInvalid && !localIssues.method && !localIssues.changeFor) setConfirm(true);
+          if (!phoneInvalid && !addressProblems.zipCode && !addressProblems.street && !localIssues.method && !localIssues.changeFor) setConfirm(true);
         }}
       />
       <ConfirmDialog

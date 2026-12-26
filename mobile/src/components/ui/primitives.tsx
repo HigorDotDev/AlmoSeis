@@ -167,6 +167,7 @@ export function TextField({
         {...props}
         style={[
           { minHeight: TOUCH, borderWidth: 1, borderColor: error ? c.danger : c.border, borderRadius: radius.md, paddingHorizontal: space.md, color: c.text, backgroundColor: c.surface, fontSize: font.md },
+          props.editable === false && { backgroundColor: c.surfaceAlt, color: c.textMuted },
           props.multiline && { minHeight: 80, textAlignVertical: 'top', paddingTop: space.sm },
           style,
         ]}

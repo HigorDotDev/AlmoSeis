@@ -2429,3 +2429,14 @@ GRANT UPDATE (is_page_active, contact_phone, address_street, address_number, add
 GRANT UPDATE (blocked_until) ON store_slugs TO deliverei_platform;
 GRANT DELETE ON store_slugs TO deliverei_platform;
 ```
+
+### 0019_AddressZipCode — 2026-12-26 (ADR-0066)
+
+CEP, cidade e UF no endereço salvo do cliente. Nulos nos endereços anteriores; a API exige o CEP nos novos. No pedido, os três entram no `delivery_address` (jsonb), sem mudança de schema. Só acrescenta.
+
+```sql
+ALTER TABLE customer_addresses
+  ADD COLUMN zip_code  char(8)     CHECK (zip_code ~ '^[0-9]{8}$'),
+  ADD COLUMN city      varchar(80),
+  ADD COLUMN state     char(2);
+```

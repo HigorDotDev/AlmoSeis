@@ -1,3 +1,4 @@
+using System.Net;
 using Deliverei.Modules.Storefront.Domain;
 
 namespace Deliverei.Modules.Storefront.Application;
@@ -34,12 +35,15 @@ internal interface IRouteDistanceProvider
 }
 
 /// Provedor fora do ar, lento ou sem cota (ADR-0048 item 13). A mensagem nunca leva o endereço.
-internal sealed class MapsUnavailableException(string provider, string reason, Exception? inner = null)
+internal sealed class MapsUnavailableException(string provider, string reason, Exception? inner = null, HttpStatusCode? status = null)
     : Exception($"Provedor de mapas {provider} indisponível: {reason}.", inner)
 {
     public string Provider { get; } = provider;
 
     public string Reason { get; } = reason;
+
+    /// Resposta HTTP do provedor, quando houve.
+    public HttpStatusCode? Status { get; } = status;
 }
 
 /// Provedor escolhido por `Maps:Provider`.

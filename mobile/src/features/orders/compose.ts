@@ -3,6 +3,7 @@
  * A prévia é só prévia: o total oficial vem da API (ADR-0030).
  */
 import type { Address, CreateOrderBody, MarmitaSize, Menu, NewItemInput, Order, PaymentMethod, Product } from '@/api/types';
+import { cleanAddress } from '@/features/address/address';
 import { formatBRL, toCents, type MoneyString } from '@/lib/money';
 import { previewKiloAmountCents } from '@/lib/weight';
 
@@ -191,7 +192,7 @@ export function buildMarmitaBody(form: MarmitaForm, phoneE164: string | null): C
     customerPhone: phoneE164,
     saveCustomer: form.customer.id === null && form.customer.saveCustomer && name !== null,
     customerAddressId: delivery ? form.addressId : null,
-    deliveryAddress: delivery && !form.addressId ? form.address : null,
+    deliveryAddress: delivery && !form.addressId && form.address ? cleanAddress(form.address) : null,
     deliveryFee: delivery ? form.deliveryFee : null,
     tableLabel: null,
     tabNumber: null,

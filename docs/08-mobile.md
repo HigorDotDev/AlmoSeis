@@ -359,7 +359,7 @@ As abas saem de `visibleTabs(me)` (`features/tenant/establishment.ts`): **só** 
 - Restaurante (`MARMITA`, `PF`, `KILO`, `DAILY_MENU`): Marmitas · Salão · Pedidos · Fechamento, como antes.
 - Lanchonete (`A_LA_CARTE`, `DELIVERY`, `FIXED_MENU`): Salão · Delivery · Cozinha · Fechamento.
 - Os dois (só pelo admin): Marmitas · Salão · Delivery · Cozinha · Fechamento (sugestão do ADR-0055 item 4; Q-304 a confirmar).
-- A rota de produção é sempre `pedidos`; o título é "Pedidos" quando o tenant não tem nenhum módulo da lanchonete e "Cozinha" nos outros casos (`productionTabTitle`, ADR-0055 item 5). O texto do "Som de pedidos" em Configurações usa o mesmo nome.
+- A rota de produção é sempre `pedidos`; o título é "Pedidos" quando o tenant não tem nenhum módulo da lanchonete e "Cozinha" nos outros casos (`productionTabTitle`, ADR-0055 item 5).
 - Sub-abas do Salão (`salaoKinds`): PF e Quilo no restaurante; na lanchonete, **sem sub-abas**, só as comandas à la carte; com os dois, PF · Quilo · Comandas. Cada sub-aba lista só a sua modalidade (`GET /orders?orderType=`): uma comanda nunca mistura PF ou quilo com o cardápio fixo (ADR-0058 item 3). Ver "Aba Salão" em §8.9.
 
 A aba inicial é a última usada no aparelho (o que permite a cozinha abrir direto na produção), **se ela ainda existe** para este tenant e este funcionário; senão, a primeira visível (`initialTab`, em `app/index.tsx`). O valor lembrado não é apagado: volta a valer se a aba voltar.
@@ -469,7 +469,7 @@ Lógica em `features/orders/delivery.ts` (sem plataforma), peças em `deliveryCo
 
 1. **Telefone primeiro** (máscara BR). Completo → `POST /customers/lookup` com `{ "phoneNumber": "+55…" }` no corpo (o telefone nunca vai na URL; leitura sem `Idempotency-Key` nem `If-Match`; só com `orders.create`, a mesma permissão da tela): com cadastro, "Cliente cadastrado: Carla Souza" (e "Deve R$ X" se houver), e o **nome é preenchido uma vez, só se o campo estiver vazio**; nome digitado diferente → "O pedido vai com o nome digitado. O cadastro continua "Carla Souza" (muda só em Clientes)." (Q-314). Sem cadastro: "Telefone novo: o cliente é cadastrado ao registrar o pedido."
 2. **Nome** (obrigatório).
-3. **Entrega / Retirada.** Entrega: card "Endereço do último pedido" com "Usar endereço do último pedido" (`lastDeliveryAddress`, Q-313), os campos do endereço (rua obrigatória) e a taxa (`DeliveryFeeField`, como na marmita). Retirada: "sem endereço e sem taxa".
+3. **Entrega / Retirada.** Entrega: card "Endereço do último pedido" com "Usar endereço do último pedido" (`lastDeliveryAddress`, Q-313), os campos do endereço (`features/address/AddressFields.tsx`, ADR-0066: CEP primeiro, que preenche e trava rua, bairro, cidade e UF; o mesmo componente na marmita, na edição do pedido, no cadastro do cliente e no endereço do restaurante) e a taxa (`DeliveryFeeField`, como na marmita). Retirada: "sem endereço e sem taxa".
 4. **Itens** do cardápio fixo, preço de balcão.
 5. **Pagamento** (`ExpectedPaymentFields`, como na marmita): forma obrigatória na entrega, opcional na retirada; troco ≥ total.
 6. **Observações.** Rodapé "Registrar R$ 57,00" → Confirma (cliente e telefone, atendimento, endereço, itens, taxa, forma prevista, troco, prévia; "A forma prevista não registra pagamento.") → `POST /orders` [I] com `orderType: A_LA_CARTE`, `customerId: null`, `saveCustomer: false`, `customerAddressId: null`, `deliveryAddress` (só na entrega), `deliveryFee` (`null` = padrão; `null` na retirada), `expectedPaymentMethod` e `changeFor`. O pedido nasce aceito, com número, e vai para a cozinha.

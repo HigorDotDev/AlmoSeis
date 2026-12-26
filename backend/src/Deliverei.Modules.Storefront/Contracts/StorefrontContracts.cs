@@ -206,10 +206,16 @@ public sealed record GetPublicStoreQuery(string Slug);
 
 // ---------- Público: POST /public/stores/{slug}/delivery-quotes (06 §6.19, ADR-0048) ----------
 
-/// Endereço do cliente. `city` nula = a cidade do restaurante; a UF é sempre a do restaurante (entrega local).
+/// Endereço do cliente, vindo do CEP (ADR-0066). `city` e `state` nulos = os do restaurante.
 /// `complement` e `reference` não entram na geocodificação nem no hash do endereço.
 public sealed record PublicAddressInput(
-    string Street, string? Number, string? Complement, string? Neighborhood, string? City, string? ZipCode, string? Reference);
+    string Street, string? Number, string? Complement, string? Neighborhood, string? City, string? ZipCode, string? Reference,
+    string? State = null);
+
+/// O que o CEP traz (ADR-0066). `street` e `neighborhood` nulos no CEP único da cidade: quem preenche digita.
+public sealed record ZipCodeAddressDto(string ZipCode, string? Street, string? Neighborhood, string City, string State);
+
+public sealed record GetZipCodeQuery(string ZipCode);
 
 public sealed record DeliveryQuoteRequest(PublicAddressInput Address);
 

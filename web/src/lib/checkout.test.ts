@@ -85,7 +85,7 @@ describe('corpo do POST /orders', () => {
 
   it('entrega leva endereço e cotação', () => {
     const body = buildOrderRequest(
-      { ...form, fulfillmentType: 'DELIVERY', address: { ...EMPTY_ADDRESS, street: 'Rua das Palmeiras', number: '45', neighborhood: 'Centro', city: 'Uberlândia', complement: ' ' } },
+      { ...form, fulfillmentType: 'DELIVERY', address: { ...EMPTY_ADDRESS, street: 'Rua das Palmeiras', number: '45', neighborhood: 'Centro', city: 'Uberlândia', state: 'MG', zipCode: '38400-100', complement: ' ' } },
       cart,
       preview,
     );
@@ -95,8 +95,9 @@ describe('corpo do POST /orders', () => {
       complement: null,
       neighborhood: 'Centro',
       city: 'Uberlândia',
-      zipCode: null,
+      zipCode: '38400100',
       reference: null,
+      state: 'MG',
     });
     expect(body.deliveryQuoteId).toBe('q1');
   });
@@ -119,7 +120,7 @@ describe('validação local do checkout', () => {
   });
   it('entrega exige endereço e cotação', () => {
     const errors = validateCheckout({ ...form, fulfillmentType: 'DELIVERY', address: EMPTY_ADDRESS, deliveryQuoteId: null }, preview);
-    expect(errors['deliveryAddress.street']).toBeDefined();
+    expect(errors['deliveryAddress.zipCode']).toBeDefined();
     expect(errors.deliveryQuoteId).toBeDefined();
   });
 });

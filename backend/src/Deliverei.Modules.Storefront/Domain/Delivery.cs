@@ -50,7 +50,7 @@ internal sealed record DeliveryAddressKey(string Normalized, string Hash, string
         var number = Clean(address.Number);
         var neighborhood = Clean(address.Neighborhood);
         var city = Clean(address.City) ?? Clean(storeCity);
-        var state = Clean(storeState)?.ToUpperInvariant();
+        var state = (Clean(address.State) ?? Clean(storeState))?.ToUpperInvariant();
         var zip = Clean(address.ZipCode) is { } z && new string(z.Where(char.IsAsciiDigit).ToArray()) is { Length: > 0 } digits ? digits : null;
 
         var normalized = string.Join('|', NormalizeStreet(street), NormalizeNumber(number), Fold(neighborhood), Fold(city), Fold(state), zip ?? string.Empty);

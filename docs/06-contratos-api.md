@@ -116,6 +116,8 @@ Conflito de versão (`409`) traz o estado atual em `current` (ADR-0034):
 | 409 | `OrderNotAccepted` | escrita em pedido do site não aceito (aguardando, recusado, expirado ou desistência): dados, itens, pesagens, produção, pagamento, cancelamento e atendimento (ADR-0046 item 4). Extensão `acceptanceStatus` |
 | 409 | `OrderNotAwaitingAcceptance` | aceite, recusa ou desistência de pedido que não aguarda mais aceite (já aceito, recusado ou desistência). Extensão `acceptanceStatus`. Com `If-Match` desatualizado, o `VersionConflict` (com `current`) vem antes |
 | 409 | `WebOrderExpired` | aceite, recusa ou desistência depois do prazo de aceite, vencido ou já `EXPIRED` (ADR-0046 item 16). Vem antes do `VersionConflict`: o job de expiração muda a versão |
+| 404 | `ZipCodeNotFound` | CEP que não existe (ADR-0066) |
+| 503 | `ZipCodeUnavailable` | consulta de CEP fora do ar: a tela deixa digitar o endereço (ADR-0066) |
 | 409 | `TabNumberInUse` | criar pedido ou trocar a comanda para um número já usado por outro pedido do mesmo expediente, ativo e não quitado (ADR-0023). "02" e "2" são a mesma. A mesa pode se repetir. `detail` traz a frase pronta; extensões `orderId` e `orderNumber` |
 | 409 | `OrderAlreadyDispatched` | incluir itens, ou trocar entrega ↔ retirada, com o atendimento em `OUT_FOR_DELIVERY`, `DELIVERED` ou `PICKED_UP` (ADR-0046 item 19). O atendente cria outro pedido |
 | 409 | `ProductionNotCompleted` | marcar "Saiu para entrega" ou "Retirado" com a produção não concluída e sem `completeProduction` (ADR-0046 item 18) |
@@ -1658,7 +1660,7 @@ Módulo `DAILY_MENU` (ADR-0054): sem ele, `POST /menus`, `PUT /menus/{id}/items`
   "phoneNumber": "+5534999991234",
   "notes": "Portão azul, tocar interfone 2",
   "addresses": [
-    { "id": "0192d6a0-0000-7000-8000-000000000811", "label": "Casa", "street": "Rua das Acácias", "number": "120", "complement": "Ap 201", "neighborhood": "Santa Mônica", "reference": "Em frente à padaria", "isDefault": true }
+    { "id": "0192d6a0-0000-7000-8000-000000000811", "label": "Casa", "street": "Rua das Acácias", "number": "120", "complement": "Ap 201", "neighborhood": "Santa Mônica", "reference": "Em frente à padaria", "zipCode": "38408200", "city": "Uberlândia", "state": "MG", "isDefault": true }
   ],
   "pendingAmount": "35.00",
   "pendingOrderCount": 1,
@@ -1672,7 +1674,7 @@ Módulo `DAILY_MENU` (ADR-0054): sem ele, `POST /menus`, `PUT /menus/{id}/items`
 | `GET /customers?search=joao&limit=20&cursor=` | `orders.view` | busca por nome ou telefone → `200 { "items": [Customer], "nextCursor": null }` |
 | `POST /customers/lookup` | `orders.create` | `{ "phoneNumber": "+5534999991234" }` → cliente do telefone e endereço do último pedido, ver abaixo (EP-003 fatia 4) |
 | `GET /customers/{id}` | `orders.view` | → `200 Customer` |
-| `POST /customers` | `customers.manage` | `{ "name": "João Silva", "phoneNumber": "+5534999991234", "notes": null, "addresses": [ { "label": "Casa", "street": "Rua das Acácias", "number": "120", "complement": "Ap 201", "neighborhood": "Santa Mônica", "reference": null, "isDefault": true } ] }` → `201 Customer` |
+| `POST /customers` | `customers.manage` | `{ "name": "João Silva", "phoneNumber": "+5534999991234", "notes": null, "addresses": [ { "label": "Casa", "street": "Rua das Acácias", "number": "120", "complement": "Ap 201", "neighborhood": "Santa Mônica", "reference": null, "zipCode": "38408200", "city": "Uberlândia", "state": "MG", "isDefault": true } ] }` → `201 Customer` |
 | `PATCH /customers/{id}` [M] | `customers.manage` | `{ "name": "João P. Silva", "notes": null }` → `200 Customer` |
 | `POST /customers/{id}/addresses` [M] | `customers.manage` | endereço → `201 Customer` |
 | `PATCH /customers/{id}/addresses/{addressId}` [M] | `customers.manage` | campos parciais → `200 Customer` |
@@ -1718,7 +1720,7 @@ O telefone é normalizado como o `customerPhone` do `POST /orders` (§6.9): o n�
     "anonymizedAt": null,
     "createdAt": "2026-11-22T19:10:00Z"
   },
-  "lastDeliveryAddress": { "street": "Rua das Flores", "number": "123", "complement": null, "neighborhood": "Centro", "reference": "Portão verde" }
+  "lastDeliveryAddress": { "street": "Rua das Flores", "number": "123", "complement": null, "neighborhood": "Centro", "reference": "Portão verde", "zipCode": "38408200", "city": "Uberlândia", "state": "MG" }
 }
 ```
 
@@ -1732,6 +1734,18 @@ O telefone é normalizado como o `customerPhone` do `POST /orders` (§6.9): o n�
 Fiado (`pendingAmount`, `pendingOrderCount` e `pending-orders`) só considera pedidos aceitos; pedido do site só é vinculado ao cliente no aceite (ADR-0044 item 20, ADR-0046 item 4).
 
 ---
+
+### `GET /zip-codes/{cep}` — qualquer funcionário (ADR-0066)
+
+CEP com ou sem hífen. A nossa API consulta ViaCEP e, com ele fora do ar, BrasilAPI. Rota pública equivalente: `GET /public/stores/{slug}/zip-codes/{cep}` (§6.19).
+
+```json
+{ "zipCode": "38400100", "street": "Rua das Flores", "neighborhood": "Centro", "city": "Uberlândia", "state": "MG" }
+```
+
+- `street` e `neighborhood` nulos no CEP único da cidade: quem preenche digita.
+- Erros: `422 ValidationFailed` (não tem 8 dígitos), `404 ZipCodeNotFound`, `503 ZipCodeUnavailable` (nenhum dos dois serviços respondeu: a tela abre os campos).
+- Todo endereço novo (`deliveryAddress` do pedido, `addresses` do cliente, `address` da cotação) exige `zipCode` com 8 dígitos → `422` no campo; `city` até 80 e `state` com 2 letras são opcionais. Na resposta, os três são nulos nos endereços de antes de 2026-12-26.
 
 ## 6.9 Pedidos (RF-004 a RF-007, ADR-0005, 0007, 0020–0023)
 
@@ -1749,7 +1763,7 @@ Fiado (`pendingAmount`, `pendingOrderCount` e `pending-orders`) só considera pe
   "priceList": "COUNTER",
   "fulfillmentType": "DELIVERY",
   "customer": { "id": "0192d6a0-0000-7000-8000-000000000801", "name": "João Silva", "phoneNumber": "+5534999991234" },
-  "deliveryAddress": { "street": "Rua das Acácias", "number": "120", "complement": "Ap 201", "neighborhood": "Santa Mônica", "reference": "Em frente à padaria" },
+  "deliveryAddress": { "street": "Rua das Acácias", "number": "120", "complement": "Ap 201", "neighborhood": "Santa Mônica", "reference": "Em frente à padaria", "zipCode": "38408200", "city": "Uberlândia", "state": "MG" },
   "tableLabel": null,
   "tabNumber": null,
   "notes": "Entregar até 12h30",
@@ -2124,7 +2138,7 @@ Pedido "pagar na entrega/retirada" enviado pela página, aguardando aceite. A ro
   "priceList": "SITE",
   "fulfillmentType": "DELIVERY",
   "customer": { "id": null, "name": "Carla Souza", "phoneNumber": "+5534988887777" },
-  "deliveryAddress": { "street": "Rua das Palmeiras", "number": "45", "complement": "Casa 2", "neighborhood": "Centro", "reference": null },
+  "deliveryAddress": { "street": "Rua das Palmeiras", "number": "45", "complement": "Casa 2", "neighborhood": "Centro", "reference": null, "zipCode": "38408200", "city": "Uberlândia", "state": "MG" },
   "tableLabel": null,
   "tabNumber": null,
   "notes": null,
@@ -2472,7 +2486,7 @@ Regras do corpo `A_LA_CARTE`:
   "customerPhone": "+5534988887777",
   "saveCustomer": false,
   "customerAddressId": null,
-  "deliveryAddress": { "street": "Rua das Flores", "number": "123", "complement": null, "neighborhood": "Centro", "reference": "Portão verde" },
+  "deliveryAddress": { "street": "Rua das Flores", "number": "123", "complement": null, "neighborhood": "Centro", "reference": "Portão verde", "zipCode": "38408200", "city": "Uberlândia", "state": "MG" },
   "deliveryFee": "5.00",
   "tableLabel": null,
   "tabNumber": null,
@@ -3467,6 +3481,7 @@ Rotas **anônimas**, sem `Authorization` (se vier, é ignorado) e sem `X-App-Ver
 | `GET /public/stores/{slug}` | `public-read`: 120/min por IP. O servidor da página (ADR-0051) com `X-Web-Renderer-Key` correto fica fora do limite |
 | `POST /public/stores/{slug}/orders` [I] | `public-order`: 5/min e 20/h por IP |
 | `POST /public/stores/{slug}/delivery-quotes` | `public-quote`: 10/min e 60/dia por IP; 300/dia por **estabelecimento** (contado depois de o slug virar tenant: slug antigo e maiúsculas contam na mesma cota; `RateLimiting:PublicQuotesPerStorePerDay`) |
+| `GET /public/stores/{slug}/zip-codes/{cep}` (ADR-0066, §6.8) | 30/min por IP, dentro do `public-read` |
 | `GET /public/tracking/{trackingToken}` | `public-tracking`: 60/min por IP |
 | `POST /public/tracking/{trackingToken}/withdraw` | `public-order` |
 
@@ -3804,7 +3819,7 @@ Ordem das checagens e erros:
 Cotação da taxa de entrega (ADR-0048 itens 4 a 13; RF-204). Pedida **quando o cliente confirma o endereço**, nunca a cada tecla. Header `X-Turnstile-Token` como no envio (ADR-0045 item 12: um token novo por chamada; Cloudflare fora do ar → segue). O cálculo é sempre do servidor: o corpo não tem distância nem taxa.
 
 ```json
-{ "address": { "street": "Rua das Palmeiras", "number": "45", "complement": "Casa 2", "neighborhood": "Centro", "city": "Uberlândia", "zipCode": "38400100", "reference": null } }
+{ "address": { "street": "Rua das Palmeiras", "number": "45", "complement": "Casa 2", "neighborhood": "Centro", "city": "Uberlândia", "zipCode": "38400100", "reference": null, "state": "MG" } }
 ```
 
 → `201 Created` (sem `Location`; a cotação só é usada pelo envio):
@@ -3826,7 +3841,7 @@ Cotação da taxa de entrega (ADR-0048 itens 4 a 13; RF-204). Pedida **quando o 
 - `formattedAddress`: o endereço como o geocodificador entendeu ("Encontramos: …"); a página mostra e o cliente confirma. Numa cotação servida pelo cache (mesmo endereço normalizado no mesmo restaurante, até 7 dias), é o endereço digitado, porque o cache não guarda texto (ADR-0052 item 5). O cache guarda o hash do endereço com segredo (HMAC com `Maps:AddressHashSecret`) e as coordenadas com 4 casas (cerca de 11 m); a cotação usa o ponto exato do geocodificador quando ele é chamado e o de 4 casas quando vem do cache.
 - `expiresAt`: **15 min**. O envio confere a cotação (§ envio, checagens 9a e 9b).
 - Modo `FIXED`: `distanceKm: null` e `deliveryFee` = `defaultDeliveryFee`; sem mapa, sem raio e sem conferência de precisão.
-- Mesmo endereço normalizado = rua (abreviações comuns como "R." e "Av." contam como "Rua"/"Avenida"), número, bairro, cidade (nula = a do restaurante) e CEP, sem caixa, acento ou pontuação. A UF é sempre a do restaurante. `complement` e `reference` ficam de fora.
+- Mesmo endereço normalizado = rua (abreviações comuns como "R." e "Av." contam como "Rua"/"Avenida"), número, bairro, cidade (nula = a do restaurante) e CEP, sem caixa, acento ou pontuação. A UF é a do endereço (`state`, do CEP) ou, sem ela, a do restaurante. `complement` e `reference` ficam de fora.
 
 Erros, nesta ordem:
 

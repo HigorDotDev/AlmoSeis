@@ -319,6 +319,7 @@ S = segredo. Obrig. = a API não sobe fora de Development sem o valor (validaç�
 | `Turnstile__SecretKey` | S | sim com `Enabled` | chave real (as de teste só em Development) | |
 | `PublicPage__IpHashSecret`, `PublicPage__TrackingTokenSecret` | S | sim | 64 hex, diferentes entre si | ADR-0045, ADR-0047 |
 | `PublicPage__RendererKey` | S | | 64 hex (o compose repassa à página como `WEB_RENDERER_KEY`) | `X-Web-Renderer-Key` |
+| `ZipCodes__Provider` | | | `ViaCep` (padrão, sem chave) \| `Fake` (testes) | ADR-0066 |
 | `Maps__Provider` | | | `None` \| `Google` \| `Osm` (`Fake` só em Staging) | ADR-0048 |
 | `Maps__AddressHashSecret` | S | sim | 64 hex | |
 | `Maps__Google__ApiKey` | S | com `Google` | | |

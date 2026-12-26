@@ -235,7 +235,7 @@ internal sealed class CustomerResolver(
             // "Salvar cliente" da marmita grava o endereço (Q-313). Telefone já cadastrado: o pedido vai para o cliente
             // existente, sem mudar o cadastro (06 §6.9).
             var addresses = command.DeliveryAddress is { } a
-                ? new[] { new CustomerAddressInput(null, a.Street, a.Number, a.Complement, a.Neighborhood, a.Reference, IsDefault: true) }
+                ? new[] { new CustomerAddressInput(null, a.Street, a.Number, a.Complement, a.Neighborhood, a.Reference, IsDefault: true, a.ZipCode, a.City, a.State) }
                 : [];
             if (phone is null)
             {

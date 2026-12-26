@@ -18,6 +18,8 @@ import {
   TextField,
   space,
 } from '@/components/ui';
+import { AddressFields } from '@/features/address/AddressFields';
+import { emptyAddress } from '@/features/address/address';
 import { useMarmitaSizes, useProducts } from '@/features/catalog/hooks';
 import { CustomerPicker } from '@/features/customers/CustomerPicker';
 import { useCurrentMenu } from '@/features/menu/hooks';
@@ -30,8 +32,8 @@ import { paymentMethodNames } from '@/lib/strings';
 
 import { MenuMissingCard } from '../components';
 import { beverageLines, buildMarmitaBody, emptyMarmitaForm, marmitaLineCents, marmitaLineLabel, previewMarmitaCents, priceBook, repeatOrder, type MarmitaForm, type MarmitaLine } from '../compose';
-import { changeForIssue, changeToCarryText, expectedPaymentIssue, fieldMessage } from '../delivery';
-import { AddressFields, DeliveryFeeField, ExpectedPaymentFields } from '../deliveryComponents';
+import { changeForIssue, changeToCarryText, expectedPaymentIssue, fieldMessage, serverAddressErrors } from '../delivery';
+import { DeliveryFeeField, ExpectedPaymentFields } from '../deliveryComponents';
 import { BeverageGrid, DraftOffer, SizeTiles, SubmitFooter } from '../formParts';
 import { useLastMarmitaOrder } from '../hooks';
 import { MarmitaBuilderSheet } from '../MarmitaBuilderSheet';
@@ -192,9 +194,12 @@ export default function NewMarmitaScreen() {
               ) : null}
               {v.addressId === null ? (
                 <AddressFields
-                  value={v.address ?? { street: '', number: null, complement: null, neighborhood: null, reference: null }}
-                  onChange={(a) => set('address', a)}
-                  streetError={localError('address') ?? fieldMessage(server, 'deliveryAddress')}
+                  value={v.address ?? emptyAddress()}
+                  onChange={(patch) => set('address', { ...(v.address ?? emptyAddress()), ...patch })}
+                  errors={{
+                    zipCode: localError('address.zipCode') ?? serverAddressErrors(server).zipCode,
+                    street: localError('address.street') ?? serverAddressErrors(server).street,
+                  }}
                 />
               ) : null}
               {/* Q-315: quem cria digita a taxa na criação; depois, só `orders.delivery-fee.edit`. */}

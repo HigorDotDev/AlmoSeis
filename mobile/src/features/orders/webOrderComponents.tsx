@@ -24,6 +24,7 @@ import {
   space,
   useColors,
 } from '@/components/ui';
+import { addressText } from '@/features/address/address';
 import { WebOrderPushPrompt } from '@/features/push/components';
 import { useCurrentBusinessDay } from '@/features/businessDay/hooks';
 import { formatBRL } from '@/lib/money';
@@ -184,8 +185,7 @@ export function WebOrderDetails({ order: o }: { order: Order }) {
       ))}
       {o.deliveryAddress ? (
         <Text variant="small" muted>
-          {[o.deliveryAddress.street, o.deliveryAddress.number, o.deliveryAddress.complement, o.deliveryAddress.neighborhood].filter(Boolean).join(', ')}
-          {o.deliveryAddress.reference ? ` · ${o.deliveryAddress.reference}` : ''}
+          {addressText(o.deliveryAddress)}
         </Text>
       ) : null}
       <DistanceFeeLine order={o} />

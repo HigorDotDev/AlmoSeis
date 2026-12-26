@@ -29,6 +29,13 @@ public sealed class PublicStoresController : ControllerBase
         return Ok(store);
     }
 
+    /// CEP → endereço (ADR-0066). Pela nossa API: o navegador do cliente não fala com terceiros.
+    [HttpGet("zip-codes/{zipCode}")]
+    [AllowAnonymous]
+    public async Task<ActionResult<ZipCodeAddressDto>> GetZipCode(
+        string slug, string zipCode, [FromServices] IQueryHandler<GetZipCodeQuery, ZipCodeAddressDto> handler, CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(new GetZipCodeQuery(zipCode), cancellationToken));
+
     /// O Turnstile e a conferência da cotação rodam antes da transação da idempotência (`PlaceWebOrderPreparation`, 07 §7.4).
     [HttpPost("orders")]
     [AllowAnonymous]

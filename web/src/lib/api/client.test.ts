@@ -136,7 +136,7 @@ describe('cliente da API pública', () => {
     const f = fakeFetch(() =>
       json(201, { quoteId: 'q1', formattedAddress: 'R. das Palmeiras, 45', distanceKm: '4.5', deliveryFee: '3.60', expiresAt: '2026-10-27T12:15:00Z' }),
     );
-    const address = { street: 'Rua das Palmeiras', number: '45', complement: null, neighborhood: 'Centro', city: null, zipCode: null, reference: null };
+    const address = { street: 'Rua das Palmeiras', number: '45', complement: null, neighborhood: 'Centro', city: null, zipCode: null, reference: null, state: null };
     const result = await createPublicApi({ baseUrl: 'http://api', fetch: f.fn }).quoteDelivery('ana', address, { turnstileToken: 'ts-1' });
     expect(result).toMatchObject({ ok: true, status: 201, data: { quoteId: 'q1', deliveryFee: '3.60' } });
     const call = f.calls[0]!;
@@ -150,7 +150,7 @@ describe('cliente da API pública', () => {
     const f = fakeFetch(() => json(422, { errorCode: 'OutOfDeliveryArea', distanceKm: '6.1', maxDistanceKm: '6.0' }));
     const result = await createPublicApi({ baseUrl: 'http://api', fetch: f.fn }).quoteDelivery(
       'ana',
-      { street: 'x', number: '1', complement: null, neighborhood: 'y', city: null, zipCode: null, reference: null },
+      { street: 'x', number: '1', complement: null, neighborhood: 'y', city: null, zipCode: null, reference: null, state: null },
       { turnstileToken: null },
     );
     if (result.ok || result.kind !== 'problem') throw new Error('esperava problem');

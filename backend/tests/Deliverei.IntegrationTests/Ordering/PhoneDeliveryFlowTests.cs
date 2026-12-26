@@ -18,6 +18,38 @@ public sealed class PhoneDeliveryFlowTests(PostgresFixture db) : IDisposable
 
     public void Dispose() => _api.Dispose();
 
+    /// ADR-0066: o CEP traz o endereço, é obrigatório na entrega e fica gravado no pedido.
+    [Fact]
+    public async Task Cep_preenche_o_endereco_e_e_obrigatorio_na_entrega()
+    {
+        var s = await OrderingScenario.CreateAsync(_api, db);
+
+        var found = await (await s.Client.GetAsync("/api/v1/zip-codes/38400-100", Ct)).ExpectAsync(HttpStatusCode.OK, _api);
+        found.GetProperty("zipCode").GetString().ShouldBe("38400100");
+        found.GetProperty("street").GetString().ShouldBe("Rua das Flores");
+        found.GetProperty("state").GetString().ShouldBe("MG");
+        (await (await s.Client.GetAsync("/api/v1/zip-codes/38770000", Ct)).ExpectAsync(HttpStatusCode.OK, _api)).GetProperty("street").ValueKind.ShouldBe(JsonValueKind.Null);
+        async Task<string?> Code(string zip, HttpStatusCode status) =>
+            (await (await s.Client.GetAsync($"/api/v1/zip-codes/{zip}", Ct)).ExpectAsync(status, _api)).GetProperty("errorCode").GetString();
+        (await Code("99999999", HttpStatusCode.NotFound)).ShouldBe("ZipCodeNotFound");
+        (await Code("00000000", HttpStatusCode.ServiceUnavailable)).ShouldBe("ZipCodeUnavailable");
+        (await Code("123", HttpStatusCode.UnprocessableEntity)).ShouldBe("ValidationFailed");
+        (await _api.CreateClient().GetAsync("/api/v1/zip-codes/38400100", Ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+        var body = JsonSerializer.SerializeToNode(s.MarmitaDelivery())!.AsObject();
+        var address = body["deliveryAddress"]!.AsObject();
+        address.Remove("zipCode");
+        (await (await s.Client.PostIdempotentAsync("/api/v1/orders", body, Guid.NewGuid())).ExpectAsync(HttpStatusCode.UnprocessableEntity, _api))
+            .GetProperty("errors").GetProperty("deliveryAddress.zipCode")[0].GetString().ShouldBe("Informe o CEP com 8 dígitos.");
+
+        address["zipCode"] = "38400-100";
+        address["city"] = "Uberlândia";
+        address["state"] = "MG";
+        var saved = (await s.CreateOrderAsync(body)).GetProperty("deliveryAddress");
+        saved.GetProperty("zipCode").GetString().ShouldBe("38400100");
+        saved.GetProperty("city").GetString().ShouldBe("Uberlândia");
+    }
+
     /// Critérios 2, 4 e 5: 2 marmitas M com Ovo + Coca (50,00) + taxa 5,00 = 55,00. A forma prevista Pix não paga nada; o
     /// telefone novo cria o cliente só com nome e telefone; o segundo pedido do mesmo telefone vem com o nome do
     /// cadastro pela busca e, com outro nome digitado, não muda o cadastro.
@@ -372,7 +404,7 @@ public sealed class PhoneDeliveryFlowTests(PostgresFixture db) : IDisposable
             ["fulfillmentType"] = "PICKUP", ["deliveryAddress"] = null,
         };
         var pickup = await s.CreateOrderAsync(counter);
-        var address = new { street = "Rua das Acácias", number = "120", complement = (string?)null, neighborhood = (string?)null, reference = (string?)null };
+        var address = new { street = "Rua das Acácias", number = "120", complement = (string?)null, neighborhood = (string?)null, reference = (string?)null, zipCode = "38400100" };
 
         (await Patch(s, pickup.Id(), new { fulfillmentType = "DELIVERY", deliveryAddress = address }, pickup.Version(), HttpStatusCode.UnprocessableEntity))
             .GetProperty("errors").TryGetProperty("expectedPaymentMethod", out _).ShouldBeTrue();

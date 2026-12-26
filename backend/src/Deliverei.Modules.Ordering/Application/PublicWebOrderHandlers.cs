@@ -112,7 +112,9 @@ internal sealed class PlaceWebOrderHandler(
             pricing = redeemed.FeeMode == DeliveryFeeMode.Distance
                 ? new DeliveryPricing(DeliveryFeeSource.Distance, redeemed.DistanceMeters, redeemed.PricePerKm, redeemed.MinimumFee)
                 : new DeliveryPricing(DeliveryFeeSource.FixedDefault);
-            address = new DeliveryAddressDto(input.Street.Trim(), Clean(input.Number), Clean(input.Complement), Clean(input.Neighborhood), Clean(input.Reference));
+            address = new DeliveryAddressDto(
+                input.Street.Trim(), Clean(input.Number), Clean(input.Complement), Clean(input.Neighborhood), Clean(input.Reference),
+                input.ZipCode, Clean(input.City), Clean(input.State)?.ToUpperInvariant());
         }
 
         var items = request.Items.Select(ToOrderItem).ToList();
@@ -174,7 +176,7 @@ internal sealed class PlaceWebOrderHandler(
     }
 
     internal static PublicAddressInput ToAddress(PublicDeliveryAddressInput input) =>
-        new(input.Street, input.Number, input.Complement, input.Neighborhood, input.City, input.ZipCode, input.Reference);
+        new(input.Street, input.Number, input.Complement, input.Neighborhood, input.City, input.ZipCode, input.Reference, input.State);
 
     internal static OrderItemInput ToOrderItem(PublicOrderItemInput i) => new(
         i.ItemKind, null, i.MarmitaSizeId, i.ProductId, i.Quantity, i.MainDishProductIds, i.SideDishProductIds, Clean(i.Notes),

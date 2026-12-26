@@ -41,6 +41,9 @@ internal sealed class DeliveryAddressValidator : AbstractValidator<DeliveryAddre
         RuleFor(x => x.Complement).MaximumLength(60);
         RuleFor(x => x.Neighborhood).MaximumLength(60);
         RuleFor(x => x.Reference).MaximumLength(120);
+        RuleFor(x => x.ZipCode).Must(ZipCode.IsValid).WithMessage(ZipCode.RequiredMessage);
+        RuleFor(x => x.City).MaximumLength(80);
+        RuleFor(x => x.State).Matches("^[A-Za-z]{2}$").WithMessage("UF com 2 letras.");
     }
 }
 
@@ -228,6 +231,9 @@ internal sealed class CustomerAddressInputValidator : AbstractValidator<Customer
         RuleFor(x => x.Complement).MaximumLength(60);
         RuleFor(x => x.Neighborhood).MaximumLength(60);
         RuleFor(x => x.Reference).MaximumLength(120);
+        RuleFor(x => x.ZipCode).Must(ZipCode.IsValid).WithMessage(ZipCode.RequiredMessage);
+        RuleFor(x => x.City).MaximumLength(80);
+        RuleFor(x => x.State).Matches("^[A-Za-z]{2}$").WithMessage("UF com 2 letras.");
     }
 }
 
@@ -263,6 +269,9 @@ internal sealed class UpdateCustomerAddressRequestValidator : AbstractValidator<
         RuleFor(x => x.Complement.Value).MaximumLength(60).When(x => x.Complement.HasValue).OverridePropertyName("complement");
         RuleFor(x => x.Neighborhood.Value).MaximumLength(60).When(x => x.Neighborhood.HasValue).OverridePropertyName("neighborhood");
         RuleFor(x => x.Reference.Value).MaximumLength(120).When(x => x.Reference.HasValue).OverridePropertyName("reference");
+        RuleFor(x => x.ZipCode.Value).Must(ZipCode.IsValid).WithMessage(ZipCode.RequiredMessage).When(x => x.ZipCode.HasValue).OverridePropertyName("zipCode");
+        RuleFor(x => x.City.Value).MaximumLength(80).When(x => x.City.HasValue).OverridePropertyName("city");
+        RuleFor(x => x.State.Value).Matches("^[A-Za-z]{2}$").WithMessage("UF com 2 letras.").When(x => x.State.HasValue).OverridePropertyName("state");
     }
 }
 

@@ -21,6 +21,7 @@ const address: DeliveryAddressInput = {
   neighborhood: 'Centro',
   city: 'Uberlândia',
   zipCode: '38400-100',
+  state: 'MG',
   reference: null,
 };
 
@@ -82,13 +83,16 @@ describe('endereço e validade da cotação', () => {
 
   it('valida o formato antes de cotar', () => {
     expect(validateAddress(address)).toEqual({});
-    const errors = validateAddress({ ...address, street: '', number: '', neighborhood: '', zipCode: '123' });
+    const errors = validateAddress({ ...address, street: '', number: '', neighborhood: '' });
     expect(Object.keys(errors).sort()).toEqual([
       'deliveryAddress.neighborhood',
       'deliveryAddress.number',
       'deliveryAddress.street',
-      'deliveryAddress.zipCode',
     ]);
+    // Sem o CEP, os outros campos ainda estão fechados: um problema por vez.
+    for (const zipCode of [null, '123']) {
+      expect(validateAddress({ ...address, street: '', zipCode })).toEqual({ 'deliveryAddress.zipCode': 'Informe o CEP com 8 dígitos.' });
+    }
   });
 
   it('chaves de erro da API viram o campo da tela', () => {
@@ -170,7 +174,7 @@ describe('envio com entrega', () => {
     expect(validateCheckout(form, preview, 200, 'stale').deliveryQuoteId).toMatch(/mudou o endereço/);
     expect(validateCheckout(form, preview, 200, 'expired').deliveryQuoteId).toMatch(/venceu/);
     expect(validateCheckout({ ...form, deliveryQuoteId: null }, preview, 200, 'none').deliveryQuoteId).toBeDefined();
-    expect(validateCheckout({ ...form, address: EMPTY_ADDRESS }, preview, 200, 'valid')['deliveryAddress.street']).toBeDefined();
+    expect(validateCheckout({ ...form, address: EMPTY_ADDRESS }, preview, 200, 'valid')['deliveryAddress.zipCode']).toBeDefined();
   });
 
   it('409 DeliveryQuoteChanged traz a cotação nova', () => {

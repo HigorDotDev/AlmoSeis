@@ -6,8 +6,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import type { AcceptanceStatus, Address, CancellationStatus, PaymentMethod } from '@/api/types';
-import { Banner, Chip, MoneyInput, Row, Text, TextField, space, useColors } from '@/components/ui';
+import type { AcceptanceStatus, CancellationStatus, PaymentMethod } from '@/api/types';
+import { Banner, Chip, MoneyInput, Row, Text, space, useColors } from '@/components/ui';
 import { formatBRL, fromCents, toCents, type MoneyString } from '@/lib/money';
 import { paymentMethodNames } from '@/lib/strings';
 import { useIsOnline } from '@/stores/connectivity';
@@ -100,26 +100,6 @@ export function DeliveryFeeField({ value, defaultFee, onChange, error }: { value
       <Text variant="small" muted>
         {typed ? `Taxa digitada (a padrão é ${formatBRL(standard)}). Depois de registrar, só gerente ou dono muda.` : 'Taxa padrão do estabelecimento. Pode digitar outra agora.'}
       </Text>
-    </View>
-  );
-}
-
-/** Rua, número, bairro, complemento e referência (o endereço fica só no pedido, ADR-0059 item 13). */
-export function AddressFields({ value, onChange, streetError }: { value: Address; onChange: (a: Address) => void; streetError?: string | null }) {
-  const set = (patch: Partial<Address>) => onChange({ ...value, ...patch });
-  return (
-    <View style={{ gap: space.sm }}>
-      <TextField label="Rua" value={value.street} onChangeText={(street) => set({ street })} error={streetError} />
-      <Row>
-        <View style={{ flex: 1 }}>
-          <TextField label="Número" value={value.number ?? ''} onChangeText={(number) => set({ number })} />
-        </View>
-        <View style={{ flex: 2 }}>
-          <TextField label="Bairro" value={value.neighborhood ?? ''} onChangeText={(neighborhood) => set({ neighborhood })} />
-        </View>
-      </Row>
-      <TextField label="Complemento" value={value.complement ?? ''} onChangeText={(complement) => set({ complement })} />
-      <TextField label="Referência" value={value.reference ?? ''} onChangeText={(reference) => set({ reference })} />
     </View>
   );
 }

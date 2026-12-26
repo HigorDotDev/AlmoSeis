@@ -324,7 +324,7 @@ public sealed class DeliveryQuoteFlowTests : IDisposable
         await (await QuoteRaw(slug, street)).ExpectAsync(HttpStatusCode.Created, _api);
 
     private static object Address(string street, string? complement = "Casa 2") =>
-        new { street, number = "45", complement, neighborhood = "Centro", city = "Uberlândia", zipCode = (string?)null, reference = (string?)null };
+        new { street, number = "45", complement, neighborhood = "Centro", city = "Uberlândia", zipCode = "38400-100", reference = (string?)null };
 
     private Task<HttpResponseMessage> PlaceOrder(string slug, object body) =>
         Public().PostIdempotentAsync($"/api/v1/public/stores/{slug}/orders", body, Guid.NewGuid());

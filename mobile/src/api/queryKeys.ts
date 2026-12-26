@@ -34,6 +34,8 @@ export const qk = {
   orderHistory: (id: string) => ['orders', id, 'history'] as const,
   orderPayments: (id: string) => ['orders', id, 'payments'] as const,
   production: (businessDayId: string | undefined) => ['production', businessDayId ?? 'current'] as const,
+  /** `GET /zip-codes/{cep}` (ADR-0066): dado público, sem invalidação. */
+  zipCode: (digits: string) => ['zipCode', digits] as const,
   customerSearch: (term: string) => ['customers', 'search', term] as const,
   customer: (id: string) => ['customers', id] as const,
   /**

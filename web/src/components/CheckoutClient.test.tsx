@@ -12,7 +12,7 @@ const { api, router } = vi.hoisted(() => {
   process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = 'chave-de-teste';
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   return {
-    api: { getStore: vi.fn(), quoteDelivery: vi.fn(), placeOrder: vi.fn() },
+    api: { getStore: vi.fn(), quoteDelivery: vi.fn(), placeOrder: vi.fn(), getZipCode: vi.fn() },
     router: { push: vi.fn(), replace: vi.fn() },
   };
 });
@@ -118,10 +118,12 @@ async function fillCustomer() {
 }
 async function fillAddress() {
   await click(option('Entrega'));
-  await type('Rua', 'Rua das Flores');
+  await type('CEP', '38400100');
+  await settle();
   await type('Número', '45');
-  await type('Bairro', 'Centro');
 }
+const input = (label: string) =>
+  [...host.querySelectorAll('label.field')].find((l) => l.querySelector('.field-label')!.textContent!.trim().startsWith(label))!.querySelector('input')!;
 const sent = (call = 0) => {
   const [, body, opts] = api.placeOrder.mock.calls[call]! as [string, PlaceWebOrderRequest, { idempotencyKey: string; turnstileToken: string | null }];
   return { body, ...opts };
@@ -131,6 +133,15 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.resetAllMocks();
+  api.getZipCode.mockImplementation(async (_slug: string, zip: string) =>
+    zip === '99999999'
+      ? problem(404, { errorCode: 'ZipCodeNotFound' })
+      : zip === '38770000'
+        ? ok({ zipCode: zip, street: null, neighborhood: null, city: 'João Pinheiro', state: 'MG' })
+        : zip === '11111111'
+          ? problem(503, { errorCode: 'ZipCodeUnavailable' })
+          : ok({ zipCode: zip, street: zip === '38400200' ? 'Rua dos Cravos' : 'Rua das Flores', neighborhood: 'Centro', city: 'Uberlândia', state: 'MG' }),
+  );
   saveCart('ana', { lines: [marmita, coca] });
   host = document.body.appendChild(document.createElement('div'));
   root = createRoot(host);
@@ -248,7 +259,8 @@ describe('entrega', () => {
     expect(page()).toContain('R$ 3,60 (4,5 km)');
     expect(page()).toContain('R$ 29,60');
 
-    await type('Rua', 'Rua dos Cravos');
+    await type('CEP', '38400200');
+    await settle();
     expect(page()).toContain('Você mudou o endereço. Calcule a entrega de novo.');
     await click(button('Enviar pedido'));
     expect(api.placeOrder).not.toHaveBeenCalled();
@@ -257,6 +269,42 @@ describe('entrega', () => {
     await click(button('Enviar pedido'));
     expect(sent().body).toMatchObject({ fulfillmentType: 'DELIVERY', deliveryQuoteId: 'q1', expectedTotal: '29.60', deliveryAddress: { street: 'Rua dos Cravos' } });
     expect(loadCustomer('ana')?.address).toMatchObject({ street: 'Rua dos Cravos', number: '45' });
+  });
+
+  it('o CEP preenche e trava; sem ele, ou com um que não existe, o resto fica fechado', async () => {
+    await open();
+    await click(option('Entrega'));
+    expect(input('Rua').readOnly).toBe(true);
+    expect(input('Número').readOnly).toBe(true);
+    await type('CEP', '38400100');
+    await settle();
+    expect([input('CEP').value, input('Rua').value, input('Bairro').value, input('Cidade').value, input('UF').value]).toEqual(['38400-100', 'Rua das Flores', 'Centro', 'Uberlândia', 'MG']);
+    expect([input('Rua').readOnly, input('Bairro').readOnly, input('Cidade').readOnly]).toEqual([true, true, true]);
+    expect([input('Número').readOnly, input('Complemento').readOnly]).toEqual([false, false]);
+
+    await type('CEP', '99999999');
+    await settle();
+    expect(page()).toContain('CEP não encontrado. Confira o número.');
+    expect([input('Rua').value, input('Rua').readOnly]).toEqual(['', true]);
+
+    // CEP único da cidade: rua e bairro abertos.
+    await type('CEP', '38770000');
+    await settle();
+    expect([input('Rua').readOnly, input('Bairro').readOnly, input('Cidade').readOnly]).toEqual([false, false, true]);
+
+    // Consulta fora do ar: o cliente digita tudo.
+    await type('CEP', '11111111');
+    await settle();
+    expect(page()).toContain('Não conseguimos consultar o CEP agora.');
+    expect([input('Rua').readOnly, input('Cidade').readOnly]).toEqual([false, false]);
+  });
+
+  it('endereço lembrado no aparelho não muda ao abrir', async () => {
+    const address = { street: 'Rua Antiga', number: '7', complement: null, neighborhood: 'Centro', city: 'Uberlândia', zipCode: '38400100', reference: null, state: 'MG' };
+    saveCustomer('ana', { name: 'Maria', phone: '34988887777', address, paymentMethod: 'PIX' });
+    await open();
+    await click(option('Entrega'));
+    expect([input('Rua').value, input('Número').value]).toEqual(['Rua Antiga', '7']);
   });
 
   it('fora da área: oferece retirar no local', async () => {

@@ -186,7 +186,7 @@ const CARLA: Customer = {
   anonymizedAt: null,
   createdAt: '2026-11-22T19:10:00Z',
 };
-const LAST_ADDRESS = { street: 'Rua das Flores', number: '123', complement: null, neighborhood: 'Centro', reference: 'Portão verde' };
+const LAST_ADDRESS = { street: 'Rua das Flores', number: '123', complement: null, neighborhood: 'Centro', reference: 'Portão verde', zipCode: '38400100', city: 'Uberlândia', state: 'MG' };
 
 const SETTINGS = { version: 1, kiloPricePerKg: null, defaultDeliveryFee: '4.00', enabledPaymentMethods: ['CASH', 'PIX', 'CARD'], sharedDeviceIdleSeconds: 300 };
 
@@ -356,6 +356,7 @@ beforeEach(() => {
       writes.push({ method, path, headers: init.headers as Record<string, string>, body: init.body ? JSON.parse(init.body as string) : undefined });
       return writeHandler(method, path) ?? json(500, { errorCode: 'Unexpected' });
     }
+    if (path === '/zip-codes/38400100') return json(200, { zipCode: '38400100', street: 'Rua das Acácias', neighborhood: 'Centro', city: 'Uberlândia', state: 'MG' });
     reads.push(path);
     if (path.startsWith('/fixed-menu')) return json(200, MENU);
     if (path === '/tenant/settings') return json(200, SETTINGS);
@@ -470,7 +471,7 @@ describe('corpo do delivery por telefone (06 §6.9 "À la carte, entrega por tel
     expect(issues).toEqual({
       phone: 'Informe o telefone do cliente.',
       name: 'Informe o nome do cliente.',
-      street: 'Informe o endereço de entrega.',
+      zipCode: 'Informe o CEP com 8 dígitos.',
       expectedPaymentMethod: 'Escolha a forma de pagamento prevista da entrega.',
       lines: 'Inclua pelo menos um item do cardápio.',
     });
@@ -518,7 +519,7 @@ describe('pedido por telefone (08 §8.9 orders/new/delivery)', () => {
 
     await fireEvent.press(screen.getByLabelText('Usar endereço do último pedido'));
     expect(screen.getByLabelText('Rua').props.value).toBe('Rua das Flores');
-    expect(screen.getByLabelText('Referência').props.value).toBe('Portão verde');
+    expect(screen.getByLabelText('Referência (opcional)').props.value).toBe('Portão verde');
 
     // Taxa: começa com a padrão (R$ 4,00) e quem cria pode digitar (Q-315).
     expect(screen.getByLabelText('Taxa de entrega').props.value).toBe('R$ 4,00');
@@ -697,7 +698,13 @@ describe('nova marmita por telefone', () => {
     await fireEvent.press(screen.getByLabelText('Aumentar Coca-Cola 350ml'));
     await fireEvent.changeText(screen.getByLabelText('Nome'), 'João Silva');
     await fireEvent.press(screen.getByRole('tab', { name: 'Entrega' }));
-    await fireEvent.changeText(screen.getByLabelText('Rua'), 'Rua das Acácias');
+    // ADR-0066: sem o CEP, o resto fica fechado; com ele, rua e bairro vêm travados e o número é digitado.
+    expect(screen.getByLabelText('Rua').props.editable).toBe(false);
+    expect(screen.getByLabelText('Número').props.editable).toBe(false);
+    await fireEvent.changeText(screen.getByLabelText('CEP'), '38400100');
+    await waitFor(() => expect(screen.getByLabelText('Rua').props.value).toBe('Rua das Acácias'));
+    expect(screen.getByLabelText('Rua').props.editable).toBe(false);
+    await fireEvent.changeText(screen.getByLabelText('Número'), '12');
     // Q-315: o atendente digita a taxa na criação, sem `orders.delivery-fee.edit`.
     await fireEvent.changeText(screen.getByLabelText('Taxa de entrega'), '600');
     await fireEvent.press(screen.getByLabelText('Registrar R$ 12,00'));
@@ -718,7 +725,7 @@ describe('nova marmita por telefone', () => {
       customerName: 'João Silva',
       customerPhone: '+5534999991234',
       saveCustomer: false,
-      deliveryAddress: { street: 'Rua das Acácias', number: null, complement: null, neighborhood: null, reference: null },
+      deliveryAddress: { street: 'Rua das Acácias', number: '12', complement: null, neighborhood: 'Centro', reference: null, zipCode: '38400100', city: 'Uberlândia', state: 'MG' },
       deliveryFee: '6.00',
       expectedPaymentMethod: 'PIX',
       changeFor: null,
@@ -1225,8 +1232,10 @@ describe('tela de edição: forma prevista e troco (orders/[id]/edit)', () => {
     expect(await screen.findByText('Forma de pagamento prevista (opcional)')).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'Entrega' }));
     expect(screen.getByText('Forma de pagamento prevista')).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('Rua'), 'Rua das Flores');
     await fireEvent.press(screen.getByLabelText('Salvar'));
+    expect(screen.getByText('Informe o CEP com 8 dígitos.')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('CEP'), '38400100');
+    await waitFor(() => expect(screen.getByLabelText('Rua').props.value).toBe('Rua das Acácias'));
     expect(screen.getByText('Escolha a forma de pagamento prevista da entrega.')).toBeTruthy();
     expect(screen.queryByText('Salvar alterações?')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Pix'));

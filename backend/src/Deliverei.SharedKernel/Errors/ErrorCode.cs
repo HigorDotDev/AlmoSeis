@@ -104,6 +104,10 @@ public static class ErrorCodes
     public static readonly ErrorCode SignupNotVerified = new("SignupNotVerified", 409, "Confirme seus contatos para criar a conta.");
     public static readonly ErrorCode VerificationLimitReached = new("VerificationLimitReached", 429, "Muitos códigos pedidos para este contato. Tente de novo mais tarde.");
 
+    // ---------- Endereço pelo CEP (ADR-0066) ----------
+    public static readonly ErrorCode ZipCodeNotFound = new("ZipCodeNotFound", 404, "CEP não encontrado. Confira o número.");
+    public static readonly ErrorCode ZipCodeUnavailable = new("ZipCodeUnavailable", 503, "Não conseguimos consultar o CEP agora. Preencha o endereço.");
+
     public static IReadOnlyList<ErrorCode> All { get; } =
     [
         MalformedRequest, Unauthenticated, InvalidCredentials, InvalidRefreshToken, InvalidDeviceSecret,
@@ -119,5 +123,6 @@ public static class ErrorCodes
         StoreNotFound, StoreUnavailable, CartChanged, DeliveryUnavailable, CaptchaFailed, TooManyPendingOrders, TrackingExpired,
         OutOfDeliveryArea, DeliveryQuoteChanged, PushTokenInUse, ModuleNotEnabled, UsedInActiveCombos,
         VerificationCodeInvalid, VerificationCodeExpired, SignupNotVerified, VerificationLimitReached,
+        ZipCodeNotFound, ZipCodeUnavailable,
     ];
 }

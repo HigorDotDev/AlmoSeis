@@ -6,6 +6,7 @@ import type {
   ProblemDetails,
   PublicStore,
   WebOrderTracking,
+  ZipCodeAddress,
 } from './types';
 
 /**
@@ -130,6 +131,11 @@ export function createPublicApi(options: PublicApiOptions) {
       };
       if (opts.turnstileToken) headers['X-Turnstile-Token'] = opts.turnstileToken;
       return json<PlacedWebOrder>(`/stores/${enc(slug)}/orders`, { method: 'POST', headers, body: JSON.stringify(body) });
+    },
+
+    /** CEP → endereço (ADR-0066). */
+    getZipCode(slug: string, zipCode: string): Promise<ApiResult<ZipCodeAddress>> {
+      return json<ZipCodeAddress>(`/stores/${enc(slug)}/zip-codes/${enc(zipCode)}`, { method: 'GET' });
     },
 
     /** Cotação da entrega (ADR-0048). Um token do Turnstile novo por chamada (ADR-0045 item 12). */

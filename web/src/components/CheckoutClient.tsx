@@ -151,8 +151,8 @@ export function CheckoutClient({ initialStore }: { initialStore: PublicStore }) 
           delivery={delivery}
           isOpen={isOpen}
           onTypeChange={changeFulfillment}
-          onAddressChange={(key, value) => {
-            fields.setAddress(key, value);
+          onAddressChange={(changes) => {
+            fields.setAddress(changes);
             delivery.setOfferPickup(false);
           }}
           onPickup={switchToPickup}

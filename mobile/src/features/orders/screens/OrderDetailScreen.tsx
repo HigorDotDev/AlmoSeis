@@ -30,6 +30,7 @@ import {
   useColors,
   WEB_CONTENT_MAX,
 } from '@/components/ui';
+import { addressText } from '@/features/address/address';
 import { useIsDayClosed } from '@/features/businessDay/hooks';
 import { formatBusinessDate, formatTime } from '@/lib/dates';
 import { formatBRL, toCents } from '@/lib/money';
@@ -90,8 +91,7 @@ function OrderHeader({ order: o, pending }: { order: Order; pending: boolean }) 
       {o.customer?.phoneNumber ? <PhoneLine phone={o.customer.phoneNumber} unverified={o.origin === 'WEB'} /> : null}
       {o.deliveryAddress ? (
         <Text variant="small" muted>
-          {[o.deliveryAddress.street, o.deliveryAddress.number, o.deliveryAddress.complement, o.deliveryAddress.neighborhood].filter(Boolean).join(', ')}
-          {o.deliveryAddress.reference ? ` · ${o.deliveryAddress.reference}` : ''}
+          {addressText(o.deliveryAddress)}
         </Text>
       ) : null}
       <DistanceFeeLine order={o} />

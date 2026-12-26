@@ -21,6 +21,8 @@ import {
   Text,
   TextField,
 } from '@/components/ui';
+import { AddressFields } from '@/features/address/AddressFields';
+import { addressIssues, addressText, cleanAddress, emptyAddress } from '@/features/address/address';
 import { formatBusinessDate } from '@/lib/dates';
 import { formatBRL, toCents } from '@/lib/money';
 import { PHONE_ERROR, formatPhone, maskBR, phoneEdit, toE164 } from '@/lib/phone';
@@ -92,7 +94,7 @@ export function CustomerDetailScreen() {
   return <CustomerDetail key={reload} customer={customer.data} update={update} onConflict={() => void customer.refetch().then(() => setReload((r) => r + 1))} />;
 }
 
-const emptyAddress = (): CustomerAddressInput => ({ label: null, street: '', number: null, complement: null, neighborhood: null, reference: null, isDefault: false });
+const newAddress = (): CustomerAddressInput => ({ ...emptyAddress(), label: null, isDefault: false });
 
 function CustomerDetail({ customer: c, update, onConflict }: { customer: Customer; update: ReturnType<typeof useUpdateCustomer>; onConflict: () => void }) {
   const canManage = useCanWrite('customers.manage');
@@ -175,7 +177,7 @@ function CustomerDetail({ customer: c, update, onConflict }: { customer: Custome
             ) : null}
           </Section>
 
-          <Section title="Endereços" right={canManage ? <Button title="Novo" variant="ghost" onPress={() => setAddress(emptyAddress())} /> : undefined}>
+          <Section title="Endereços" right={canManage ? <Button title="Novo" variant="ghost" onPress={() => setAddress(newAddress())} /> : undefined}>
             {c.addresses.map((a) => (
               <Card key={a.id}>
                 <Row>
@@ -184,8 +186,7 @@ function CustomerDetail({ customer: c, update, onConflict }: { customer: Custome
                       {a.label ?? 'Endereço'}
                       {a.isDefault ? ' · padrão' : ''}
                     </Text>
-                    <Text variant="small">{[a.street, a.number, a.complement, a.neighborhood].filter(Boolean).join(', ')}</Text>
-                    {a.reference ? <Text variant="small" muted>{a.reference}</Text> : null}
+                    <Text variant="small">{addressText(a)}</Text>
                   </View>
                   {canManage && !a.isDefault ? <IconButton icon="star-outline" label="Tornar padrão" onPress={() => addresses.update.mutate({ customer: c, addressId: a.id, body: { isDefault: true } }, follow)} /> : null}
                   {canManage ? <IconButton icon="trash-outline" label="Remover endereço" onPress={() => addresses.remove.mutate({ customer: c, addressId: a.id }, follow)} /> : null}
@@ -195,20 +196,20 @@ function CustomerDetail({ customer: c, update, onConflict }: { customer: Custome
             {address ? (
               <Card>
                 <TextField label="Nome (Casa, Trabalho…)" value={address.label ?? ''} onChangeText={(label) => setAddress({ ...address, label: label || null })} />
-                <TextField label="Rua" value={address.street} onChangeText={(street) => setAddress({ ...address, street })} />
-                <TextField label="Número" value={address.number ?? ''} onChangeText={(number) => setAddress({ ...address, number: number || null })} />
-                <TextField label="Complemento" value={address.complement ?? ''} onChangeText={(complement) => setAddress({ ...address, complement: complement || null })} />
-                <TextField label="Bairro" value={address.neighborhood ?? ''} onChangeText={(neighborhood) => setAddress({ ...address, neighborhood: neighborhood || null })} />
-                <TextField label="Referência" value={address.reference ?? ''} onChangeText={(reference) => setAddress({ ...address, reference: reference || null })} />
+                <AddressFields
+                  value={address}
+                  onChange={(patch) => setAddress((a) => (a ? { ...a, ...patch } : a))}
+                  errors={isApiError(addresses.add.error) ? { zipCode: addresses.add.error.fieldError('zipCode'), street: addresses.add.error.fieldError('street') } : undefined}
+                />
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Text>Padrão</Text>
                   <Switch value={address.isDefault} onValueChange={(isDefault) => setAddress({ ...address, isDefault })} />
                 </Row>
                 <Button
                   title="Salvar endereço"
-                  disabled={address.street.trim() === ''}
+                  disabled={Object.keys(addressIssues(address)).length > 0}
                   loading={addresses.add.isPending}
-                  onPress={() => addresses.add.mutate({ customer: c, body: address }, { onSuccess: (saved) => { follow.onSuccess(saved); setAddress(null); } })}
+                  onPress={() => addresses.add.mutate({ customer: c, body: { ...cleanAddress(address), label: address.label, isDefault: address.isDefault } }, { onSuccess: (saved) => { follow.onSuccess(saved); setAddress(null); } })}
                 />
               </Card>
             ) : null}

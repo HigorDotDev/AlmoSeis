@@ -447,7 +447,7 @@ public sealed class ALaCarteOrderFlowTests(PostgresFixture db) : IDisposable
         await Sql(s.TenantId, "UPDATE tenant_settings SET default_delivery_fee = 6.00 WHERE tenant_id = @t");
 
         var delivery = await CreateAsync(s.Client, Order("DELIVERY", [Dish(s.XBurguer, null)], name: "João",
-            address: new { street = "Rua das Acácias", number = "120", complement = (string?)null, neighborhood = (string?)null, reference = (string?)null }));
+            address: new { street = "Rua das Acácias", number = "120", complement = (string?)null, neighborhood = (string?)null, reference = (string?)null, zipCode = "38400100" }));
         delivery.GetProperty("deliveryFee").GetString().ShouldBe("6.00");
         delivery.GetProperty("deliveryFeeSource").GetString().ShouldBe("FIXED_DEFAULT");
         delivery.GetProperty("totalAmount").GetString().ShouldBe("28.00");
@@ -545,7 +545,7 @@ public sealed class ALaCarteOrderFlowTests(PostgresFixture db) : IDisposable
     {
         var s = await ShopAsync();
         await Sql(s.TenantId, "UPDATE tenant_settings SET default_delivery_fee = 4.00 WHERE tenant_id = @t");
-        var address = new { street = "Rua das Flores", number = "123", complement = (string?)null, neighborhood = "Centro", reference = (string?)null };
+        var address = new { street = "Rua das Flores", number = "123", complement = (string?)null, neighborhood = "Centro", reference = (string?)null, zipCode = "38400100" };
         object[] items = [ComboItem(s, 1, s.Coca, bacon: false), Dish(s.Acai, s.Acai500, 1, null, (s.Granola, 1))];
 
         Dictionary<string, object?> Phone(string fulfillment, string? name = "Carla", string? phone = "+5534988887777", string? payment = "CASH",

@@ -169,6 +169,9 @@ internal sealed class CustomerAddress : Entity, ITenantOwned
         Complement = input.Complement;
         Neighborhood = input.Neighborhood;
         Reference = input.Reference;
+        ZipCode = SharedKernel.Domain.ZipCode.Normalize(input.ZipCode);
+        City = input.City;
+        State = input.State?.ToUpperInvariant();
     }
 
     public Guid TenantId { get; private set; }
@@ -179,14 +182,17 @@ internal sealed class CustomerAddress : Entity, ITenantOwned
     public string? Complement { get; private set; }
     public string? Neighborhood { get; private set; }
     public string? Reference { get; private set; }
+    public string? ZipCode { get; private set; }
+    public string? City { get; private set; }
+    public string? State { get; private set; }
     public bool IsDefault { get; private set; }
 
     internal bool WasChanged { get; private set; }
 
     /// Snapshot gravado no pedido.
-    public DeliveryAddressDto ToDelivery() => new(Street, Number, Complement, Neighborhood, Reference);
+    public DeliveryAddressDto ToDelivery() => new(Street, Number, Complement, Neighborhood, Reference, ZipCode, City, State);
 
-    internal object Snapshot() => (Label, Street, Number, Complement, Neighborhood, Reference, IsDefault);
+    internal object Snapshot() => (Label, Street, Number, Complement, Neighborhood, Reference, ZipCode, City, State, IsDefault);
 
     internal void Apply(AddressChanges changes)
     {
@@ -196,6 +202,9 @@ internal sealed class CustomerAddress : Entity, ITenantOwned
         Complement = changes.Complement.GetValueOr(Complement);
         Neighborhood = changes.Neighborhood.GetValueOr(Neighborhood);
         Reference = changes.Reference.GetValueOr(Reference);
+        ZipCode = changes.ZipCode.HasValue ? SharedKernel.Domain.ZipCode.Normalize(changes.ZipCode.Value) : ZipCode;
+        City = changes.City.GetValueOr(City);
+        State = changes.State.GetValueOr(State)?.ToUpperInvariant();
     }
 
     internal void SetDefault(bool value)
@@ -212,7 +221,10 @@ internal sealed record AddressChanges(
     Optional<string?> Complement,
     Optional<string?> Neighborhood,
     Optional<string?> Reference,
-    Optional<bool> IsDefault);
+    Optional<bool> IsDefault,
+    Optional<string> ZipCode,
+    Optional<string?> City,
+    Optional<string?> State);
 
 /// Cliente não tem evento de tempo real no 06 §6.14: só entra no feed de sincronização.
 internal sealed record CustomerChanged(Guid CustomerId, DateTimeOffset OccurredAt) : IDomainEvent;

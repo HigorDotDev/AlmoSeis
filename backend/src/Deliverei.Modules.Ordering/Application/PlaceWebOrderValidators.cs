@@ -28,7 +28,8 @@ internal sealed class PlaceWebOrderRequestValidator : AbstractValidator<PlaceWeb
         RuleFor(x => x.DeliveryAddress!.Complement).MaximumLength(60).When(x => x.DeliveryAddress is not null);
         RuleFor(x => x.DeliveryAddress!.Neighborhood).MaximumLength(60).When(x => x.DeliveryAddress is not null);
         RuleFor(x => x.DeliveryAddress!.City).MaximumLength(80).When(x => x.DeliveryAddress is not null);
-        RuleFor(x => x.DeliveryAddress!.ZipCode).Matches(@"^[0-9]{5}-?[0-9]{3}$").When(x => x.DeliveryAddress is not null);
+        RuleFor(x => x.DeliveryAddress!.ZipCode).Must(ZipCode.IsValid).WithMessage(ZipCode.RequiredMessage).When(x => x.DeliveryAddress is not null);
+        RuleFor(x => x.DeliveryAddress!.State).Matches("^[A-Za-z]{2}$").When(x => x.DeliveryAddress is not null);
         RuleFor(x => x.DeliveryAddress!.Reference).MaximumLength(120).When(x => x.DeliveryAddress is not null);
         RuleFor(x => x.Notes).MaximumLength(PublicOrderLimits.NotesMaxLength);
         RuleFor(x => x.ChangeFor).Must(c => c is null || c.Value > Money.Zero).WithMessage("Informe um valor maior que zero.");

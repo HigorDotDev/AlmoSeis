@@ -132,7 +132,7 @@ public sealed class OrderingScenario
         customerPhone = phone,
         saveCustomer,
         customerAddressId = (Guid?)null,
-        deliveryAddress = new { street = "Rua das Acácias", number = "120", complement = "Ap 201", neighborhood = "Santa Mônica", reference = (string?)null },
+        deliveryAddress = new { street = "Rua das Acácias", number = "120", complement = "Ap 201", neighborhood = "Santa Mônica", reference = (string?)null, zipCode = "38400100" },
         deliveryFee,
         tableLabel = (string?)null,
         tabNumber = (string?)null,

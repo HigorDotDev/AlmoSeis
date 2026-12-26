@@ -1,6 +1,7 @@
 /** Validação dos formulários de pedido antes da confirmação (docs/02-padroes.md §2.3: RHF + Zod). */
 import { z } from 'zod';
 
+import { addressIssues } from '@/features/address/address';
 import { toE164 } from '@/lib/phone';
 
 const address = z.object({
@@ -9,6 +10,10 @@ const address = z.object({
   complement: z.string().nullable(),
   neighborhood: z.string().nullable(),
   reference: z.string().nullable(),
+  // Rascunho de antes do CEP (ADR-0066) não tem os três.
+  zipCode: z.string().nullish(),
+  city: z.string().nullish(),
+  state: z.string().nullish(),
 });
 
 const addon = z.object({ productId: z.string(), quantity: z.number().int().min(0).max(9) });
@@ -56,8 +61,8 @@ export const marmitaFormSchema = z
       if (f.customer.phone.trim() === '') ctx.addIssue({ code: 'custom', path: ['customer', 'phone'], message: 'Informe o telefone da entrega.' });
       // Q-316: forma prevista obrigatória na entrega.
       if (f.expectedPaymentMethod == null) ctx.addIssue({ code: 'custom', path: ['expectedPaymentMethod'], message: 'Escolha a forma de pagamento prevista da entrega.' });
-      if (!f.addressId && (!f.address || f.address.street.trim() === '')) {
-        ctx.addIssue({ code: 'custom', path: ['address'], message: 'Informe o endereço de entrega.' });
+      if (!f.addressId) {
+        for (const [field, message] of Object.entries(addressIssues(f.address))) ctx.addIssue({ code: 'custom', path: ['address', field], message });
       }
     }
   });

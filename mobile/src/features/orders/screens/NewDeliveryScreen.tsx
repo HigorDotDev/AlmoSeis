@@ -4,6 +4,8 @@ import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
 import { errorMessage } from '@/api/errors';
 import { Banner, Button, Card, ConfirmDialog, ErrorState, Screen, Section, SegmentedControl, Skeleton, Text, TextField, space, useColors } from '@/components/ui';
+import { AddressFields } from '@/features/address/AddressFields';
+import { addressText } from '@/features/address/address';
 import { useCustomerByPhone } from '@/features/customers/hooks';
 import { EMPTY_MENU } from '@/features/fixedMenu/fixedMenu';
 import { useFixedMenu } from '@/features/fixedMenu/hooks';
@@ -15,7 +17,6 @@ import { paymentMethodNames } from '@/lib/strings';
 import { confirmLines, fixedMenuBook, type ALaCarteLine } from '../aLaCarte';
 import { ALaCarteLineCard, ALaCarteLineSheet, FixedMenuPicker, lineEditable } from '../aLaCarteComponents';
 import {
-  addressText,
   buildDeliveryBody,
   changeToCarryText,
   deliveryFeeCents,
@@ -24,10 +25,11 @@ import {
   fieldMessage,
   firstDeliveryIssue,
   previewDeliveryCents,
+  serverAddressErrors,
   type DeliveryField,
   type DeliveryForm,
 } from '../delivery';
-import { AddressFields, DeliveryFeeField, ExpectedPaymentFields } from '../deliveryComponents';
+import { DeliveryFeeField, ExpectedPaymentFields } from '../deliveryComponents';
 import { DraftOffer, SubmitFooter } from '../formParts';
 import { useOrderDraftForm, useOrderSubmit } from '../useOrderDraftForm';
 
@@ -70,6 +72,7 @@ export default function NewDeliveryScreen() {
 
   const delivery = v.fulfillmentType === 'DELIVERY';
   const issues = tried ? deliveryFormIssues(v, book, preview, methods) : null;
+  const addressErrors = serverAddressErrors(server);
   const err = (field: DeliveryField, serverKey: string) => issues?.[field] ?? fieldMessage(server, serverKey);
 
   const review = () => {
@@ -124,7 +127,11 @@ export default function NewDeliveryScreen() {
                   <Button title="Usar endereço do último pedido" icon="location-outline" variant="secondary" onPress={() => set('address', { ...lastAddress })} />
                 </Card>
               ) : null}
-              <AddressFields value={v.address} onChange={(a) => set('address', a)} streetError={err('street', 'deliveryAddress')} />
+              <AddressFields
+                value={v.address}
+                onChange={(patch) => set('address', { ...v.address, ...patch })}
+                errors={{ zipCode: issues?.zipCode ?? addressErrors.zipCode, street: issues?.street ?? addressErrors.street }}
+              />
               <DeliveryFeeField value={v.deliveryFee} defaultFee={defaultFee} onChange={(fee) => set('deliveryFee', fee)} error={fieldMessage(server, 'deliveryFee')} />
             </View>
           ) : (

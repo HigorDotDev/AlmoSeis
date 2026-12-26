@@ -198,7 +198,7 @@ export interface PublicStore {
 export type FulfillmentType = 'PICKUP' | 'DELIVERY';
 export type ExpectedPaymentMethod = 'CASH' | 'PIX' | 'CARD';
 
-/** Endereço de entrega (cotação e pedido). city nula = a do restaurante; a UF é sempre a do restaurante. */
+/** Endereço de entrega (cotação e pedido). city nula = a do restaurante; rua, bairro, cidade e UF vêm do CEP (ADR-0066). */
 export interface DeliveryAddressInput {
   street: string;
   number: string;
@@ -207,6 +207,16 @@ export interface DeliveryAddressInput {
   city: string | null;
   zipCode: string | null;
   reference: string | null;
+  state: string | null;
+}
+
+/** `GET /zip-codes/{cep}`. `street` e `neighborhood` nulos no CEP único da cidade. */
+export interface ZipCodeAddress {
+  zipCode: string;
+  street: string | null;
+  neighborhood: string | null;
+  city: string;
+  state: string;
 }
 
 /** Linha de um pedido `MARMITA`. */

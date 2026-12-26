@@ -81,6 +81,7 @@ internal static class RateLimitPolicies
                 Limit(http => Starts(http, "/webhooks/asaas") ? $"webhook:{Ip(http)}" : null, 120, TimeSpan.FromMinutes(1)),
                 // Página de pedidos (ADR-0045 item 11). O servidor da página (X-Web-Renderer-Key) fica fora do limite de leitura.
                 Limit(http => IsPublicRead(http) && !PublicRoutes.IsRenderer(http) ? $"public-read:{Ip(http)}" : null, 120, TimeSpan.FromMinutes(1)),
+                Limit(http => IsPublicZipCode(http) ? $"public-zip:{Ip(http)}" : null, 30, TimeSpan.FromMinutes(1)),
                 Limit(http => IsPublicQuote(http) ? $"public-quote-min:{Ip(http)}" : null, 10, TimeSpan.FromMinutes(1)),
                 Limit(http => IsPublicQuote(http) ? $"public-quote-day:{Ip(http)}" : null, 60, TimeSpan.FromDays(1)),
                 Limit(http => IsPublicOrder(http) ? $"public-order-min:{Ip(http)}" : null, 5, TimeSpan.FromMinutes(1)),
@@ -131,6 +132,9 @@ internal static class RateLimitPolicies
     private static bool IsAuth(HttpContext http) => AuthPaths.Any(p => Starts(http, p));
 
     private static bool IsPublicRead(HttpContext http) => HttpMethods.IsGet(http.Request.Method) && Starts(http, PublicRoutes.Stores);
+
+    private static bool IsPublicZipCode(HttpContext http) =>
+        IsPublicRead(http) && http.Request.Path.Value!.Contains("/zip-codes/", StringComparison.OrdinalIgnoreCase);
 
     public static bool IsPublicQuote(HttpContext http) =>
         HttpMethods.IsPost(http.Request.Method) && Starts(http, PublicRoutes.Stores) && Ends(http, "/delivery-quotes");

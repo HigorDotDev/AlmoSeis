@@ -7,6 +7,7 @@ using Deliverei.Modules.Menu.Contracts;
 using Deliverei.Modules.Storefront.Contracts;
 using Deliverei.Modules.Storefront.Domain;
 using Deliverei.SharedKernel.Application;
+using Deliverei.SharedKernel.Domain;
 using Deliverei.SharedKernel.Errors;
 using Deliverei.SharedKernel.Security;
 using FluentValidation;
@@ -297,7 +298,8 @@ internal sealed class DeliveryQuoteRequestValidator : AbstractValidator<Delivery
         RuleFor(x => x.Address.Complement).MaximumLength(60).When(x => x.Address is not null);
         RuleFor(x => x.Address.Neighborhood).MaximumLength(60).When(x => x.Address is not null);
         RuleFor(x => x.Address.City).MaximumLength(80).When(x => x.Address is not null);
-        RuleFor(x => x.Address.ZipCode).Matches(@"^[0-9]{5}-?[0-9]{3}$").WithMessage("CEP com 8 dígitos.").When(x => x.Address is not null);
+        RuleFor(x => x.Address.ZipCode).Must(ZipCode.IsValid).WithMessage(ZipCode.RequiredMessage).When(x => x.Address is not null);
+        RuleFor(x => x.Address.State).Matches("^[A-Za-z]{2}$").WithMessage("UF com 2 letras.").When(x => x.Address is not null);
         RuleFor(x => x.Address.Reference).MaximumLength(120).When(x => x.Address is not null);
     }
 }

@@ -141,7 +141,13 @@ public enum OrderChangeKind
 // ---------- DTOs (06 §6.8 e §6.9) ----------
 
 /// Endereço de entrega: snapshot no pedido e entrada de `deliveryAddress`.
-public sealed record DeliveryAddressDto(string Street, string? Number, string? Complement, string? Neighborhood, string? Reference);
+/// CEP obrigatório na entrada desde 2026-12-26 (ADR-0066); nulo nos pedidos anteriores.
+public sealed record DeliveryAddressDto(
+    string Street, string? Number, string? Complement, string? Neighborhood, string? Reference,
+    string? ZipCode = null, string? City = null, string? State = null)
+{
+    public string? ZipCode { get; init; } = SharedKernel.Domain.ZipCode.Normalize(ZipCode);
+}
 
 /// `id` nulo: nome avulso sem cadastro (ex.: "Mesa 3" num pedido por quilo).
 public sealed record OrderCustomerDto(Guid? Id, string Name, string? PhoneNumber);
@@ -469,7 +475,8 @@ public sealed record GetOrderHistoryQuery(Guid OrderId, int Limit, string? Curso
 // ---------- Clientes ----------
 
 public sealed record CustomerAddressDto(
-    Guid Id, string? Label, string Street, string? Number, string? Complement, string? Neighborhood, string? Reference, bool IsDefault);
+    Guid Id, string? Label, string Street, string? Number, string? Complement, string? Neighborhood, string? Reference, bool IsDefault,
+    string? ZipCode, string? City, string? State);
 
 public sealed record CustomerDto(
     Guid Id,
@@ -484,7 +491,8 @@ public sealed record CustomerDto(
     DateTimeOffset CreatedAt) : IVersionedDto;
 
 public sealed record CustomerAddressInput(
-    string? Label, string Street, string? Number, string? Complement, string? Neighborhood, string? Reference, bool IsDefault);
+    string? Label, string Street, string? Number, string? Complement, string? Neighborhood, string? Reference, bool IsDefault,
+    string? ZipCode = null, string? City = null, string? State = null);
 
 public sealed record CreateCustomerCommand(string Name, string? PhoneNumber, string? Notes, IReadOnlyList<CustomerAddressInput>? Addresses);
 
@@ -501,7 +509,10 @@ public sealed record UpdateCustomerAddressRequest(
     Optional<string?> Complement,
     Optional<string?> Neighborhood,
     Optional<string?> Reference,
-    Optional<bool> IsDefault);
+    Optional<bool> IsDefault,
+    Optional<string> ZipCode,
+    Optional<string?> City,
+    Optional<string?> State);
 
 public sealed record UpdateCustomerAddressCommand(Guid CustomerId, Guid AddressId, UpdateCustomerAddressRequest Changes);
 

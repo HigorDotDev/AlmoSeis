@@ -58,7 +58,7 @@ Sem uma regra, ficam abertos: o que a página vende, de onde vem o cardápio, qu
 
 **Cliente e dados do pedido**
 
-18. O cliente informa **nome** (2 a 80), **telefone** (celular ou fixo brasileiro, normalizado em E.164) e, na entrega, **endereço** (rua, número, complemento, bairro, cidade, CEP opcional, ponto de referência). Sem login e sem código de confirmação.
+18. O cliente informa **nome** (2 a 80), **telefone** (celular ou fixo brasileiro, normalizado em E.164) e, na entrega, **endereço** (rua, número, complemento, bairro, cidade, CEP opcional, ponto de referência). Sem login e sem código de confirmação. *(2026-12-26, ADR-0066: o CEP é obrigatório, vem primeiro e traz rua, bairro, cidade e UF travados.)*
 19. Na opção "pagar na entrega/retirada", o cliente diz a **forma prevista** (dinheiro, Pix ou cartão, dentro de `EnabledPaymentMethods`) e, se for dinheiro, opcionalmente **"troco para R$ X"**. É só informação para o entregador: não cria `Payment` (o pagamento continua manual, RF-009).
 20. **Vínculo com `Customer`** (ADR-0021): acontece **no aceite** (ou na confirmação do pagamento online), não no envio. Se já existe `Customer` com o telefone, o pedido é vinculado **sem alterar** os dados dele. Se não existe, é criado. O endereço informado fica só no snapshot do pedido e não vira `CustomerAddress` automaticamente. O app mostra "telefone não verificado" nos pedidos do site, porque qualquer pessoa pode digitar o telefone de outra.
 21. O servidor **recalcula tudo**. O navegador manda `expectedTotal`. Se o preço mudou ou um item acabou entre a abertura da página e o envio: `409 CartChanged` com o carrinho recalculado, e o cliente confirma de novo.

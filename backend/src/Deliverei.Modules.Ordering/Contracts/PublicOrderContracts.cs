@@ -21,7 +21,8 @@ public enum WebOrderRiskFlag
 
 /// Endereço digitado pelo cliente da página (ADR-0044 item 18). `city` e `zipCode` entram com a cotação (fatia 4).
 public sealed record PublicDeliveryAddressInput(
-    string Street, string? Number, string? Complement, string? Neighborhood, string? City, string? ZipCode, string? Reference);
+    string Street, string? Number, string? Complement, string? Neighborhood, string? City, string? ZipCode, string? Reference,
+    string? State = null);
 
 public sealed record PublicAddonInput(Guid ProductId, int Quantity);
 

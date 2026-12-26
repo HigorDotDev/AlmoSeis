@@ -83,7 +83,7 @@ public sealed class TenantIsolationTests(PostgresFixture db) : IDisposable
         ["PATCH api/v1/customers/{id:guid}"] = new(_ => new { notes = "Outro tenant" }),
         ["POST api/v1/customers/{id:guid}/addresses"] = new(_ => new
         {
-            label = "Casa", street = "Rua B", number = "1", complement = (string?)null, neighborhood = (string?)null, reference = (string?)null, isDefault = false,
+            label = "Casa", street = "Rua B", number = "1", complement = (string?)null, neighborhood = (string?)null, reference = (string?)null, zipCode = "38400100", isDefault = false,
         }),
         ["PATCH api/v1/customers/{id:guid}/addresses/{addressId:guid}"] = new(_ => new { label = "Trabalho" }),
         ["DELETE api/v1/customers/{id:guid}/addresses/{addressId:guid}"] = new(),
@@ -234,7 +234,7 @@ public sealed class TenantIsolationTests(PostgresFixture db) : IDisposable
         var customer = await (await client.PostAsJsonAsync("/api/v1/customers", new
         {
             name = "João Silva", phoneNumber = $"+55349{Random.Shared.Next(10000000, 99999999)}", notes = (string?)null,
-            addresses = new[] { new { label = "Casa", street = "Rua A", number = "1", complement = (string?)null, neighborhood = (string?)null, reference = (string?)null, isDefault = true } },
+            addresses = new[] { new { label = "Casa", street = "Rua A", number = "1", complement = (string?)null, neighborhood = (string?)null, reference = (string?)null, zipCode = "38400100", isDefault = true } },
         }, Ct)).ExpectAsync(HttpStatusCode.Created, _api);
 
         await (await client.PostIdempotentAsync("/api/v1/business-days", new { openingBalance = "100.00", confirmSameDate = false }, Guid.NewGuid()))

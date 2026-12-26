@@ -67,9 +67,10 @@ export function useCheckoutForm(store: PublicStore) {
       setForm((f) => ({ ...f, [key]: value }));
       mergeErrors({ [ERROR_KEYS[key] ?? key]: undefined });
     },
-    setAddress(key: keyof DeliveryAddressInput, value: string) {
-      setForm((f) => ({ ...f, address: { ...f.address, [key]: value } }));
-      mergeErrors({ [`deliveryAddress.${key}`]: undefined, deliveryQuoteId: undefined });
+    setAddress(changes: Partial<DeliveryAddressInput>) {
+      setForm((f) => ({ ...f, address: { ...f.address, ...changes } }));
+      const cleared = Object.fromEntries(Object.keys(changes).map((key) => [`deliveryAddress.${key}`, undefined]));
+      mergeErrors({ ...cleared, deliveryQuoteId: undefined });
     },
   };
 }

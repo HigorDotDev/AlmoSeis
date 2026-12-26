@@ -372,13 +372,18 @@ public sealed class PublicStorefrontFlowTests(PostgresFixture db) : IDisposable
         errors.GetProperty("customerPhone").GetArrayLength().ShouldBeGreaterThan(0);
         errors.GetProperty("changeFor").GetArrayLength().ShouldBeGreaterThan(0);
 
+        // CEP pela página (ADR-0066), sem login; slug que não existe → 404.
+        var zip = await (await Public().GetAsync($"/api/v1/public/stores/{slug}/zip-codes/38400100", Ct)).ExpectAsync(HttpStatusCode.OK, _api);
+        zip.GetProperty("city").GetString().ShouldBe("Uberlândia");
+        (await Public().GetAsync("/api/v1/public/stores/nao-existe-aqui/zip-codes/38400100", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
         // Entrega: sem cotação → 422 no campo; com o ponto do restaurante ainda sem confirmação → só retirada.
         var noQuote = await Refused(Order(s, delivery: true), HttpStatusCode.UnprocessableEntity);
         noQuote.GetProperty("errors").GetProperty("deliveryQuoteId").GetArrayLength().ShouldBeGreaterThan(0);
         var delivery = await Refused(Order(s, delivery: true, quoteId: Guid.NewGuid()), HttpStatusCode.UnprocessableEntity);
         delivery.GetProperty("errorCode").GetString().ShouldBe("DeliveryUnavailable");
         var quote = await Public().PostAsJsonAsync($"/api/v1/public/stores/{slug}/delivery-quotes",
-            new { address = new { street = "Rua A", number = "1", complement = (string?)null, neighborhood = "Centro", city = "Uberlândia", zipCode = (string?)null, reference = (string?)null } }, Ct);
+            new { address = new { street = "Rua A", number = "1", complement = (string?)null, neighborhood = "Centro", city = "Uberlândia", zipCode = "38400-100", reference = (string?)null } }, Ct);
         (await quote.ExpectAsync(HttpStatusCode.UnprocessableEntity, _api)).GetProperty("errorCode").GetString().ShouldBe("DeliveryUnavailable");
 
         // Campo-isca preenchido: 400 sem detalhes.
@@ -868,7 +873,7 @@ public sealed class PublicStorefrontFlowTests(PostgresFixture db) : IDisposable
             customerName = "Carla Souza",
             customerPhone = phone,
             deliveryAddress = delivery
-                ? new { street = "Rua das Palmeiras", number = "45", complement = "Casa 2", neighborhood = "Centro", city = "Uberlândia", zipCode = (string?)null, reference = (string?)null }
+                ? new { street = "Rua das Palmeiras", number = "45", complement = "Casa 2", neighborhood = "Centro", city = "Uberlândia", zipCode = "38400-100", reference = (string?)null }
                 : null,
             deliveryQuoteId = quoteId,
             expectedPaymentMethod = "CASH",

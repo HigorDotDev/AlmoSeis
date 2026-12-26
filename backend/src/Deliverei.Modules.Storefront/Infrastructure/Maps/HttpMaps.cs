@@ -26,7 +26,7 @@ internal static class MapsHttp
             using var response = await http.SendAsync(message, deadline.Token);
             if (!response.IsSuccessStatusCode)
             {
-                throw new MapsUnavailableException(provider, "HTTP " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
+                throw new MapsUnavailableException(provider, "HTTP " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture), status: response.StatusCode);
             }
 
             return await response.Content.ReadFromJsonAsync<JsonElement>(deadline.Token);

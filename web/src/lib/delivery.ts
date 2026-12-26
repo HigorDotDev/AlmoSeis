@@ -31,17 +31,24 @@ export function describeQuote(quote: DeliveryQuote): string {
   return `${km ? `${km} · ` : ''}Entrega ${formatApiMoney(quote.deliveryFee)}`;
 }
 
+export const zipDigits = (zip: string | null | undefined): string => (zip ?? '').replace(/\D/g, '').slice(0, 8);
+
+export function maskZipCode(input: string): string {
+  const digits = zipDigits(input);
+  return digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
+}
+
 /** Endereço do formulário → corpo da API (CEP só com dígitos; vazio → null). */
 export function normalizeAddressInput(address: DeliveryAddressInput): DeliveryAddressInput {
-  const zip = (address.zipCode ?? '').replace(/\D/g, '');
   return {
     street: address.street.trim(),
     number: address.number.trim(),
     complement: blankToNull(address.complement),
     neighborhood: address.neighborhood.trim(),
     city: blankToNull(address.city),
-    zipCode: zip ? zip : null,
+    zipCode: blankToNull(zipDigits(address.zipCode)),
     reference: blankToNull(address.reference),
+    state: blankToNull(address.state)?.toUpperCase() ?? null,
   };
 }
 
@@ -55,12 +62,12 @@ function fold(value: string | null | undefined): string {
 }
 
 /**
- * O que a cotação leva em conta (rua, número, bairro, cidade e CEP; complemento e referência não contam, §6.19).
+ * O que a cotação leva em conta (rua, número, bairro, cidade, UF e CEP; complemento e referência não contam, §6.19).
  * Se mudou depois da cotação, a página cota de novo antes de enviar.
  */
 export function addressFingerprint(address: DeliveryAddressInput): string {
   const a = normalizeAddressInput(address);
-  return [a.street, a.number, a.neighborhood, a.city, a.zipCode].map(fold).join('|');
+  return [a.street, a.number, a.neighborhood, a.city, a.state, a.zipCode].map(fold).join('|');
 }
 
 export interface QuotedAddress {
@@ -95,6 +102,7 @@ export const ADDRESS_LIMITS: Record<keyof DeliveryAddressInput, number> = {
   city: 80,
   zipCode: 9,
   reference: 120,
+  state: 2,
 };
 
 const ADDRESS_NAMES = [
@@ -109,11 +117,12 @@ const ADDRESS_NAMES = [
 /** Checagem local do endereço antes de cotar (formato do §6.19). Chaves no formato `deliveryAddress.*`. */
 export function validateAddress(address: DeliveryAddressInput): Partial<Record<string, string>> {
   const a = normalizeAddressInput(address);
+  // Sem o CEP, os outros campos ainda estão fechados.
+  if (a.zipCode?.length !== 8) return { 'deliveryAddress.zipCode': 'Informe o CEP com 8 dígitos.' };
   const errors: Partial<Record<string, string>> = {};
   if (!a.street) errors['deliveryAddress.street'] = 'Informe a rua.';
   if (!a.number) errors['deliveryAddress.number'] = 'Informe o número (ou "S/N").';
   if (!a.neighborhood) errors['deliveryAddress.neighborhood'] = 'Informe o bairro.';
-  if (a.zipCode && a.zipCode.length !== 8) errors['deliveryAddress.zipCode'] = 'O CEP tem 8 dígitos.';
   for (const [key, name] of ADDRESS_NAMES) {
     if ((a[key] ?? '').length > ADDRESS_LIMITS[key]) {
       errors[`deliveryAddress.${key}`] = `${name} pode ter até ${ADDRESS_LIMITS[key]} caracteres.`;

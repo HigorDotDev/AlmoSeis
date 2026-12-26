@@ -126,7 +126,7 @@ internal sealed class UpdateCustomerAddressHandler(
         var version = customer.Version;
         customer.UpdateAddress(
             command.AddressId,
-            new AddressChanges(c.Label, c.Street, c.Number, c.Complement, c.Neighborhood, c.Reference, c.IsDefault),
+            new AddressChanges(c.Label, c.Street, c.Number, c.Complement, c.Neighborhood, c.Reference, c.IsDefault, c.ZipCode, c.City, c.State),
             time.GetUtcNow());
         if (customer.Version != version)
         {
@@ -309,7 +309,7 @@ internal sealed class CustomerDtoBuilder(AppDbContext db)
             .Select(c => new CustomerDto(
                 c.Id, c.Version, c.Name, c.PhoneNumber, c.Notes,
                 c.Addresses.OrderByDescending(a => a.IsDefault).ThenBy(a => a.Id)
-                    .Select(a => new CustomerAddressDto(a.Id, a.Label, a.Street, a.Number, a.Complement, a.Neighborhood, a.Reference, a.IsDefault))
+                    .Select(a => new CustomerAddressDto(a.Id, a.Label, a.Street, a.Number, a.Complement, a.Neighborhood, a.Reference, a.IsDefault, a.ZipCode, a.City, a.State))
                     .ToList(),
                 pending.TryGetValue(c.Id, out var p) ? p.Amount : Money.Zero,
                 pending.TryGetValue(c.Id, out var q) ? q.Count : 0,

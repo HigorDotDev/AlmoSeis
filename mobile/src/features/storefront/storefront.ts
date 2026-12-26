@@ -13,6 +13,7 @@ import type {
   StorefrontLocation,
   UpdateStorefrontBody,
 } from '@/api/types';
+import { maskZipCode, zipDigits } from '@/features/address/address';
 import type { StorefrontSection } from '@/features/tenant/establishment';
 import { toCents } from '@/lib/money';
 import { formatPhone, toE164 } from '@/lib/phone';
@@ -21,6 +22,8 @@ export const SLUG_MIN = 3;
 export const SLUG_MAX = 40;
 export const PUBLIC_NAME_MAX = 80;
 export const HOURS_TEXT_MAX = 120;
+/** Campos do endereço do restaurante, com os nomes da API. */
+export const ADDRESS_PARTS = ['zipCode', 'street', 'number', 'complement', 'neighborhood', 'city', 'state'] as const;
 
 /** Link da página: `{base}/{slug}`. Sem base configurada (ADR-0051 item 8), não há link. */
 export function pageUrl(base: string | null, slug: string): string | null {
@@ -46,11 +49,6 @@ export function slugProblem(slug: string): string | null {
   if (slug.startsWith('-') || slug.endsWith('-') || slug.includes('--')) return 'Sem hífen no começo, no fim ou repetido.';
   if (/^[0-9-]+$/.test(slug)) return 'Use pelo menos uma letra.';
   return null;
-}
-
-export function maskZipCode(input: string): string {
-  const d = input.replace(/\D/g, '').slice(0, 8);
-  return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
 }
 
 /** Rua, número, bairro, cidade e UF: o que o servidor exige para ativar a página (ADR-0044 item 11). */
@@ -180,7 +178,7 @@ export function formErrors(form: StorefrontForm): Record<string, string> {
   if (name.length < 2 || name.length > PUBLIC_NAME_MAX) errors.publicName = `Use de 2 a ${PUBLIC_NAME_MAX} caracteres.`;
   if (form.contactPhone.trim() && !toE164(form.contactPhone)) errors.contactPhone = 'Telefone com DDD, ex.: (34) 99999-1234.';
   if (form.state.trim() && !/^[A-Za-z]{2}$/.test(form.state.trim())) errors['address.state'] = 'UF com 2 letras, ex.: MG.';
-  if (form.zipCode.trim() && form.zipCode.replace(/\D/g, '').length !== 8) errors['address.zipCode'] = 'CEP com 8 dígitos.';
+  if (ADDRESS_PARTS.some((k) => form[k].trim()) && zipDigits(form.zipCode).length !== 8) errors['address.zipCode'] = 'Informe o CEP com 8 dígitos.';
   if (!form.offersPickup && !form.offersDelivery) errors.offersPickup = 'Ofereça entrega, retirada ou as duas.';
   if (parseKm(form.maxDistanceKm) === undefined) errors['delivery.maxDistanceKm'] = 'Raio em km, de 0,1 a 999,9 (ex.: 6 ou 6,5).';
   return errors;

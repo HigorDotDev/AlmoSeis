@@ -810,6 +810,19 @@ export interface Address {
   complement: string | null;
   neighborhood: string | null;
   reference: string | null;
+  /** CEP, cidade e UF (ADR-0066): sem valor nos endereços de antes de 2026-12-26. */
+  zipCode?: string | null;
+  city?: string | null;
+  state?: string | null;
+}
+
+/** `GET /zip-codes/{cep}`. `street` e `neighborhood` nulos no CEP único da cidade. */
+export interface ZipCodeAddress {
+  zipCode: string;
+  street: string | null;
+  neighborhood: string | null;
+  city: string;
+  state: string;
 }
 
 export interface CustomerAddress extends Address {

@@ -1,8 +1,9 @@
 import type { DeliveryAddressInput, PublicStore } from '@/lib/api/types';
 import type { FieldErrors } from '@/lib/checkout';
-import { ADDRESS_LIMITS, describeDeliveryRule, describeQuote, QUOTE_STATE_TEXT } from '@/lib/delivery';
+import { describeDeliveryRule, describeQuote, QUOTE_STATE_TEXT } from '@/lib/delivery';
 import { formatAddress } from '@/lib/texts';
-import { errorId, FieldError, InputField, RadioOption } from './fields';
+import { AddressFields } from './AddressFields';
+import { errorId, FieldError, RadioOption } from './fields';
 import type { CheckoutFields } from './useCheckoutForm';
 import type { DeliveryQuoteState } from './useDeliveryQuote';
 
@@ -14,7 +15,7 @@ interface Props {
   /** Aberto e com cardápio: dá para cotar. */
   isOpen: boolean;
   onTypeChange: (type: CheckoutFields['fulfillmentType']) => void;
-  onAddressChange: (key: keyof DeliveryAddressInput, value: string) => void;
+  onAddressChange: (changes: Partial<DeliveryAddressInput>) => void;
   onPickup: () => void;
 }
 
@@ -39,7 +40,7 @@ export function FulfillmentSection({ store, form, errors, delivery, isOpen, onTy
       {delivery.isDelivery && store.deliveryAvailable && (
         <fieldset>
           <legend>Endereço de entrega</legend>
-          <AddressFields address={form.address} errors={errors} cityHint={store.address?.city ?? undefined} onChange={onAddressChange} />
+          <AddressFields slug={store.slug} address={form.address} errors={errors} onChange={onAddressChange} />
           <QuoteBox delivery={delivery} isOpen={isOpen} />
           <FieldError errorKey="deliveryQuoteId" errors={errors} />
           {delivery.offerPickup && (
@@ -51,43 +52,6 @@ export function FulfillmentSection({ store, form, errors, delivery, isOpen, onTy
       )}
     </section>
   );
-}
-
-const ADDRESS_FIELDS: { key: keyof DeliveryAddressInput; label: string; autoComplete: string; placeholder?: string }[] = [
-  { key: 'street', label: 'Rua', autoComplete: 'address-line1' },
-  { key: 'number', label: 'Número', autoComplete: 'off', placeholder: 'Ex.: 45 ou S/N' },
-  { key: 'complement', label: 'Complemento (opcional)', autoComplete: 'address-line2', placeholder: 'Ex.: casa 2, apto 101' },
-  { key: 'neighborhood', label: 'Bairro', autoComplete: 'address-level3' },
-  { key: 'city', label: 'Cidade (opcional)', autoComplete: 'address-level2' },
-  { key: 'zipCode', label: 'CEP (opcional)', autoComplete: 'postal-code', placeholder: '00000-000' },
-  { key: 'reference', label: 'Ponto de referência (opcional)', autoComplete: 'off', placeholder: 'Ex.: em frente à padaria' },
-];
-
-function AddressFields({
-  address,
-  errors,
-  cityHint,
-  onChange,
-}: {
-  address: DeliveryAddressInput;
-  errors: FieldErrors;
-  cityHint: string | undefined;
-  onChange: Props['onAddressChange'];
-}) {
-  return ADDRESS_FIELDS.map(({ key, label, autoComplete, placeholder }) => (
-    <InputField
-      key={key}
-      label={label}
-      errorKey={`deliveryAddress.${key}`}
-      errors={errors}
-      autoComplete={autoComplete}
-      inputMode={key === 'zipCode' ? 'numeric' : undefined}
-      placeholder={key === 'city' ? cityHint : placeholder}
-      maxLength={ADDRESS_LIMITS[key]}
-      value={address[key] ?? ''}
-      onChange={(e) => onChange(key, e.target.value)}
-    />
-  ));
 }
 
 /** O que a API entendeu do endereço e a taxa; sem cotação válida, o botão de calcular. */

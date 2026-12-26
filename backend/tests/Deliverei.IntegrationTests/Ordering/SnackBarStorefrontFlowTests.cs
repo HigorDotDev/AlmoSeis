@@ -518,7 +518,7 @@ public sealed class SnackBarStorefrontFlowTests(PostgresFixture db) : IDisposabl
     };
 
     private static object Address() =>
-        new { street = "Rua das Palmeiras", number = "45", complement = "Casa 2", neighborhood = "Centro", city = "Uberlândia", zipCode = (string?)null, reference = (string?)null };
+        new { street = "Rua das Palmeiras", number = "45", complement = "Casa 2", neighborhood = "Centro", city = "Uberlândia", zipCode = "38400-100", reference = (string?)null };
 
     private static object Dish(Guid dish, Guid? size = null, int quantity = 1, params (Guid Option, int Quantity)[] addons) => new
     {
