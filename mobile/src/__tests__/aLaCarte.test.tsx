@@ -791,7 +791,9 @@ describe('cozinha e fechamento', () => {
       { orderType: 'MARMITA', count: 0, sold: '0.00', received: '0.00', pending: '0.00', reversed: '0.00' },
       { orderType: 'PF', count: 0, sold: '0.00', received: '0.00', pending: '0.00', reversed: '0.00' },
       { orderType: 'KILO', count: 0, sold: '0.00', received: '0.00', pending: '0.00', reversed: '0.00' },
-      { orderType: 'A_LA_CARTE', count: 3, sold: '230.00', received: '130.00', pending: '100.00', reversed: '0.00' },
+      { orderType: 'A_LA_CARTE_DINE_IN', count: 1, sold: '130.00', received: '130.00', pending: '0.00', reversed: '0.00' },
+      { orderType: 'A_LA_CARTE_DELIVERY', count: 2, sold: '100.00', received: '0.00', pending: '100.00', reversed: '0.00' },
+      { orderType: 'A_LA_CARTE_PICKUP', count: 0, sold: '0.00', received: '0.00', pending: '0.00', reversed: '0.00' },
     ],
     byPaymentMethod: [
       { paymentMethod: 'CASH', count: 1, received: '30.00', reversed: '0.00' },
@@ -804,20 +806,27 @@ describe('cozinha e fechamento', () => {
     closedBy: null,
   };
 
-  it('fechamento da lanchonete: linha "À la carte" e "Vendido pelo site", sem as modalidades do restaurante', async () => {
+  it('fechamento da lanchonete: Salão, Delivery e Retirada separados e "Vendido pelo site", sem as modalidades do restaurante', async () => {
     await renderWith(<ClosingSummaryView summary={summary} />);
-    expect(screen.getByText('À la carte (3)')).toBeTruthy();
+    for (const row of ['Salão (1)', 'Delivery (2)', 'Retirada (0)']) expect(screen.getByText(row)).toBeTruthy();
+    expect(screen.queryByText(/À la carte/)).toBeNull();
     expect(screen.queryByText(/^Marmita \(/)).toBeNull();
     expect(screen.queryByText(/^PF \(/)).toBeNull();
     expect(screen.getByText('Vendido pelo site (já no total)')).toBeTruthy();
     expect(screen.getByText('R$ 47,80')).toBeTruthy();
   });
 
-  it('restaurante: a linha À la carte zerada não aparece', async () => {
+  it('fechamento de antes da separação: a linha única "À la carte" continua', async () => {
+    const old: ClosingSummary = { ...summary, byOrderType: [{ orderType: 'A_LA_CARTE', count: 3, sold: '230.00', received: '130.00', pending: '100.00', reversed: '0.00' }] };
+    await renderWith(<ClosingSummaryView summary={old} />);
+    expect(screen.getByText('À la carte (3)')).toBeTruthy();
+  });
+
+  it('restaurante: as linhas do à la carte zeradas não aparecem', async () => {
     signIn(['MARMITA', 'PF', 'KILO', 'DAILY_MENU']);
-    const zero = { ...summary, byOrderType: summary.byOrderType.map((r) => (r.orderType === 'A_LA_CARTE' ? { ...r, count: 0, sold: '0.00', received: '0.00', pending: '0.00' } : r)) };
+    const zero = { ...summary, byOrderType: summary.byOrderType.map((r) => (r.orderType.startsWith('A_LA_CARTE') ? { ...r, count: 0, sold: '0.00', received: '0.00', pending: '0.00' } : r)) };
     await renderWith(<ClosingSummaryView summary={zero} />);
     expect(screen.getByText('Marmita (0)')).toBeTruthy();
-    expect(screen.queryByText(/À la carte/)).toBeNull();
+    expect(screen.queryByText(/^(À la carte|Salão|Delivery|Retirada) \(/)).toBeNull();
   });
 });

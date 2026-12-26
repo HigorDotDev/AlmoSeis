@@ -572,7 +572,7 @@ Segue o fluxo do PF (ADR-0058 item 5), com itens **só do cardápio fixo** e pre
 
 - **Dados:** `['closing', 'summary', current]`.
 - **Layout** (as tabelas do épico RF-010 viram cards):
-  1. **Por modalidade:** Marmitas / PF / Quilo / **À la carte** / **Total**, com Vendido, Recebido e Pendente. O servidor manda sempre as quatro linhas; o app mostra as dos módulos do estabelecimento (À la carte com `A_LA_CARTE` ou `DELIVERY`) e as que tiveram movimento (`visibleOrderTypeRows`, também no mensal). À la carte é **uma linha** para salão, entrega e retirada (Q-311). Abaixo do total, **"Vendido pelo site (já no total)"** (`siteSoldTotal`, ADR-0057 item 12: desde 2026-11-23, M1, só os itens a preço de site, **sem a taxa de entrega**) e **"Taxa de entrega do site (já no total)"** (`siteDeliveryFeeTotal`, já contida nas taxas de entrega), pelo `SiteSalesLines` (informativos, a cobrança e a base dela estão em aberto, Q-310); o resumo ou fechamento antigo sem um dos campos não mostra a linha dele;
+  1. **Por modalidade:** Marmitas / PF / Quilo / **Salão / Delivery / Retirada** (o à la carte pelo atendimento) / **Total**, com Vendido, Recebido e Pendente. O servidor manda sempre as seis linhas; o app mostra as dos módulos do estabelecimento (Salão com `A_LA_CARTE`; Delivery e Retirada com `DELIVERY`) e as que tiveram movimento (`visibleOrderTypeRows`, também no mensal). Fechamento de antes de 2026-12-26 mostra a linha única "À la carte" (Q-311 revista). Abaixo do total, **"Vendido pelo site (já no total)"** (`siteSoldTotal`, ADR-0057 item 12: desde 2026-11-23, M1, só os itens a preço de site, **sem a taxa de entrega**) e **"Taxa de entrega do site (já no total)"** (`siteDeliveryFeeTotal`, já contida nas taxas de entrega), pelo `SiteSalesLines` (informativos, a cobrança e a base dela estão em aberto, Q-310); o resumo ou fechamento antigo sem um dos campos não mostra a linha dele;
   2. **Por forma de pagamento:** Dinheiro / Pix / Cartão, com estornos;
   3. **Caixa físico:** saldo inicial, recebido em dinheiro, suprimentos, retiradas, estornos em dinheiro, **esperado**;
   4. "Recebido de dias anteriores", Cancelamentos e Estornos;
@@ -600,7 +600,7 @@ Segue o fluxo do PF (ADR-0058 item 5), com itens **só do cardápio fixo** e pre
 
 - **Lista:** fechamentos por data (`GET /closing/history`), com o total vendido e a diferença de caixa (vermelho quando ≠ 0).
 - **Detalhe:** o mesmo layout do resumo, em modo leitura, com ajustes posteriores e o botão "Registrar ajuste" (`closing.adjust`, `POST /closing/{id}/adjustments` [I]).
-- **Mensal:** seletor de mês, com totais (inclusive "Vendido pelo site" e "Taxa de entrega do site", somas dos snapshots do mês, `SiteSalesLines`), a lista por dia e "Por modalidade" com as mesmas linhas do resumo (inclusive À la carte).
+- **Mensal:** seletor de mês, com totais (inclusive "Vendido pelo site" e "Taxa de entrega do site", somas dos snapshots do mês, `SiteSalesLines`), a lista por dia e "Por modalidade" com as mesmas linhas do resumo.
 
 ---
 

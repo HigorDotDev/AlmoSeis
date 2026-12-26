@@ -292,8 +292,12 @@ internal sealed record ClosingFigures(
 /// **Única** implementação das fórmulas do fechamento, usada pelo resumo parcial e pela finalização (07 §7.9).
 internal static class ClosingCalculator
 {
-    /// Uma linha por modalidade, sempre as quatro (EP-003: `A_LA_CARTE` numa linha só, Q-311).
-    public static readonly string[] OrderTypes = ["MARMITA", "PF", "KILO", "A_LA_CARTE"];
+    /// Uma linha por modalidade, sempre as seis. O à la carte abre por atendimento: salão, delivery e retirada (Q-311,
+    /// revista em 2026-12-26).
+    public static readonly string[] OrderTypes = ["MARMITA", "PF", "KILO", "A_LA_CARTE_DINE_IN", "A_LA_CARTE_DELIVERY", "A_LA_CARTE_PICKUP"];
+
+    /// A linha única do à la carte, nos fechamentos até 2026-12-26. O snapshot não muda (ADR-0014).
+    public const string UnsplitALaCarte = "A_LA_CARTE";
     public static readonly string[] PaymentMethods = ["CASH", "PIX", "CARD"];
 
     public static ClosingFigures Compute(ClosingInputs i)

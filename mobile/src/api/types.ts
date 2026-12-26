@@ -879,6 +879,8 @@ export interface PendingOrders {
 
 /** `A_LA_CARTE`: itens do cardápio fixo (EP-003 fatia 3, ADR-0058). */
 export type OrderType = 'MARMITA' | 'PF' | 'KILO' | 'A_LA_CARTE';
+/** Linhas do fechamento: o à la carte abre pelo atendimento; `A_LA_CARTE` só nos fechamentos até 2026-12-26. */
+export type ClosingOrderType = OrderType | 'A_LA_CARTE_DINE_IN' | 'A_LA_CARTE_DELIVERY' | 'A_LA_CARTE_PICKUP';
 export type FulfillmentType = 'DELIVERY' | 'PICKUP' | 'DINE_IN';
 export type ProductionStatus = 'OPEN' | 'IN_PROGRESS' | 'COMPLETED';
 export type CancellationStatus = 'ACTIVE' | 'CANCELED';
@@ -1344,7 +1346,7 @@ export interface ClosingSummary {
   webOrders: { awaitingAcceptanceCount: number; autoRejectedCount: number; notAcceptedCount: number };
   /** Entregas aceitas e ativas sem "Entregue" (ADR-0046 item 20). Só informa. */
   unmarkedDeliveryCount: number;
-  byOrderType: { orderType: OrderType; count: number; sold: MoneyString; received: MoneyString; pending: MoneyString; reversed: MoneyString }[];
+  byOrderType: { orderType: ClosingOrderType; count: number; sold: MoneyString; received: MoneyString; pending: MoneyString; reversed: MoneyString }[];
   byPaymentMethod: { paymentMethod: PaymentMethod; count: number; received: MoneyString; reversed: MoneyString }[];
   cash: {
     openingBalance: MoneyString;
@@ -1385,7 +1387,7 @@ export interface MonthlyClosing {
   /** Somas dos snapshots do mês (2026-11-23, M1), como gravados. Uma API anterior pode não mandar. */
   siteSoldTotal?: MoneyString;
   siteDeliveryFeeTotal?: MoneyString;
-  byOrderType: { orderType: OrderType; sold: MoneyString; received: MoneyString }[];
+  byOrderType: { orderType: ClosingOrderType; sold: MoneyString; received: MoneyString }[];
   byPaymentMethod: { paymentMethod: PaymentMethod; received: MoneyString }[];
   days: { businessDate: BusinessDate; dailyClosingIds: Uuid[]; totalSold: MoneyString; totalReceived: MoneyString }[];
 }

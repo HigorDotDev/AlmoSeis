@@ -612,7 +612,7 @@ PK `(TenantId, BusinessDate)`, `LastOrderNumber int`. Fonte do `OrderNumber` (`U
 |---|---|---|
 | DailyClosingId | Guid | |
 | Dimension | enum `ORDER_TYPE`, `PAYMENT_METHOD` | |
-| Key | string | `MARMITA`/`PF`/`KILO`/`A_LA_CARTE` ou `CASH`/`PIX`/`CARD`. "À la carte" é uma linha só, com salão, entrega e retirada juntos (Q-311); a abertura por atendimento, se mostrada, não é gravada no snapshot |
+| Key | string | `MARMITA`/`PF`/`KILO`/`A_LA_CARTE_DINE_IN`/`A_LA_CARTE_DELIVERY`/`A_LA_CARTE_PICKUP` ou `CASH`/`PIX`/`CARD`. O à la carte abre pelo atendimento desde 2026-12-26 (Q-311 revista); `A_LA_CARTE`, numa linha só, existe nos fechamentos anteriores |
 | Sold, Received, Pending, Reversed | Money | `Sold`/`Pending` só em `ORDER_TYPE` |
 | Count | int | pedidos (ORDER_TYPE) ou pagamentos (PAYMENT_METHOD) |
 

@@ -374,13 +374,18 @@ public sealed class ALaCarteOrderFlowTests(PostgresFixture db) : IDisposable
         summary.GetProperty("siteDeliveryFeeTotal").GetString().ShouldBe("0.00");
         summary.GetProperty("totalSold").GetString().ShouldBe("91.00");
         summary.GetProperty("canceled").GetProperty("total").GetString().ShouldBe("22.00");
-        summary.GetProperty("byOrderType").EnumerateArray().Select(l => l.GetProperty("orderType").GetString()).ShouldBe(["MARMITA", "PF", "KILO", "A_LA_CARTE"]);
-        var line = summary.GetProperty("byOrderType").EnumerateArray().Single(l => l.GetProperty("orderType").GetString() == "A_LA_CARTE");
+        summary.GetProperty("byOrderType").EnumerateArray().Select(l => l.GetProperty("orderType").GetString()).ShouldBe(["MARMITA", "PF", "KILO", "A_LA_CARTE_DINE_IN", "A_LA_CARTE_DELIVERY", "A_LA_CARTE_PICKUP"]);
+        var line = summary.GetProperty("byOrderType").EnumerateArray().Single(l => l.GetProperty("orderType").GetString() == "A_LA_CARTE_DINE_IN");
         line.GetProperty("count").GetInt32().ShouldBe(1);
         line.GetProperty("sold").GetString().ShouldBe("91.00");
-        line.GetProperty("received").GetString().ShouldBe("113.00"); // 41 + 50 + 22 (o estorno conta à parte)
-        line.GetProperty("reversed").GetString().ShouldBe("22.00");
+        line.GetProperty("received").GetString().ShouldBe("91.00"); // 41 + 50
+        line.GetProperty("reversed").GetString().ShouldBe("0.00");
         line.GetProperty("pending").GetString().ShouldBe("0.00");
+        // O avulso cancelado era retirada: o recebido e o estorno dele ficam na linha da retirada.
+        var pickup = summary.GetProperty("byOrderType").EnumerateArray().Single(l => l.GetProperty("orderType").GetString() == "A_LA_CARTE_PICKUP");
+        pickup.GetProperty("sold").GetString().ShouldBe("0.00");
+        pickup.GetProperty("received").GetString().ShouldBe("22.00");
+        pickup.GetProperty("reversed").GetString().ShouldBe("22.00");
 
         var day = summary.GetProperty("businessDay");
         var closing = await (await s.Client.SendWithKeyAsync(HttpMethod.Post, "/api/v1/closing/finalize",
@@ -389,15 +394,24 @@ public sealed class ALaCarteOrderFlowTests(PostgresFixture db) : IDisposable
         closing.GetProperty("isFinal").GetBoolean().ShouldBeTrue();
         closing.GetProperty("siteSoldTotal").GetString().ShouldBe("0.00");
         closing.GetProperty("siteDeliveryFeeTotal").GetString().ShouldBe("0.00");
-        closing.GetProperty("byOrderType").EnumerateArray().Single(l => l.GetProperty("orderType").GetString() == "A_LA_CARTE")
+        closing.GetProperty("byOrderType").EnumerateArray().Single(l => l.GetProperty("orderType").GetString() == "A_LA_CARTE_DINE_IN")
             .GetProperty("sold").GetString().ShouldBe("91.00");
-        (await Scalar<long>(s.TenantId, "SELECT count(*) FROM daily_closing_lines WHERE tenant_id = @t AND key = 'A_LA_CARTE'")).ShouldBe(1);
+        (await Scalar<long>(s.TenantId, "SELECT count(*) FROM daily_closing_lines WHERE tenant_id = @t AND key LIKE 'A_LA_CARTE%'")).ShouldBe(3);
+
+        // Fechamento de antes de 2026-12-26: a linha única continua como foi gravada e só aparece com movimento.
+        await Scalar<long>(s.TenantId, """
+            WITH old AS (UPDATE daily_closing_lines SET key = 'A_LA_CARTE' WHERE tenant_id = @t AND key = 'A_LA_CARTE_DINE_IN' RETURNING 1)
+            SELECT count(*) FROM old
+            """);
+        var before = await (await s.Client.GetAsync($"/api/v1/closing/{closing.GetProperty("dailyClosingId").GetGuid()}", Ct)).ExpectAsync(HttpStatusCode.OK, _api);
+        before.GetProperty("byOrderType").EnumerateArray().Last().GetProperty("orderType").GetString().ShouldBe("A_LA_CARTE");
+        before.GetProperty("byOrderType").EnumerateArray().Last().GetProperty("sold").GetString().ShouldBe("91.00");
     }
 
     /// "Vendido pelo site" (ADR-0057 item 12, revisão de 2026-11-23, M1): só o pedido `SITE` aceito, **sem a taxa de
     /// entrega**, que vai para `siteDeliveryFeeTotal`; o do app fica fora. Retirada do site 40,00 + entrega do site 45,00
     /// (40,00 + 5,00 de taxa) + PF do app 48,00: vendido 133,00, pelo site 80,00, taxa do site 5,00. O mesmo no resumo,
-    /// no snapshot e no mensal. Restaurante: a linha `A_LA_CARTE` sai zerada.
+    /// no snapshot e no mensal. Restaurante: as linhas do à la carte saem zeradas.
     [Fact]
     public async Task Site_sold_total_counts_only_accepted_site_orders_without_the_delivery_fee()
     {
@@ -420,7 +434,7 @@ public sealed class ALaCarteOrderFlowTests(PostgresFixture db) : IDisposable
         summary.GetProperty("siteDeliveryFeeTotal").GetString().ShouldBe("5.00");
         summary.GetProperty("deliveryFeesTotal").GetString().ShouldBe("5.00");
         summary.GetProperty("totalSold").GetString().ShouldBe("133.00"); // 40,00 + 45,00 do site + PF 2 × 24,00
-        var line = summary.GetProperty("byOrderType").EnumerateArray().Single(l => l.GetProperty("orderType").GetString() == "A_LA_CARTE");
+        var line = summary.GetProperty("byOrderType").EnumerateArray().Single(l => l.GetProperty("orderType").GetString() == "A_LA_CARTE_DINE_IN");
         line.GetProperty("count").GetInt32().ShouldBe(0);
         line.GetProperty("sold").GetString().ShouldBe("0.00");
 

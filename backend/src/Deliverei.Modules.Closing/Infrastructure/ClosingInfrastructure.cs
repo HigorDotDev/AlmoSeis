@@ -109,7 +109,7 @@ internal sealed class BusinessDayOpenedMapper(ITenantContext tenant) : Integrati
 }
 
 /// Somas do expediente para o ClosingCalculator (07 §7.9): uma consulta por bloco, por SQL, porque pedidos e
-/// pagamentos são de módulos acima do Closing (07 §7.1). Colunas em snake_case (convenção de nomes).
+/// pagamentos são de módulos acima do Closing (07 §7.1). O à la carte sai com o atendimento na chave (`OrderTypes`). Colunas em snake_case (convenção de nomes).
 internal sealed class ClosingInputsQuery(AppDbContext db, ITenantContext tenant)
 {
     public async Task<ClosingInputs> LoadAsync(Guid businessDayId, Money openingBalance, CancellationToken cancellationToken)
@@ -118,14 +118,15 @@ internal sealed class ClosingInputsQuery(AppDbContext db, ITenantContext tenant)
 
         var orders = await db.Database.SqlQuery<OrderRow>(
             $"""
-            SELECT order_type, cancellation_status = 'CANCELED' AS canceled, count(*)::int AS count,
+            SELECT CASE WHEN order_type = 'A_LA_CARTE' THEN 'A_LA_CARTE_' || fulfillment_type ELSE order_type END AS order_type,
+                   cancellation_status = 'CANCELED' AS canceled, count(*)::int AS count,
                    coalesce(sum(total_amount), 0) AS sold, coalesce(sum(delivery_fee), 0) AS delivery_fees,
                    coalesce(sum(total_amount - paid_amount), 0) AS pending,
                    coalesce(sum(total_amount - delivery_fee) FILTER (WHERE price_list = 'SITE'), 0) AS site_sold,
                    coalesce(sum(delivery_fee) FILTER (WHERE price_list = 'SITE'), 0) AS site_delivery_fees
               FROM orders
              WHERE tenant_id = {t} AND business_day_id = {businessDayId} AND acceptance_status = 'ACCEPTED'
-             GROUP BY order_type, cancellation_status
+             GROUP BY 1, 2
             """).ToListAsync(cancellationToken);
 
         // Fora do vendido, só informativo (ADR-0046 itens 13 e 20).
@@ -142,21 +143,23 @@ internal sealed class ClosingInputsQuery(AppDbContext db, ITenantContext tenant)
         // Recebido neste expediente, de qualquer data de venda (inclui os estornados depois: o estorno conta à parte).
         var payments = await db.Database.SqlQuery<PaymentRow>(
             $"""
-            SELECT o.order_type, p.payment_method, o.business_day_id <> p.business_day_id AS from_previous_day,
+            SELECT CASE WHEN o.order_type = 'A_LA_CARTE' THEN 'A_LA_CARTE_' || o.fulfillment_type ELSE o.order_type END AS order_type,
+                   p.payment_method, o.business_day_id <> p.business_day_id AS from_previous_day,
                    count(*)::int AS count, sum(p.amount) AS amount
               FROM payments p
               JOIN orders o ON o.tenant_id = p.tenant_id AND o.id = p.order_id
              WHERE p.tenant_id = {t} AND p.business_day_id = {businessDayId}
-             GROUP BY o.order_type, p.payment_method, o.business_day_id <> p.business_day_id
+             GROUP BY 1, 2, 3
             """).ToListAsync(cancellationToken);
 
         var reversals = await db.Database.SqlQuery<ReversalRow>(
             $"""
-            SELECT o.order_type, r.payment_method, count(*)::int AS count, sum(r.amount) AS amount
+            SELECT CASE WHEN o.order_type = 'A_LA_CARTE' THEN 'A_LA_CARTE_' || o.fulfillment_type ELSE o.order_type END AS order_type,
+                   r.payment_method, count(*)::int AS count, sum(r.amount) AS amount
               FROM payment_reversals r
               JOIN orders o ON o.tenant_id = r.tenant_id AND o.id = r.order_id
              WHERE r.tenant_id = {t} AND r.business_day_id = {businessDayId}
-             GROUP BY o.order_type, r.payment_method
+             GROUP BY 1, 2
             """).ToListAsync(cancellationToken);
 
         var movements = await db.Database.SqlQuery<MovementRow>(

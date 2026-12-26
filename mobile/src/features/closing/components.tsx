@@ -1,12 +1,12 @@
 /** Resumo do fechamento em cards (08 §8.9: as tabelas do RF-010 viram cards). */
 import { View } from 'react-native';
 
-import type { ClosingSummary, Me, OrderType, TenantModule } from '@/api/types';
+import type { ClosingOrderType, ClosingSummary, Me, TenantModule } from '@/api/types';
 import { hasAnyModule } from '@/features/tenant/establishment';
 import { Card, Divider, KeyValue, Row, Text, space, useColors } from '@/components/ui';
 import { formatDateTime } from '@/lib/dates';
 import { formatBRL, toCents, type MoneyString } from '@/lib/money';
-import { orderTypeNames, paymentMethodNames } from '@/lib/strings';
+import { closingOrderTypeNames, paymentMethodNames } from '@/lib/strings';
 import { useSession, useTimeZone } from '@/stores/session';
 
 /**
@@ -68,18 +68,22 @@ function WebOrdersCard({ summary: s }: { summary: ClosingSummary }) {
 }
 
 /** Módulos que fazem cada modalidade existir (ADR-0054 item 12, ADR-0058 item 1: à la carte é salão ou entrega). */
-const orderTypeModules: Record<OrderType, TenantModule[]> = {
+const orderTypeModules: Record<ClosingOrderType, TenantModule[]> = {
   MARMITA: ['MARMITA'],
   PF: ['PF'],
   KILO: ['KILO'],
-  A_LA_CARTE: ['A_LA_CARTE', 'DELIVERY'],
+  A_LA_CARTE_DINE_IN: ['A_LA_CARTE'],
+  A_LA_CARTE_DELIVERY: ['DELIVERY'],
+  A_LA_CARTE_PICKUP: ['DELIVERY'],
+  // Só nos fechamentos antigos com movimento.
+  A_LA_CARTE: [],
 };
 
 /**
- * Linhas "Por modalidade" do resumo, do fechamento e do mensal (06 §6.11): o servidor manda sempre as quatro; o app
+ * Linhas "Por modalidade" do resumo, do fechamento e do mensal (06 §6.11): o servidor manda sempre as seis; o app
  * mostra as dos módulos do estabelecimento e as que tiveram movimento (um fechamento antigo de outro comportamento).
  */
-export function visibleOrderTypeRows<T extends { orderType: OrderType; sold: MoneyString; received: MoneyString; count?: number }>(rows: readonly T[], me: Me | null): T[] {
+export function visibleOrderTypeRows<T extends { orderType: ClosingOrderType; sold: MoneyString; received: MoneyString; count?: number }>(rows: readonly T[], me: Me | null): T[] {
   return rows.filter((r) => hasAnyModule(me, orderTypeModules[r.orderType] ?? []) || (r.count ?? 0) > 0 || toCents(r.sold) !== 0 || toCents(r.received) !== 0);
 }
 
@@ -111,7 +115,7 @@ export function ClosingSummaryView({ summary: s }: { summary: ClosingSummary }) 
         {rows.map((t) => (
           <Row key={t.orderType} style={{ justifyContent: 'space-between' }}>
             <Text style={{ flex: 2 }}>
-              {orderTypeNames[t.orderType]} ({t.count})
+              {closingOrderTypeNames[t.orderType]} ({t.count})
             </Text>
             <Text style={{ flex: 2, textAlign: 'right' }}>{formatBRL(t.sold)}</Text>
             <Text style={{ flex: 2, textAlign: 'right' }}>{formatBRL(t.received)}</Text>

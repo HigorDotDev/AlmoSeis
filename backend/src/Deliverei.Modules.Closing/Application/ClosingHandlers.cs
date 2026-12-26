@@ -273,7 +273,7 @@ internal sealed class GetMonthlyClosingQueryHandler(AppDbContext db) : IQueryHan
             // "Vendido pelo site" e taxa do site do mês (M1): soma dos snapshots, como gravados.
             Money.Sum(closings.Select(c => c.SiteSoldTotal)),
             Money.Sum(closings.Select(c => c.SiteDeliveryFeeTotal)),
-            ClosingCalculator.OrderTypes.Select(t =>
+            ClosingRules.OrderTypeKeys(lines).Select(t =>
             {
                 var of = lines.Where(l => l.Dimension == ClosingDimension.OrderType && l.Key == t).ToList();
                 return new MonthlyOrderTypeDto(t, Money.Sum(of.Select(l => l.Sold ?? Money.Zero)), Money.Sum(of.Select(l => l.Received)));
@@ -288,6 +288,13 @@ internal sealed class GetMonthlyClosingQueryHandler(AppDbContext db) : IQueryHan
 
 internal static class ClosingRules
 {
+    /// As chaves de sempre e, só quando teve movimento, a linha única do à la carte de antes da 0020.
+    public static IEnumerable<string> OrderTypeKeys(IEnumerable<DailyClosingLine> lines) =>
+        lines.Any(l => l.Dimension == ClosingDimension.OrderType && l.Key == ClosingCalculator.UnsplitALaCarte
+                && (l.Count > 0 || l.Received != Money.Zero || l.Reversed != Money.Zero))
+            ? ClosingCalculator.OrderTypes.Append(ClosingCalculator.UnsplitALaCarte)
+            : ClosingCalculator.OrderTypes;
+
     public static async Task<Guid?> OpenDayIdAsync(AppDbContext db, CancellationToken cancellationToken) =>
         await db.Set<BusinessDay>().AsNoTracking()
             .Where(d => d.Status == BusinessDayStatus.Open)
@@ -325,8 +332,8 @@ internal sealed class ClosingDtoBuilder(AppDbContext db, IEmployeeDirectory empl
             Day(day), true, c.Id, c.ClosedAt, c.OrderCount, c.TotalSold, c.DeliveryFeesTotal, c.SiteSoldTotal, c.SiteDeliveryFeeTotal, c.TotalReceived, c.ReceivedFromPreviousDays,
             c.TotalPending, new CountTotalDto(c.CanceledCount, c.CanceledTotal), new CountTotalDto(c.ReversedCount, c.ReversedTotal),
             new WebOrdersSummaryDto(0, c.AutoRejectedCount, c.NotAcceptedCount), c.UnmarkedDeliveryCount,
-            // Fechamento anterior à 0010 não tem a linha `A_LA_CARTE`: vai zerada, como as chaves de sempre.
-            ClosingCalculator.OrderTypes.Select(t => c.Lines.SingleOrDefault(l => l.Dimension == ClosingDimension.OrderType && l.Key == t) is { } l
+            // Chave que o snapshot não tem (fechamento anterior à 0010 ou à 0020) vai zerada.
+            ClosingRules.OrderTypeKeys(c.Lines).Select(t => c.Lines.SingleOrDefault(l => l.Dimension == ClosingDimension.OrderType && l.Key == t) is { } l
                     ? new OrderTypeLineDto(l.Key, l.Count, M(l.Sold), l.Received, M(l.Pending), l.Reversed)
                     : new OrderTypeLineDto(t, 0, Money.Zero, Money.Zero, Money.Zero, Money.Zero))
                 .ToList(),

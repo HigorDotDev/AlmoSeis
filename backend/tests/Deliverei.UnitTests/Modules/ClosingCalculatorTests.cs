@@ -60,7 +60,7 @@ public sealed class ClosingCalculatorTests
 
         f.ExpectedCash.ShouldBe(M(45m));
         f.ReversedTotal.ShouldBe(M(35m));
-        f.ByOrderType.Select(l => l.Key).ShouldBe(["MARMITA", "PF", "KILO", "A_LA_CARTE"]);
+        f.ByOrderType.Select(l => l.Key).ShouldBe(["MARMITA", "PF", "KILO", "A_LA_CARTE_DINE_IN", "A_LA_CARTE_DELIVERY", "A_LA_CARTE_PICKUP"]);
         f.ByPaymentMethod.Select(l => l.Key).ShouldBe(["CASH", "PIX", "CARD"]);
     }
 
@@ -73,7 +73,7 @@ public sealed class ClosingCalculatorTests
                 DailyClosing.Finalize(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 10, 27), f, M(90m), " ", Guid.NewGuid(), Guid.NewGuid, DateTimeOffset.UnixEpoch))
             .ErrorCode.ShouldBe(ErrorCodes.JustificationRequired);
         DailyClosing.Finalize(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 10, 27), f, M(100m), null, Guid.NewGuid(), Guid.NewGuid, DateTimeOffset.UnixEpoch)
-            .Lines.Count.ShouldBe(7); // 4 modalidades (com A_LA_CARTE) + 3 formas
+            .Lines.Count.ShouldBe(9); // 6 modalidades + 3 formas
     }
 
     /// "Vendido pelo site" (ADR-0057 item 12, revisão de 2026-11-23, M1): só pedidos ativos com `price_list = 'SITE'`,
@@ -88,10 +88,10 @@ public sealed class ClosingCalculatorTests
             M(0m),
             [
                 new("MARMITA", false, 3, M(120m), M(10m), M(0m), M(45m), M(5m)),
-                new("A_LA_CARTE", false, 2, M(109m), M(0m), M(36m)),
-                new("A_LA_CARTE", true, 1, M(22m), M(0m), M(22m), M(22m), M(0m)),
+                new("A_LA_CARTE_DINE_IN", false, 2, M(109m), M(0m), M(36m)),
+                new("A_LA_CARTE_DINE_IN", true, 1, M(22m), M(0m), M(22m), M(22m), M(0m)),
             ],
-            [new("A_LA_CARTE", "PIX", false, 1, M(73m))],
+            [new("A_LA_CARTE_DINE_IN", "PIX", false, 1, M(73m))],
             [],
             M(0m),
             M(0m)));
@@ -101,7 +101,7 @@ public sealed class ClosingCalculatorTests
         f.TotalSold.ShouldBe(M(229m));
         (f.SiteSoldTotal + f.SiteDeliveryFeeTotal).ShouldBeLessThanOrEqualTo(f.TotalSold);
         f.SiteDeliveryFeeTotal.ShouldBeLessThanOrEqualTo(f.DeliveryFeesTotal);
-        var aLaCarte = f.ByOrderType.Single(l => l.Key == "A_LA_CARTE");
+        var aLaCarte = f.ByOrderType.Single(l => l.Key == "A_LA_CARTE_DINE_IN");
         aLaCarte.Count.ShouldBe(2);
         aLaCarte.Sold.ShouldBe(M(109m));
         aLaCarte.Received.ShouldBe(M(73m));

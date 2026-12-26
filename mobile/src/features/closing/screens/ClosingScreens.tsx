@@ -28,7 +28,7 @@ import { useCurrentBusinessDay } from '@/features/businessDay/hooks';
 import { useOrders } from '@/features/orders/hooks';
 import { formatBusinessDate, formatMonth, todayIn } from '@/lib/dates';
 import { formatBRL, fromCents, toCents } from '@/lib/money';
-import { orderTypeNames, paymentMethodNames } from '@/lib/strings';
+import { closingOrderTypeNames, paymentMethodNames } from '@/lib/strings';
 import { useIsOnline } from '@/stores/connectivity';
 import { useCanWrite, useSession, useTimeZone } from '@/stores/session';
 
@@ -342,7 +342,7 @@ export function MonthlyScreen() {
           </Card>
           <Card>
             {visibleOrderTypeRows(m.byOrderType, me).map((t) => (
-              <KeyValue key={t.orderType} label={orderTypeNames[t.orderType]} value={`${formatBRL(t.sold)} · rec. ${formatBRL(t.received)}`} />
+              <KeyValue key={t.orderType} label={closingOrderTypeNames[t.orderType]} value={`${formatBRL(t.sold)} · rec. ${formatBRL(t.received)}`} />
             ))}
             {m.byPaymentMethod.map((p) => (
               <KeyValue key={p.paymentMethod} label={paymentMethodNames[p.paymentMethod]} value={formatBRL(p.received)} />

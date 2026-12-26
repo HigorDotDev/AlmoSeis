@@ -3044,7 +3044,9 @@ O fechamento **parcial**, calculado na hora (RN-010.1). Padrão: o expediente ab
     { "orderType": "MARMITA", "count": 41, "sold": "1250.00", "received": "1100.00", "pending": "150.00", "reversed": "0.00" },
     { "orderType": "PF", "count": 30, "sold": "870.00", "received": "800.00", "pending": "70.00", "reversed": "0.00" },
     { "orderType": "KILO", "count": 25, "sold": "1530.00", "received": "1530.00", "pending": "0.00", "reversed": "0.00" },
-    { "orderType": "A_LA_CARTE", "count": 0, "sold": "0.00", "received": "0.00", "pending": "0.00", "reversed": "0.00" }
+    { "orderType": "A_LA_CARTE_DINE_IN", "count": 0, "sold": "0.00", "received": "0.00", "pending": "0.00", "reversed": "0.00" },
+    { "orderType": "A_LA_CARTE_DELIVERY", "count": 0, "sold": "0.00", "received": "0.00", "pending": "0.00", "reversed": "0.00" },
+    { "orderType": "A_LA_CARTE_PICKUP", "count": 0, "sold": "0.00", "received": "0.00", "pending": "0.00", "reversed": "0.00" }
   ],
   "byPaymentMethod": [
     { "paymentMethod": "CASH", "count": 38, "received": "850.00", "reversed": "0.00" },
@@ -3068,7 +3070,7 @@ O fechamento **parcial**, calculado na hora (RN-010.1). Padrão: o expediente ab
 
 - Sem `businessDayId` e sem expediente aberto → `404 NoOpenBusinessDay`.
 - `closedAt` e `closedBy` existem nos dois formatos e só são preenchidos no fechamento finalizado.
-- `byOrderType` sempre traz as quatro chaves (`MARMITA`, `PF`, `KILO`, `A_LA_CARTE`) e `byPaymentMethod` as três, mesmo zeradas. O app mostra só as modalidades dos módulos do estabelecimento (e as que tiverem movimento). `A_LA_CARTE` é **uma linha** para salão, entrega e retirada (EP-003 Q-311; a abertura por atendimento não entra no snapshot nesta fase). Fechamentos anteriores à migração 0010 trazem a linha `A_LA_CARTE` zerada.
+- `byOrderType` sempre traz as seis chaves (`MARMITA`, `PF`, `KILO`, `A_LA_CARTE_DINE_IN`, `A_LA_CARTE_DELIVERY`, `A_LA_CARTE_PICKUP`) e `byPaymentMethod` as três, mesmo zeradas. O app mostra só as modalidades dos módulos do estabelecimento (e as que tiverem movimento). O à la carte abre pelo atendimento (salão, delivery e retirada) desde 2026-12-26 (Q-311 revista). Nos fechamentos anteriores, em que ele era uma linha só, vem uma sétima chave `A_LA_CARTE` com o que foi gravado, se teve movimento, e as três novas zeradas. O `orderType` do pedido continua `A_LA_CARTE`.
 - `siteSoldTotal` ("Vendido pelo site", ADR-0057 item 12, complementado em 2026-11-23, M1): soma de `totalAmount − deliveryFee` dos pedidos aceitos e ativos do expediente com `priceList: "SITE"`, ou seja, **os itens a preço de site, sem a taxa de entrega**. `siteDeliveryFeeTotal`: soma do `deliveryFee` desses pedidos, já contida no `deliveryFeesTotal`. Os dois juntos são a parte do site no `totalSold`. Exemplo: retirada do site 40,00 + entrega do site 45,00 (40,00 + 5,00 de taxa) → `siteSoldTotal: "80.00"`, `siteDeliveryFeeTotal: "5.00"`. Só informativo: a cobrança da plataforma e a base dela (com ou sem a taxa) estão em aberto (Q-310). Fechamentos anteriores à 0010: `"0.00"` nos dois. Fechamento anterior à 0012 cujos pedidos mudaram depois do fechamento fica com a taxa **dentro** do `siteSoldTotal` e `siteDeliveryFeeTotal: "0.00"` (05 §5.17 0012).
 - **Só pedidos aceitos** entram em `orderCount`, vendido, pendente, cancelados e `byOrderType` (ADR-0046 item 4, RF-210). Pedido do site aceito entra como qualquer pedido `MARMITA`.
 - `webOrders` é informativo, fora do vendido (ADR-0046 item 13, RF-210.2): `awaitingAcceptanceCount` = pedidos do site do expediente ainda aguardando aceite, que a finalização vai recusar ("2 pedidos do site aguardando aceite serão recusados"); `notAcceptedCount` = recusados, expirados e desistências do expediente. No fechamento finalizado, `awaitingAcceptanceCount` é 0, `autoRejectedCount` diz quantos a finalização recusou, e eles já estão somados em `notAcceptedCount`.
@@ -3116,7 +3118,9 @@ Erros: `422 JustificationRequired`, `409 ClosingAlreadyFinalized`, `409 VersionC
     { "orderType": "MARMITA", "sold": "31250.00", "received": "30100.00" },
     { "orderType": "PF", "sold": "21750.00", "received": "21050.00" },
     { "orderType": "KILO", "sold": "38250.00", "received": "37790.00" },
-    { "orderType": "A_LA_CARTE", "sold": "0.00", "received": "0.00" }
+    { "orderType": "A_LA_CARTE_DINE_IN", "sold": "0.00", "received": "0.00" },
+    { "orderType": "A_LA_CARTE_DELIVERY", "sold": "0.00", "received": "0.00" },
+    { "orderType": "A_LA_CARTE_PICKUP", "sold": "0.00", "received": "0.00" }
   ],
   "byPaymentMethod": [
     { "paymentMethod": "CASH", "received": "21250.00" },

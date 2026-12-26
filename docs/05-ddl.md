@@ -2440,3 +2440,17 @@ ALTER TABLE customer_addresses
   ADD COLUMN city      varchar(80),
   ADD COLUMN state     char(2);
 ```
+
+### 0020_ClosingALaCarteByFulfillment — 2026-12-26 (ADR-0058 item 13, Q-311 revista)
+
+No fechamento, o à la carte passa de uma linha para três, pelo atendimento: `A_LA_CARTE_DINE_IN` (salão), `A_LA_CARTE_DELIVERY` e `A_LA_CARTE_PICKUP`. A chave `A_LA_CARTE` continua aceita: está nos fechamentos já gravados, que não mudam (ADR-0014).
+
+```sql
+ALTER TABLE daily_closing_lines DROP CONSTRAINT ck_daily_closing_lines_dimension;
+ALTER TABLE daily_closing_lines ADD CONSTRAINT ck_daily_closing_lines_dimension CHECK (
+     (dimension = 'ORDER_TYPE'
+        AND key IN ('MARMITA', 'PF', 'KILO', 'A_LA_CARTE', 'A_LA_CARTE_DINE_IN', 'A_LA_CARTE_DELIVERY', 'A_LA_CARTE_PICKUP')
+        AND sold IS NOT NULL AND pending IS NOT NULL)
+  OR (dimension = 'PAYMENT_METHOD' AND key IN ('CASH', 'PIX', 'CARD')
+        AND sold IS NULL AND pending IS NULL));
+```

@@ -1,6 +1,7 @@
 /** Textos pt-BR do app (08 §8.1: sem biblioteca de i18n). */
 import type {
   AcceptanceStatus,
+  ClosingOrderType,
   FulfillmentStatus,
   FulfillmentType,
   OrderType,
@@ -32,6 +33,13 @@ export const moduleNames: Record<TenantModule, string> = {
 };
 
 export const orderTypeNames: Record<OrderType, string> = { MARMITA: 'Marmita', PF: 'PF', KILO: 'Quilo', A_LA_CARTE: 'À la carte' };
+/** Linhas "Por modalidade" do fechamento. */
+export const closingOrderTypeNames: Record<ClosingOrderType, string> = {
+  ...orderTypeNames,
+  A_LA_CARTE_DINE_IN: 'Salão',
+  A_LA_CARTE_DELIVERY: 'Delivery',
+  A_LA_CARTE_PICKUP: 'Retirada',
+};
 
 export const fulfillmentNames: Record<FulfillmentType, string> = { DELIVERY: 'Entrega', PICKUP: 'Retirada', DINE_IN: 'No salão' };
 
